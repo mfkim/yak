@@ -1,0 +1,30 @@
+[project]
+name = "yak"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Mingu Kim", email = "mingufkim@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.29.0",
+    "openpyxl>=3.1.5",
+    "pandas>=3.1.2",
+    "psycopg[binary]>=3.3.9",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.9",
+]
+
+[project.scripts]
+yak = "yak:main"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

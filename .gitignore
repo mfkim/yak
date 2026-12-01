@@ -1,0 +1,8 @@
+.env
+
+.idea
+
+# 대용량 원천 데이터 및 로컬 DB 볼륨
+data/raw/*
+!data/raw/.gitkeep
+pgdata/
