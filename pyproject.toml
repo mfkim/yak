@@ -11,13 +11,14 @@ dependencies = [
     "httpx>=0.29.0",
     "openpyxl>=3.1.5",
     "pandas>=3.1.2",
+    "pandas-stubs~=3.1.2",
     "psycopg[binary]>=3.3.9",
     "python-dotenv>=1.2.4",
     "sqlalchemy>=2.1.9",
 ]
 
 [project.scripts]
-yak = "yak:main"
+yak = "yak.cli:main"
 
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]

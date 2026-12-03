@@ -1,0 +1,121 @@
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import time
+
+from sqlalchemy import text
+
+from yak.db import get_engine
+
+CORE_TABLES: tuple[str, ...] = (
+    "mfds_drugs",
+    "kpis_standard_codes",
+    "hira_dgamt",
+    "hira_ingr_master",
+    "mfds_drug_idents",
+    "mfds_drug_guides",
+    "mfds_drug_bioeq",
+    "mfds_dur_rules",
+    "hira_atc_master",
+    "mfds_dur_ingr_combo",
+)
+
+MATVIEWS: tuple[str, ...] = (
+    "mv_drug_master",
+    "mv_drug_dur_combo",
+)
+
+
+def print_status() -> None:
+    engine = get_engine()
+    print("\n========================================================")
+    print(" yak v2 PostgreSQL 데이터 현황")
+    print("========================================================")
+    with engine.connect() as conn:
+        print("[Core Tables - 10종]")
+        for tbl in CORE_TABLES:
+            cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar_one()
+            print(f"  - {tbl:<24s}: {cnt:>10,} 건")
+
+        print("\n[Materialized Views - 2종]")
+        for mv in MATVIEWS:
+            cnt = conn.execute(text(f"SELECT COUNT(*) FROM {mv}")).scalar_one()
+            print(f"  - {mv:<24s}: {cnt:>10,} 건")
+    print("========================================================\n")
+
+
+def refresh_matviews() -> None:
+    engine = get_engine()
+    print("[마트 갱신 시작]")
+    total_start = time.perf_counter()
+
+    with engine.begin() as conn:
+        for mv in MATVIEWS:
+            step_start = time.perf_counter()
+            conn.execute(text(f"REFRESH MATERIALIZED VIEW {mv}"))
+            conn.execute(text(f"ANALYZE {mv}"))
+            elapsed = time.perf_counter() - step_start
+            print(f"  - {mv:<24s} 갱신 및 ANALYZE 완료 ({elapsed:.2f}s)")
+
+    elapsed_total = time.perf_counter() - total_start
+    print(f"[마트 갱신 완료] 총 소요 시간: {elapsed_total:.2f}s")
+
+
+def cmd_refresh(args: argparse.Namespace) -> None:
+    if args.date:
+        print(f"[증분 수집] 심평원 약가 적용시작일={args.date}")
+        subprocess.run(
+            [sys.executable, "-m", "yak.etl.hira_dgamt_api", "--date", args.date],
+            check=True,
+        )
+    refresh_matviews()
+    if not args.quiet:
+        print_status()
+
+
+def cmd_status(_args: argparse.Namespace) -> None:
+    print_status()
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="yak",
+        description="yak v2 의약품 데이터 파이프라인 통합 CLI",
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    refresh_parser = subparsers.add_parser(
+        "refresh",
+        help="Materialized View 갱신 (선택적으로 심평원 약가 증분 수집 선행)",
+    )
+    refresh_parser.add_argument(
+        "--date",
+        default=None,
+        help="심평원 약가 증분 수집 적용시작일자 (예: 20261201)",
+    )
+    refresh_parser.add_argument(
+        "--quiet",
+        action="store_true",
+        help="갱신 후 전체 테이블 건수 요약 출력 생략",
+    )
+    refresh_parser.set_defaults(func=cmd_refresh)
+
+    status_parser = subparsers.add_parser(
+        "status",
+        help="핵심 테이블 10종 및 마트 2종 적재 건수 확인",
+    )
+    status_parser.set_defaults(func=cmd_status)
+
+    return parser
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()
