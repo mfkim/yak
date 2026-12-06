@@ -24,6 +24,12 @@ CORE_TABLES: tuple[str, ...] = (
     "mfds_drug_recalls",
 )
 
+PARSED_TABLES: tuple[str, ...] = (
+    "mfds_drug_sections",
+    "mfds_drug_ingredients",
+    "mfds_drug_materials",
+)
+
 MATVIEWS: tuple[str, ...] = (
     "mv_drug_master",
     "mv_drug_dur_combo",
@@ -38,6 +44,11 @@ def print_status() -> None:
     with engine.connect() as conn:
         print(f"[Core Tables - {len(CORE_TABLES)}종]")
         for tbl in CORE_TABLES:
+            cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar_one()
+            print(f"  - {tbl:<24s}: {cnt:>10,} 건")
+
+        print(f"\n[Parsed Tables - {len(PARSED_TABLES)}종]")
+        for tbl in PARSED_TABLES:
             cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar_one()
             print(f"  - {tbl:<24s}: {cnt:>10,} 건")
 
@@ -106,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     status_parser = subparsers.add_parser(
         "status",
-        help="핵심 테이블 10종 및 마트 2종 적재 건수 확인",
+        help="핵심·파싱 테이블 및 마트 적재 건수 확인",
     )
     status_parser.set_defaults(func=cmd_status)
 
