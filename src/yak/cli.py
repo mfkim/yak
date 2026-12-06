@@ -31,6 +31,12 @@ PARSED_TABLES: tuple[str, ...] = (
     "drug_disease_links",
 )
 
+EXT_TABLES: tuple[str, ...] = (
+    "ext_ingr_global_map",
+    "ext_ingr_monographs",
+    "drug_monograph_links",
+)
+
 MATVIEWS: tuple[str, ...] = (
     "mv_drug_master",
     "mv_drug_dur_combo",
@@ -52,6 +58,11 @@ def print_status() -> None:
 
         print(f"\n[Parsed Tables - {len(PARSED_TABLES)}종]")
         for tbl in PARSED_TABLES:
+            cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar_one()
+            print(f"  - {tbl:<24s}: {cnt:>10,} 건")
+
+        print(f"\n[External Monograph Tables - {len(EXT_TABLES)}종]")
+        for tbl in EXT_TABLES:
             cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar_one()
             print(f"  - {tbl:<24s}: {cnt:>10,} 건")
 
