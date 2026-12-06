@@ -28,11 +28,14 @@ PARSED_TABLES: tuple[str, ...] = (
     "mfds_drug_sections",
     "mfds_drug_ingredients",
     "mfds_drug_materials",
+    "drug_disease_links",
 )
 
 MATVIEWS: tuple[str, ...] = (
     "mv_drug_master",
     "mv_drug_dur_combo",
+    "mv_dur_ingr_drugs",
+    "mv_drug_flags",
 )
 
 
