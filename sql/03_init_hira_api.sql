@@ -44,19 +44,20 @@ ORDER BY edi_code, apply_start_date DESC;
 --    - 복합제는 동일 ingr_code에 여러 성분 행이 존재하므로 4컬럼 복합 PK 사용
 --    - 9자리 주성분코드를 4개 파생 컬럼으로 자동 분해 (동일성분 대체약 조회용)
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS hira_ingr_master (
-    ingr_code      VARCHAR(20) NOT NULL,  -- 주성분코드 (gnlNmCd, 예: 101305ATB)
-    ingr_name      TEXT        NOT NULL,  -- 영문 일반명 (gnlNm, 복합제 구분 키)
-    iqty_txt       TEXT        NOT NULL,  -- 함량 (iqtyTxt, 공란은 '')
-    unit           TEXT        NOT NULL,  -- 단위 (unit, 공란은 '')
-    meft_div_no    TEXT,                  -- 복지부 약효분류번호 (meftDivNo)
-    div_name       TEXT,                  -- 약효분류명 (divNm, 예: 해열·진통·소염제)
-    route          TEXT,                  -- 투여경로 (injcPthCdNm)
-    form_name      TEXT,                  -- 제형명 (fomnTpCdNm)
-    ingr_base_code VARCHAR(4)  GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 1 FOR 4)) STORED,
-    strength_code  VARCHAR(2)  GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 5 FOR 2)) STORED,
-    route_code     VARCHAR(1)  GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 7 FOR 1)) STORED,
-    form_code      VARCHAR(2)  GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 8 FOR 2)) STORED,
+CREATE TABLE IF NOT EXISTS hira_ingr_master
+(
+    ingr_code      VARCHAR(20) NOT NULL, -- 주성분코드 (gnlNmCd, 예: 101305ATB)
+    ingr_name      TEXT        NOT NULL, -- 영문 일반명 (gnlNm, 복합제 구분 키)
+    iqty_txt       TEXT        NOT NULL, -- 함량 (iqtyTxt, 공란은 '')
+    unit           TEXT        NOT NULL, -- 단위 (unit, 공란은 '')
+    meft_div_no    TEXT,                 -- 복지부 약효분류번호 (meftDivNo)
+    div_name       TEXT,                 -- 약효분류명 (divNm, 예: 해열·진통·소염제)
+    route          TEXT,                 -- 투여경로 (injcPthCdNm)
+    form_name      TEXT,                 -- 제형명 (fomnTpCdNm)
+    ingr_base_code VARCHAR(4) GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 1 FOR 4)) STORED,
+    strength_code  VARCHAR(2) GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 5 FOR 2)) STORED,
+    route_code     VARCHAR(1) GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 7 FOR 1)) STORED,
+    form_code      VARCHAR(2) GENERATED ALWAYS AS (SUBSTRING(ingr_code FROM 8 FOR 2)) STORED,
     loaded_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (ingr_code, ingr_name, iqty_txt, unit)
 );

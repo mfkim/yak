@@ -20,6 +20,8 @@ CORE_TABLES: tuple[str, ...] = (
     "mfds_dur_rules",
     "hira_atc_master",
     "mfds_dur_ingr_combo",
+    "hira_disease_master",
+    "mfds_drug_recalls",
 )
 
 MATVIEWS: tuple[str, ...] = (
@@ -31,15 +33,15 @@ MATVIEWS: tuple[str, ...] = (
 def print_status() -> None:
     engine = get_engine()
     print("\n========================================================")
-    print(" yak v2 PostgreSQL 데이터 현황")
+    print("PostgreSQL 데이터 현황")
     print("========================================================")
     with engine.connect() as conn:
-        print("[Core Tables - 10종]")
+        print(f"[Core Tables - {len(CORE_TABLES)}종]")
         for tbl in CORE_TABLES:
             cnt = conn.execute(text(f"SELECT COUNT(*) FROM {tbl}")).scalar_one()
             print(f"  - {tbl:<24s}: {cnt:>10,} 건")
 
-        print("\n[Materialized Views - 2종]")
+        print(f"\n[Materialized Views - {len(MATVIEWS)}종]")
         for mv in MATVIEWS:
             cnt = conn.execute(text(f"SELECT COUNT(*) FROM {mv}")).scalar_one()
             print(f"  - {mv:<24s}: {cnt:>10,} 건")

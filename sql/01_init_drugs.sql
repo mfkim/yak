@@ -5,39 +5,40 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- ============================================================================
 -- 1. 식약처 의약품 제품 허가정보 마스터 (MFDS API v08)
 -- ============================================================================
-CREATE TABLE IF NOT EXISTS mfds_drugs (
-    item_seq         VARCHAR(20) PRIMARY KEY,  -- 식약처 품목기준코드 (9자리)
-    item_name        TEXT        NOT NULL,     -- 제품명
-    item_eng_name    TEXT,                     -- 영문 제품명
-    entp_name        TEXT,                     -- 업체명
-    entp_eng_name    TEXT,                     -- 영문 업체명
-    etc_otc_code     VARCHAR(20),              -- 전문/일반 구분
-    cancel_name      VARCHAR(20),              -- 허가상태 (정상, 취하, 취소)
-    item_permit_date DATE,                     -- 허가일자
-    cancel_date      DATE,                     -- 취소일자
-    change_date      DATE,                     -- 식약처 최종 변경일자
-    atc_code         VARCHAR(20),              -- WHO ATC 분류코드 (상병 매핑 활용)
-    rare_drug_yn     VARCHAR(10),              -- 희귀의약품 여부
-    pack_unit        TEXT,                     -- 포장단위
-    chart            TEXT,                     -- 성상
-    material_name    TEXT,                     -- 원료약품 및 분량 원문
-    main_item_ingr   TEXT,                     -- 주성분명
-    main_ingr_eng    TEXT,                     -- 영문 주성분명
-    ingr_name        TEXT,                     -- 첨가제명
-    edi_code_raw     TEXT,                     -- 식약처 원문 보험코드 (쉼표 구분)
-    bar_code_raw     TEXT,                     -- 식약처 원문 표준코드 (쉼표 구분)
-    storage_method   TEXT,                     -- 저장방법
-    valid_term       TEXT,                     -- 유효기간
-    ee_doc_data      TEXT,                     -- 효능·효과 (XML 정제 텍스트)
-    ud_doc_data      TEXT,                     -- 용법·용량 (XML 정제 텍스트)
-    nb_doc_data      TEXT,                     -- 주의사항 (XML 정제 텍스트)
+CREATE TABLE IF NOT EXISTS mfds_drugs
+(
+    item_seq         VARCHAR(20) PRIMARY KEY, -- 식약처 품목기준코드 (9자리)
+    item_name        TEXT        NOT NULL,    -- 제품명
+    item_eng_name    TEXT,                    -- 영문 제품명
+    entp_name        TEXT,                    -- 업체명
+    entp_eng_name    TEXT,                    -- 영문 업체명
+    etc_otc_code     VARCHAR(20),             -- 전문/일반 구분
+    cancel_name      VARCHAR(20),             -- 허가상태 (정상, 취하, 취소)
+    item_permit_date DATE,                    -- 허가일자
+    cancel_date      DATE,                    -- 취소일자
+    change_date      DATE,                    -- 식약처 최종 변경일자
+    atc_code         VARCHAR(20),             -- WHO ATC 분류코드 (상병 매핑 활용)
+    rare_drug_yn     VARCHAR(10),             -- 희귀의약품 여부
+    pack_unit        TEXT,                    -- 포장단위
+    chart            TEXT,                    -- 성상
+    material_name    TEXT,                    -- 원료약품 및 분량 원문
+    main_item_ingr   TEXT,                    -- 주성분명
+    main_ingr_eng    TEXT,                    -- 영문 주성분명
+    ingr_name        TEXT,                    -- 첨가제명
+    edi_code_raw     TEXT,                    -- 식약처 원문 보험코드 (쉼표 구분)
+    bar_code_raw     TEXT,                    -- 식약처 원문 표준코드 (쉼표 구분)
+    storage_method   TEXT,                    -- 저장방법
+    valid_term       TEXT,                    -- 유효기간
+    ee_doc_data      TEXT,                    -- 효능·효과 (XML 정제 텍스트)
+    ud_doc_data      TEXT,                    -- 용법·용량 (XML 정제 텍스트)
+    nb_doc_data      TEXT,                    -- 주의사항 (XML 정제 텍스트)
     loaded_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-CREATE INDEX IF NOT EXISTS idx_mfds_drugs_item_name   ON mfds_drugs (item_name);
+CREATE INDEX IF NOT EXISTS idx_mfds_drugs_item_name ON mfds_drugs (item_name);
 CREATE INDEX IF NOT EXISTS idx_mfds_drugs_cancel_name ON mfds_drugs (cancel_name);
 CREATE INDEX IF NOT EXISTS idx_mfds_drugs_change_date ON mfds_drugs (change_date);
-CREATE INDEX IF NOT EXISTS idx_mfds_drugs_atc_code    ON mfds_drugs (atc_code);
+CREATE INDEX IF NOT EXISTS idx_mfds_drugs_atc_code ON mfds_drugs (atc_code);
 
 -- ============================================================================
 -- 2. 심평원 KPIS 의약품 표준코드 이력 & 브릿지 (StdCdList.csv)
