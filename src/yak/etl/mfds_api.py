@@ -17,9 +17,7 @@ from yak.db import parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
-DEFAULT_MFDS_URL = (
-    "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08"
-)
+DEFAULT_MFDS_URL = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08"
 
 
 def get_api_config() -> tuple[str, str]:
@@ -72,12 +70,12 @@ def parse_mfds_doc_xml(raw_xml: object) -> str | None:
 
 
 def fetch_page(
-        client: httpx.Client,
-        api_url: str,
-        service_key: str,
-        page_no: int = 1,
-        num_of_rows: int = 100,
-        max_retries: int = 4,
+    client: httpx.Client,
+    api_url: str,
+    service_key: str,
+    page_no: int = 1,
+    num_of_rows: int = 100,
+    max_retries: int = 4,
 ) -> dict:
     params = {
         "serviceKey": service_key,
@@ -140,7 +138,9 @@ def transform_items(items: list[dict]) -> pd.DataFrame:
                 "entp_eng_name": clean_text(item.get("ENTP_ENG_NAME")),
                 "etc_otc_code": clean_text(item.get("ETC_OTC_CODE")),
                 "cancel_name": clean_text(item.get("CANCEL_NAME")),
-                "item_permit_date": parse_yyyymmdd(clean_text(item.get("ITEM_PERMIT_DATE"))),
+                "item_permit_date": parse_yyyymmdd(
+                    clean_text(item.get("ITEM_PERMIT_DATE"))
+                ),
                 "cancel_date": parse_yyyymmdd(clean_text(item.get("CANCEL_DATE"))),
                 "change_date": parse_yyyymmdd(clean_text(item.get("CHANGE_DATE"))),
                 "atc_code": clean_text(item.get("ATC_CODE")),
@@ -170,7 +170,9 @@ def probe_mfds_api(num_of_rows: int = 5) -> None:
     print(f"[MFDS API Probe] URL: {api_url}")
 
     with httpx.Client() as client:
-        payload = fetch_page(client, api_url, service_key, page_no=1, num_of_rows=num_of_rows)
+        payload = fetch_page(
+            client, api_url, service_key, page_no=1, num_of_rows=num_of_rows
+        )
 
     total_count, items = extract_items(payload)
     total_pages = math.ceil(total_count / 100) if total_count else 0
@@ -183,11 +185,11 @@ def probe_mfds_api(num_of_rows: int = 5) -> None:
 
 
 def load_mfds_drugs(
-        start_page: int = 1,
-        max_pages: int | None = None,
-        page_size: int = 100,
-        delay: float = 0.05,
-        flush_every: int = 5,
+    start_page: int = 1,
+    max_pages: int | None = None,
+    page_size: int = 100,
+    delay: float = 0.05,
+    flush_every: int = 5,
 ) -> int:
     api_url, service_key = get_api_config()
     print(f"[MFDS 허가정보 적재] 시작 페이지={start_page}, 페이지 크기={page_size}")
@@ -222,7 +224,9 @@ def load_mfds_drugs(
             if items:
                 buffer.extend(items)
 
-            should_flush = ((page - start_page + 1) % flush_every == 0) or (page == end_page)
+            should_flush = ((page - start_page + 1) % flush_every == 0) or (
+                page == end_page
+            )
             if should_flush and buffer:
                 df = transform_items(buffer)
                 upsert_dataframe(df, table_name="mfds_drugs", pk_columns=["item_seq"])
@@ -242,11 +246,19 @@ def load_mfds_drugs(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="식약처 의약품 제품 허가정보 ETL")
-    parser.add_argument("--probe", action="store_true", help="1페이지 테스트 및 XML 정제 확인")
-    parser.add_argument("--start-page", type=int, default=1, help="수집 시작 페이지 (이어받기용)")
-    parser.add_argument("--max-pages", type=int, default=None, help="최대 수집 페이지 수 (테스트용)")
+    parser.add_argument(
+        "--probe", action="store_true", help="1페이지 테스트 및 XML 정제 확인"
+    )
+    parser.add_argument(
+        "--start-page", type=int, default=1, help="수집 시작 페이지 (이어받기용)"
+    )
+    parser.add_argument(
+        "--max-pages", type=int, default=None, help="최대 수집 페이지 수 (테스트용)"
+    )
     parser.add_argument("--page-size", type=int, default=100, help="페이지당 조회 건수")
-    parser.add_argument("--delay", type=float, default=0.05, help="페이지 간 대기 시간(초)")
+    parser.add_argument(
+        "--delay", type=float, default=0.05, help="페이지 간 대기 시간(초)"
+    )
     args = parser.parse_args()
 
     if args.probe:

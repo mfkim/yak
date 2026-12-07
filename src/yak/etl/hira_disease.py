@@ -93,9 +93,17 @@ def transform_disease(df_raw: pd.DataFrame) -> pd.DataFrame:
             if not _is_valid(base[meta_col]) and _is_valid(row[meta_col]):
                 base[meta_col] = row[meta_col]
 
-        if _is_valid(kor) and kor != base["sick_kor_name"] and kor not in kor_aliases[code]:
+        if (
+            _is_valid(kor)
+            and kor != base["sick_kor_name"]
+            and kor not in kor_aliases[code]
+        ):
             kor_aliases[code].append(str(kor))
-        if _is_valid(eng) and eng != base["sick_eng_name"] and eng not in eng_aliases[code]:
+        if (
+            _is_valid(eng)
+            and eng != base["sick_eng_name"]
+            and eng not in eng_aliases[code]
+        ):
             eng_aliases[code].append(str(eng))
 
     records: list[dict[str, object]] = []

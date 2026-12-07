@@ -275,11 +275,11 @@ def dedupe_section_list(raw_list: object, max_chars: int = 40000) -> str | None:
 
 
 def _request_json(
-        client: httpx.Client,
-        url: str,
-        params: dict[str, object],
-        limiter: RateLimiter | None = None,
-        max_retries: int = 3,
+    client: httpx.Client,
+    url: str,
+    params: dict[str, object],
+    limiter: RateLimiter | None = None,
+    max_retries: int = 3,
 ) -> tuple[int, dict | None]:
     for attempt in range(1, max_retries + 1):
         if limiter is not None:
@@ -293,7 +293,7 @@ def _request_json(
                 continue
             resp.raise_for_status()
             return resp.status_code, resp.json()
-        except (httpx.HTTPError, ValueError):
+        except httpx.HTTPError, ValueError:
             if attempt < max_retries:
                 time.sleep(1.0 * attempt)
             else:
@@ -302,10 +302,10 @@ def _request_json(
 
 
 def resolve_rxnorm(
-        client: httpx.Client,
-        raw_norm: str,
-        base_clean: str,
-        limiter: RateLimiter,
+    client: httpx.Client,
+    raw_norm: str,
+    base_clean: str,
+    limiter: RateLimiter,
 ) -> tuple[str | None, str | None, list[str], list[str], str | None]:
     """NIH RxNorm으로 공식 성분명(IN/PIN), RxCUI, 조회 후보명, 동의어를 조회한다."""
     candidates = [(raw_norm, "RXNORM_EXACT")]
@@ -402,7 +402,9 @@ def _is_valid_single_label(result: dict, allowed_bases: set[str]) -> bool:
     if any(kw in prod_types for kw in EXCLUDED_PRODUCT_KEYWORDS):
         return False
 
-    substances = [str(s).strip().upper() for s in (ofda.get("substance_name") or []) if s]
+    substances = [
+        str(s).strip().upper() for s in (ofda.get("substance_name") or []) if s
+    ]
     uniis = [str(u).strip().upper() for u in (ofda.get("unii") or []) if u]
     generics = [str(g).strip().upper() for g in (ofda.get("generic_name") or []) if g]
 
@@ -465,10 +467,10 @@ def _build_or_clause(field: str, names: list[str], include_title: bool = False) 
 
 
 def fetch_best_openfda_label(
-        client: httpx.Client,
-        api_key: str,
-        query_names: list[str],
-        limiter: RateLimiter,
+    client: httpx.Client,
+    api_key: str,
+    query_names: list[str],
+    limiter: RateLimiter,
 ) -> tuple[dict | None, int]:
     allowed_bases: set[str] = set()
     for q in query_names:
@@ -477,15 +479,21 @@ def fetch_best_openfda_label(
             allowed_bases.add(c.upper())
             allowed_bases.add(strip_salt(c.lower()).upper())
 
-    gen_exact = _build_or_clause("openfda.generic_name.exact", query_names, include_title=True)
-    sub_exact = _build_or_clause("openfda.substance_name.exact", query_names, include_title=False)
+    gen_exact = _build_or_clause(
+        "openfda.generic_name.exact", query_names, include_title=True
+    )
+    sub_exact = _build_or_clause(
+        "openfda.substance_name.exact", query_names, include_title=False
+    )
     if not gen_exact:
         return None, 0
 
     tier_exprs = (
-        (f'{gen_exact} AND openfda.product_type:"HUMAN PRESCRIPTION DRUG" '
-        "AND (_exists_:clinical_pharmacology OR _exists_:mechanism_of_action "
-        "OR _exists_:pharmacokinetics)"),
+        (
+            f'{gen_exact} AND openfda.product_type:"HUMAN PRESCRIPTION DRUG" '
+            "AND (_exists_:clinical_pharmacology OR _exists_:mechanism_of_action "
+            "OR _exists_:pharmacokinetics)"
+        ),
         f'({gen_exact} OR {sub_exact}) AND openfda.product_type:"HUMAN PRESCRIPTION DRUG"',
         f'{gen_exact} AND openfda.product_type:"HUMAN OTC DRUG"',
     )
@@ -519,12 +527,12 @@ def fetch_best_openfda_label(
 
 
 def build_monograph_record(
-        label: dict,
-        section_score: int,
-        rxcui: str | None,
-        rx_name: str | None,
-        rx_synonyms: list[str],
-        fallback_name: str,
+    label: dict,
+    section_score: int,
+    rxcui: str | None,
+    rx_name: str | None,
+    rx_synonyms: list[str],
+    fallback_name: str,
 ) -> dict[str, object]:
     ofda = label.get("openfda") or {}
     substances = ofda.get("substance_name") or []
@@ -532,9 +540,7 @@ def build_monograph_record(
     unii = str(unii_list[0]).strip() if unii_list else None
 
     canonical = (
-            rx_name
-            or (str(substances[0]).title() if substances else None)
-            or fallback_name
+        rx_name or (str(substances[0]).title() if substances else None) or fallback_name
     )
     monograph_key = unii if unii else canonical.lower()
 
@@ -580,7 +586,9 @@ def build_monograph_record(
         "section_score": section_score,
         "boxed_warning": dedupe_section_list(label.get("boxed_warning")),
         "description": dedupe_section_list(label.get("description")),
-        "indications_and_usage": dedupe_section_list(label.get("indications_and_usage")),
+        "indications_and_usage": dedupe_section_list(
+            label.get("indications_and_usage")
+        ),
         "dosage_and_administration": dedupe_section_list(
             label.get("dosage_and_administration")
         ),
@@ -595,7 +603,9 @@ def build_monograph_record(
         "pediatric_use": dedupe_section_list(label.get("pediatric_use")),
         "geriatric_use": dedupe_section_list(label.get("geriatric_use")),
         "overdosage": dedupe_section_list(label.get("overdosage")),
-        "clinical_pharmacology": dedupe_section_list(label.get("clinical_pharmacology")),
+        "clinical_pharmacology": dedupe_section_list(
+            label.get("clinical_pharmacology")
+        ),
         "mechanism_of_action": dedupe_section_list(label.get("mechanism_of_action")),
         "pharmacodynamics": dedupe_section_list(label.get("pharmacodynamics")),
         "pharmacokinetics": dedupe_section_list(label.get("pharmacokinetics")),
@@ -644,7 +654,7 @@ def seed_global_map() -> int:
 
     with engine.begin() as conn:
         for chunk_start in range(0, len(seed_rows), 1000):
-            chunk = seed_rows[chunk_start: chunk_start + 1000]
+            chunk = seed_rows[chunk_start : chunk_start + 1000]
             conn.execute(
                 text("""
                      INSERT INTO ext_ingr_global_map
@@ -676,7 +686,9 @@ def rebuild_drug_monograph_links() -> int:
             .mappings()
             .all()
         )
-        token_to_key = {str(r["raw_ingr_norm"]): str(r["monograph_key"]) for r in map_rows}
+        token_to_key = {
+            str(r["raw_ingr_norm"]): str(r["monograph_key"]) for r in map_rows
+        }
 
         drug_rows = (
             conn.execute(
@@ -725,20 +737,22 @@ def rebuild_drug_monograph_links() -> int:
             chunk_size=3000,
         )
 
-    print(f"  [브릿지 갱신 완료] {linked_drugs:,}품목 ↔ 모노그래프 연결 (총 {loaded:,}건)")
+    print(
+        f"  [브릿지 갱신 완료] {linked_drugs:,}품목 ↔ 모노그래프 연결 (총 {loaded:,}건)"
+    )
     return loaded
 
 
 def _fetch_token_worker(
-        row: dict[str, object],
-        api_key: str,
-        rx_limiter: RateLimiter,
-        fda_limiter: RateLimiter,
-        rxcui_cache: dict[str, tuple[str, str | None]],
-        cache_lock: threading.Lock,
-        thread_local: threading.local,
-        clients: list[httpx.Client],
-        clients_lock: threading.Lock,
+    row: dict[str, object],
+    api_key: str,
+    rx_limiter: RateLimiter,
+    fda_limiter: RateLimiter,
+    rxcui_cache: dict[str, tuple[str, str | None]],
+    cache_lock: threading.Lock,
+    thread_local: threading.local,
+    clients: list[httpx.Client],
+    clients_lock: threading.Lock,
 ) -> dict[str, object]:
     """워커 스레드에서 RxNorm + OpenFDA HTTP 조회만 수행해 결과를 반환한다."""
     client: httpx.Client | None = getattr(thread_local, "client", None)
@@ -816,15 +830,17 @@ def _fetch_token_worker(
 
 
 def run_monograph_etl(
-        limit: int | None = None,
-        min_drugs: int = 1,
-        workers: int = 4,
-        retry_errors: bool = False,
-        link_only: bool = False,
+    limit: int | None = None,
+    min_drugs: int = 1,
+    workers: int = 4,
+    retry_errors: bool = False,
+    link_only: bool = False,
 ) -> None:
     t0 = time.perf_counter()
     workers = max(1, min(workers, 8))
-    print(f"[Step 4: NIH RxNorm + OpenFDA 성분 모노그래프 ETL v2.1 시작 (workers={workers})]")
+    print(
+        f"[Step 4: NIH RxNorm + OpenFDA 성분 모노그래프 ETL v2.1 시작 (workers={workers})]"
+    )
     seed_global_map()
 
     if link_only:
@@ -863,7 +879,9 @@ def run_monograph_etl(
         params["lim"] = limit
 
     with engine.connect() as conn:
-        targets = [dict(r) for r in conn.execute(text(query_sql), params).mappings().all()]
+        targets = [
+            dict(r) for r in conn.execute(text(query_sql), params).mappings().all()
+        ]
         existing_keys = {
             str(r[0])
             for r in conn.execute(
@@ -1012,7 +1030,10 @@ def run_monograph_etl(
                                  updated_at    = NOW()
                              WHERE raw_ingr_norm = :norm
                              """),
-                        {"msg": str(res.get("error") or "unknown")[:500], "norm": raw_norm},
+                        {
+                            "msg": str(res.get("error") or "unknown")[:500],
+                            "norm": raw_norm,
+                        },
                     )
 
         except SQLAlchemyError as db_err:
@@ -1082,7 +1103,9 @@ def run_monograph_etl(
                         )
     except KeyboardInterrupt:
         interrupted = True
-        print("\n  [중단 요청] 지금까지 완료된 체크포인트는 DB에 안전하게 저장되었습니다.")
+        print(
+            "\n  [중단 요청] 지금까지 완료된 체크포인트는 DB에 안전하게 저장되었습니다."
+        )
     finally:
         for c in clients:
             c.close()
@@ -1094,8 +1117,12 @@ def run_monograph_etl(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="NIH RxNorm + OpenFDA 성분 모노그래프 ETL")
-    parser.add_argument("--limit", type=int, default=None, help="최대 처리 성분 토큰 수")
+    parser = argparse.ArgumentParser(
+        description="NIH RxNorm + OpenFDA 성분 모노그래프 ETL"
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, help="최대 처리 성분 토큰 수"
+    )
     parser.add_argument(
         "--min-drugs",
         type=int,

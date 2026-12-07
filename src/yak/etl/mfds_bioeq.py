@@ -48,12 +48,12 @@ def parse_flexible_date(val: object) -> datetime.date | None:
 
 
 def fetch_json_page(
-        client: httpx.Client,
-        api_url: str,
-        service_key: str,
-        page_no: int,
-        num_of_rows: int = 100,
-        max_retries: int = 4,
+    client: httpx.Client,
+    api_url: str,
+    service_key: str,
+    page_no: int,
+    num_of_rows: int = 100,
+    max_retries: int = 4,
 ) -> tuple[int, list[dict]]:
     params = {
         "serviceKey": service_key,
@@ -97,12 +97,12 @@ def fetch_json_page(
 
 
 def fetch_xml_page(
-        client: httpx.Client,
-        api_url: str,
-        service_key: str,
-        page_no: int,
-        num_of_rows: int = 100,
-        max_retries: int = 4,
+    client: httpx.Client,
+    api_url: str,
+    service_key: str,
+    page_no: int,
+    num_of_rows: int = 100,
+    max_retries: int = 4,
 ) -> tuple[int, list[dict]]:
     params = {
         "serviceKey": service_key,
@@ -119,9 +119,9 @@ def fetch_xml_page(
             err_hdr = root.find("cmmMsgHeader")
             if err_hdr is not None:
                 msg = (
-                        err_hdr.findtext("returnAuthMsg")
-                        or err_hdr.findtext("errMsg")
-                        or ""
+                    err_hdr.findtext("returnAuthMsg")
+                    or err_hdr.findtext("errMsg")
+                    or ""
                 ).strip()
                 raise RuntimeError(f"대조약 게이트웨이 오류: {msg}")
 
@@ -188,16 +188,16 @@ def transform_items(bioeq_type: str, items: list[dict]) -> pd.DataFrame:
 
 
 def load_one_type(
-        client: httpx.Client,
-        bioeq_type: str,
-        api_url: str,
-        service_key: str,
-        is_xml: bool,
-        start_page: int = 1,
-        max_pages: int | None = None,
-        page_size: int = 100,
-        delay: float = 0.05,
-        flush_every: int = 10,
+    client: httpx.Client,
+    bioeq_type: str,
+    api_url: str,
+    service_key: str,
+    is_xml: bool,
+    start_page: int = 1,
+    max_pages: int | None = None,
+    page_size: int = 100,
+    delay: float = 0.05,
+    flush_every: int = 10,
 ) -> int:
     fetcher = fetch_xml_page if is_xml else fetch_json_page
     label = "대조약(COMP)" if bioeq_type == "COMP" else "생동성인정(BIOEQ)"
@@ -206,13 +206,17 @@ def load_one_type(
     total_loaded = 0
     buffer: list[dict] = []
 
-    total_count, first_items = fetcher(client, api_url, service_key, start_page, page_size)
+    total_count, first_items = fetcher(
+        client, api_url, service_key, start_page, page_size
+    )
     total_pages = math.ceil(total_count / page_size) if total_count else 0
     if total_pages == 0:
         print("  조회된 데이터가 없습니다.")
         return 0
 
-    end_page = min(total_pages, start_page + max_pages - 1) if max_pages else total_pages
+    end_page = (
+        min(total_pages, start_page + max_pages - 1) if max_pages else total_pages
+    )
     print(f"  전체: {total_count:,}건 ({start_page}~{end_page} / {total_pages} 페이지)")
 
     for page in range(start_page, end_page + 1):
@@ -224,7 +228,9 @@ def load_one_type(
         if items:
             buffer.extend(items)
 
-        should_flush = ((page - start_page + 1) % flush_every == 0) or (page == end_page)
+        should_flush = ((page - start_page + 1) % flush_every == 0) or (
+            page == end_page
+        )
         if should_flush and buffer:
             df = transform_items(bioeq_type, buffer)
             upsert_dataframe(
@@ -234,7 +240,9 @@ def load_one_type(
             )
             total_loaded += len(df)
             buffer.clear()
-            print(f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)")
+            print(
+                f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)"
+            )
 
         if delay > 0 and page < end_page:
             time.sleep(delay)

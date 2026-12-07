@@ -28,13 +28,15 @@ def _extract_date_key(summary: str) -> str:
 
 
 def resolve_latest_odcloud_url(
-        client: httpx.Client,
-        namespace: str,
-        default_url: str,
+    client: httpx.Client,
+    namespace: str,
+    default_url: str,
 ) -> tuple[str, str]:
     """odcloud OAS 명세에서 기준일이 가장 최신인 uddi 경로를 자동 탐색한다."""
     try:
-        resp = client.get(ODCLOUD_OAS_URL, params={"namespace": namespace}, timeout=15.0)
+        resp = client.get(
+            ODCLOUD_OAS_URL, params={"namespace": namespace}, timeout=15.0
+        )
         resp.raise_for_status()
         paths = resp.json().get("paths", {})
         candidates: list[tuple[str, str, str]] = []
@@ -51,12 +53,12 @@ def resolve_latest_odcloud_url(
 
 
 def fetch_odcloud_page(
-        client: httpx.Client,
-        api_url: str,
-        service_key: str,
-        page: int,
-        per_page: int = 1000,
-        max_retries: int = 4,
+    client: httpx.Client,
+    api_url: str,
+    service_key: str,
+    page: int,
+    per_page: int = 1000,
+    max_retries: int = 4,
 ) -> tuple[int, list[dict]]:
     params = {
         "page": page,
@@ -97,22 +99,26 @@ def normalize_row_strings(row: dict) -> dict[str, str | None]:
 
 
 def fetch_odcloud_rows(
-        namespace: str,
-        default_url: str,
-        env_var: str | None = None,
-        url_override: str | None = None,
-        per_page: int = 1000,
-        delay: float = 0.05,
+    namespace: str,
+    default_url: str,
+    env_var: str | None = None,
+    url_override: str | None = None,
+    per_page: int = 1000,
+    delay: float = 0.05,
 ) -> list[dict[str, str | None]]:
     service_key = get_service_key()
-    explicit_url = url_override or (os.environ.get(env_var, "").strip() if env_var else "")
+    explicit_url = url_override or (
+        os.environ.get(env_var, "").strip() if env_var else ""
+    )
 
     all_rows: list[dict[str, str | None]] = []
     with httpx.Client() as client:
         if explicit_url:
             api_url, summary = explicit_url, "explicit"
         else:
-            api_url, summary = resolve_latest_odcloud_url(client, namespace, default_url)
+            api_url, summary = resolve_latest_odcloud_url(
+                client, namespace, default_url
+            )
 
         print(f"  엔드포인트: {api_url} ({summary})")
         total_count, first_data = fetch_odcloud_page(
@@ -132,7 +138,9 @@ def fetch_odcloud_rows(
             )
             all_rows.extend(normalize_row_strings(r) for r in data)
             if page % 10 == 0 or page == total_pages:
-                print(f"  수집 진행: [{page}/{total_pages}] 페이지 ({len(all_rows):,}행)")
+                print(
+                    f"  수집 진행: [{page}/{total_pages}] 페이지 ({len(all_rows):,}행)"
+                )
             if delay > 0 and page < total_pages:
                 time.sleep(delay)
 

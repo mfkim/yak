@@ -63,11 +63,11 @@ def _unwrap_items(raw_items: object) -> list[dict]:
 
 
 def fetch_page(
-        client: httpx.Client,
-        service_key: str,
-        page_no: int,
-        num_of_rows: int = 100,
-        max_retries: int = 4,
+    client: httpx.Client,
+    service_key: str,
+    page_no: int,
+    num_of_rows: int = 100,
+    max_retries: int = 4,
 ) -> tuple[int, list[dict]]:
     params = {
         "serviceKey": service_key,
@@ -133,7 +133,9 @@ def load_mfds_recalls(num_of_rows: int = 100, delay: float = 0.05) -> int:
             print("  조회된 데이터가 없습니다.")
             return 0
 
-        print(f"  전체: {total_count:,}건 ({total_pages} 페이지, numOfRows={num_of_rows})")
+        print(
+            f"  전체: {total_count:,}건 ({total_pages} 페이지, numOfRows={num_of_rows})"
+        )
         all_rows.extend(first_rows)
 
         for page_no in range(2, total_pages + 1):

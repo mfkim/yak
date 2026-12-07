@@ -26,9 +26,18 @@ HEPATIC_RE = re.compile(
 # 순서가 중요함 (더 구체적인 패턴을 위쪽에 배치)
 SECTION_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("WARNING", re.compile(r"(^경고$|경고|박스\s*경고)")),
-    ("CONTRAINDICATION", re.compile(r"(투여하지\s*말|복용하지\s*말|사용하지\s*말|금기)")),
-    ("CAUTION_PATIENT", re.compile(r"(신중히\s*투여|신중\s*투여|상의할\s*것|미리\s*상의)")),
-    ("ADVERSE_REACTION", re.compile(r"(이상반응|부작용|즉시\s*중지|복용을\s*즉각\s*중지)")),
+    (
+        "CONTRAINDICATION",
+        re.compile(r"(투여하지\s*말|복용하지\s*말|사용하지\s*말|금기)"),
+    ),
+    (
+        "CAUTION_PATIENT",
+        re.compile(r"(신중히\s*투여|신중\s*투여|상의할\s*것|미리\s*상의)"),
+    ),
+    (
+        "ADVERSE_REACTION",
+        re.compile(r"(이상반응|부작용|즉시\s*중지|복용을\s*즉각\s*중지)"),
+    ),
     ("INTERACTION", re.compile(r"(상호작용|병용|다음의\s*약물|함께\s*복용)")),
     ("PREGNANCY_LACTATION", re.compile(r"(임부|수유부|임신|가임여성|생식능)")),
     ("PEDIATRIC", re.compile(r"(소아|어린이)")),
@@ -36,8 +45,14 @@ SECTION_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("LAB_EFFECT", re.compile(r"(임상검사치|검사치에의\s*영향)")),
     ("OVERDOSE", re.compile(r"(과량투여|과량\s*복용)")),
     ("ADMIN_PRECAUTION", re.compile(r"(적용상의\s*주의|투여\s*시\s*주의|조제\s*시)")),
-    ("STORAGE_HANDLING", re.compile(r"(보관\s*및\s*취급|저장상의\s*주의|보관상의\s*주의)")),
-    ("GENERAL_PRECAUTION", re.compile(r"(일반적\s*주의|복용\s*시\s*주의|사용\s*시\s*주의)")),
+    (
+        "STORAGE_HANDLING",
+        re.compile(r"(보관\s*및\s*취급|저장상의\s*주의|보관상의\s*주의)"),
+    ),
+    (
+        "GENERAL_PRECAUTION",
+        re.compile(r"(일반적\s*주의|복용\s*시\s*주의|사용\s*시\s*주의)"),
+    ),
 ]
 
 SUMMARY_CODES = {
@@ -89,7 +104,9 @@ def _is_heading_candidate(num: int, title: str, prev_num: int) -> bool:
     return prev_num < num <= prev_num + 2 and num <= 20 and len(title) <= 45
 
 
-def extract_snippet(content: str, pattern: re.Pattern[str], max_chars: int = 1800) -> str | None:
+def extract_snippet(
+    content: str, pattern: re.Pattern[str], max_chars: int = 1800
+) -> str | None:
     matched_lines: list[str] = []
     seen: set[str] = set()
     total_len = 0
@@ -110,12 +127,12 @@ def extract_snippet(content: str, pattern: re.Pattern[str], max_chars: int = 180
 
 
 def build_section_row(
-        item_seq: str,
-        doc_type: str,
-        section_seq: int,
-        section_code: str,
-        section_title: str,
-        content: str,
+    item_seq: str,
+    doc_type: str,
+    section_seq: int,
+    section_code: str,
+    section_title: str,
+    content: str,
 ) -> dict[str, object]:
     check_organ = doc_type in ("UD", "NB")
     renal = extract_snippet(content, RENAL_RE) if check_organ else None
@@ -166,7 +183,9 @@ def parse_nb_sections(item_seq: str, raw_nb: str | None) -> list[dict[str, objec
     if pre_text:
         pre_code = "WARNING" if "경고" in pre_text[:40] else "GENERAL_PRECAUTION"
         pre_title = "사용상의 주의사항" if not blocks else "개요 및 주요 주의사항"
-        rows.append(build_section_row(item_seq, "NB", seq, pre_code, pre_title, pre_text))
+        rows.append(
+            build_section_row(item_seq, "NB", seq, pre_code, pre_title, pre_text)
+        )
         seq += 1
 
     for code, title, body_lines in blocks:
@@ -178,9 +197,9 @@ def parse_nb_sections(item_seq: str, raw_nb: str | None) -> list[dict[str, objec
 
 
 def parse_ingredient_field(
-        item_seq: str,
-        role: str,
-        raw_value: object,
+    item_seq: str,
+    role: str,
+    raw_value: object,
 ) -> list[dict[str, object]]:
     if not isinstance(raw_value, str) or not raw_value.strip():
         return []
@@ -331,7 +350,9 @@ def run_parse_pipeline(batch_size: int = 2000) -> None:
             ee_text = sanitize_doc_text(row["ee_doc_data"])
             if ee_text:
                 section_rows.append(
-                    build_section_row(item_seq, "EE", 1, "INDICATION", "효능·효과", ee_text)
+                    build_section_row(
+                        item_seq, "EE", 1, "INDICATION", "효능·효과", ee_text
+                    )
                 )
 
             ud_text = sanitize_doc_text(row["ud_doc_data"])
@@ -341,8 +362,12 @@ def run_parse_pipeline(batch_size: int = 2000) -> None:
                 )
 
             section_rows.extend(parse_nb_sections(item_seq, row["nb_doc_data"]))
-            ingr_rows.extend(parse_ingredient_field(item_seq, "MAIN", row["main_item_ingr"]))
-            ingr_rows.extend(parse_ingredient_field(item_seq, "ADDITIVE", row["ingr_name"]))
+            ingr_rows.extend(
+                parse_ingredient_field(item_seq, "MAIN", row["main_item_ingr"])
+            )
+            ingr_rows.extend(
+                parse_ingredient_field(item_seq, "ADDITIVE", row["ingr_name"])
+            )
             mat_rows.extend(parse_material_field(item_seq, row["material_name"]))
 
         if section_rows:
