@@ -15,7 +15,12 @@ load_dotenv()
 @lru_cache(maxsize=1)
 def get_engine() -> Engine:
     database_url = os.environ["DATABASE_URL"]
-    return create_engine(database_url, pool_pre_ping=True)
+    return create_engine(
+        database_url,
+        pool_pre_ping=True,
+        pool_size=10,
+        max_overflow=20,
+    )
 
 
 def clean_str_series(series: pd.Series) -> pd.Series:
