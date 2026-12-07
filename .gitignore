@@ -6,3 +6,9 @@
 data/raw/*
 !data/raw/.gitkeep
 pgdata/
+
+.vscode
+
+__pycache__/
+
+backups/
