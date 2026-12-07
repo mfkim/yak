@@ -90,6 +90,18 @@ def refresh_matviews() -> None:
     print(f"[마트 갱신 완료] 총 소요 시간: {elapsed_total:.2f}s")
 
 
+def cmd_serve(args: argparse.Namespace) -> None:
+    import uvicorn
+
+    uvicorn.run(
+        "yak.api.main:app",
+        host=args.host,
+        port=args.port,
+        reload=args.reload,
+        workers=1 if args.reload else args.workers,
+    )
+
+
 def cmd_refresh(args: argparse.Namespace) -> None:
     if args.date:
         print(f"[증분 수집] 심평원 약가 적용시작일={args.date}")
@@ -112,6 +124,19 @@ def build_parser() -> argparse.ArgumentParser:
         description="yak v2 의약품 데이터 파이프라인 통합 CLI",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    serve_parser = subparsers.add_parser("serve", help="FastAPI 개발/운영 서버 실행")
+    serve_parser.add_argument("--host", default="localhost", help="바인딩 호스트")
+    serve_parser.add_argument(
+        "--port", type=int, default=8000, help="포트 번호 (기본값: 8000)"
+    )
+    serve_parser.add_argument(
+        "--reload", action="store_true", help="코드 변경 감지 자동 재시작 (개발용)"
+    )
+    serve_parser.add_argument(
+        "--workers", type=int, default=1, help="워커 프로세스 수 (--reload 미사용 시)"
+    )
+    serve_parser.set_defaults(func=cmd_serve)
 
     refresh_parser = subparsers.add_parser(
         "refresh",

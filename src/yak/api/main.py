@@ -3,6 +3,7 @@ from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from sqlalchemy import text
 
 from yak.api.deps import DbConn
@@ -32,6 +33,11 @@ app.include_router(drugs.router, prefix=API_PREFIX)
 app.include_router(pills.router, prefix=API_PREFIX)
 app.include_router(safety.router, prefix=API_PREFIX)
 app.include_router(diseases.router, prefix=API_PREFIX)
+
+
+@app.get("/", include_in_schema=False)
+def root_redirect() -> RedirectResponse:
+    return RedirectResponse(url="/docs")
 
 
 @app.get("/health", tags=["System"])

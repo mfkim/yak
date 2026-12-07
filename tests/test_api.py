@@ -159,3 +159,18 @@ def test_safety_check_all_missing() -> None:
     assert body["summary"]["total_drugs"] == 0
     assert body["summary"]["risk_level"] == "LOW"
     assert body["missing_item_seqs"] == ["INVALID_1", "INVALID_2"]
+
+
+def test_root_redirect() -> None:
+    resp = client.get("/", follow_redirects=False)
+    assert resp.status_code == 307
+    assert resp.headers["location"] == "/docs"
+
+
+def test_drug_search_typo_tolerance() -> None:
+    # '아세트아미노펜'의 마지막 글자 오타('팬')로 검색 시 word_similarity로 정상 매칭
+    resp = client.get("/api/v1/drugs/search", params={"q": "아세트아미노팬", "size": 5})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["meta"]["total"] > 0
+    assert any("아세트아미노펜" in it["item_name"] for it in body["items"])

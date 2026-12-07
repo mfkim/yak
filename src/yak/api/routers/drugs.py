@@ -80,8 +80,18 @@ def search_drugs(
         params["kw_exact"] = kw
         params["kw_prefix"] = f"{kw}%"
         params["kw_like"] = f"%{kw}%"
-        conditions.append(
+
+        fuzzy_clause = ""
+        if len(kw) >= 2:
+            fuzzy_clause = """
+                OR :kw_exact <% m.item_name
+                OR m.item_name % :kw_exact
+                OR :kw_exact <% m.item_eng_name
+                OR :kw_exact <% m.main_ingr_eng
             """
+
+        conditions.append(
+            f"""
             (
                 m.item_seq = :kw_exact
                 OR m.edi_code = :kw_exact
@@ -92,6 +102,7 @@ def search_drugs(
                 OR m.main_item_ingr ILIKE :kw_like
                 OR m.main_ingr_eng ILIKE :kw_like
                 OR m.hira_ingr_summary ILIKE :kw_like
+                {fuzzy_clause}
             )
             """
         )
@@ -101,8 +112,20 @@ def search_drugs(
                     WHEN m.item_seq = :kw_exact OR m.edi_code = :kw_exact THEN 0
                     WHEN m.item_name ILIKE :kw_prefix THEN 1
                     WHEN m.item_name ILIKE :kw_like THEN 2
-                    ELSE 3
+                    WHEN m.main_item_ingr ILIKE :kw_like
+                      OR m.main_ingr_eng ILIKE :kw_like
+                      OR m.hira_ingr_summary ILIKE :kw_like
+                      OR m.item_eng_name ILIKE :kw_like
+                      OR m.entp_name ILIKE :kw_like THEN 3
+                    ELSE 4
                 END,
+                GREATEST(
+                    COALESCE(word_similarity(:kw_exact, m.item_name), 0),
+                    COALESCE(similarity(m.item_name, :kw_exact), 0),
+                    COALESCE(word_similarity(:kw_exact, COALESCE(m.main_ingr_eng, '')), 0),
+                    COALESCE(word_similarity(:kw_exact, COALESCE(m.item_eng_name, '')), 0)
+                ) DESC,
+                LENGTH(m.item_name) ASC,
                 m.item_name ASC
         """
 
@@ -156,30 +179,48 @@ def suggest_drugs(
     kw = q.strip()
     if not kw:
         return []
+
+    fuzzy_sql = ""
+    if len(kw) >= 2:
+        fuzzy_sql = "OR :kw_exact <% item_name OR :kw_exact <% main_ingr_eng"
+
     rows = (
         conn.execute(
             text(
-                """
-                SELECT item_seq,
-                       item_name,
-                       entp_name,
-                       etc_otc_code,
-                       main_ingr_eng,
-                       item_image
+                f"""
+                SELECT
+                    item_seq, item_name, entp_name, etc_otc_code,
+                    main_ingr_eng, item_image
                 FROM v_drug_master
                 WHERE cancel_name = '정상'
                   AND (
-                    item_name ILIKE :kw_like
-                        OR item_eng_name ILIKE :kw_like
-                        OR main_ingr_eng ILIKE :kw_like
-                    )
-                ORDER BY CASE WHEN item_name ILIKE :kw_prefix THEN 0 ELSE 1 END,
-                         LENGTH(item_name),
-                         item_name
+                      item_name ILIKE :kw_like
+                      OR item_eng_name ILIKE :kw_like
+                      OR main_ingr_eng ILIKE :kw_like
+                      {fuzzy_sql}
+                  )
+                ORDER BY
+                    CASE
+                        WHEN item_name ILIKE :kw_prefix THEN 0
+                        WHEN item_name ILIKE :kw_like THEN 1
+                        ELSE 2
+                    END,
+                    GREATEST(
+                        COALESCE(word_similarity(:kw_exact, item_name), 0),
+                        COALESCE(similarity(item_name, :kw_exact), 0),
+                        COALESCE(word_similarity(:kw_exact, COALESCE(main_ingr_eng, '')), 0)
+                    ) DESC,
+                    LENGTH(item_name) ASC,
+                    item_name ASC
                 LIMIT :limit
                 """
             ),
-            {"kw_like": f"%{kw}%", "kw_prefix": f"{kw}%", "limit": limit},
+            {
+                "kw_exact": kw,
+                "kw_like": f"%{kw}%",
+                "kw_prefix": f"{kw}%",
+                "limit": limit,
+            },
         )
         .mappings()
         .all()
