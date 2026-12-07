@@ -6,8 +6,13 @@ from pathlib import Path
 import pandas as pd
 
 from yak.db import clean_str_series, upsert_dataframe
+from yak.etl.odcloud import fetch_odcloud_rows
 
 RAW_DIR = Path("data/raw")
+ATC_NAMESPACE = "15118958/v1"
+DEFAULT_ATC_API_URL = (
+    "https://api.odcloud.kr/api/15118958/v1/uddi:2cb18994-fd32-419a-b389-8441beeecc01"
+)
 
 COLUMN_MAP = {
     "식약분류": "meft_div_no",
@@ -44,22 +49,55 @@ def read_atc_file(file_path: Path) -> pd.DataFrame:
 
 
 def transform_atc(df_raw: pd.DataFrame) -> pd.DataFrame:
-    df = df_raw.rename(columns={c: c.strip() for c in df_raw.columns})
+    if df_raw.empty:
+        return pd.DataFrame(columns=list(COLUMN_MAP.values()))
+
+    df = df_raw.rename(columns={c: str(c).strip() for c in df_raw.columns})
     missing = [col for col in COLUMN_MAP if col not in df.columns]
     if missing:
-        raise KeyError(f"ATC 파일에 필수 컬럼이 누락되었습니다: {missing}")
+        raise KeyError(f"ATC 데이터에 필수 컬럼이 누락되었습니다: {missing}")
 
     df = df[list(COLUMN_MAP.keys())].rename(columns=COLUMN_MAP)
     for col in df.columns:
         df[col] = clean_str_series(df[col])
 
+    # odcloud JSON 정수 변환으로 잘린 보험코드 앞자리 0 복원 (예: 50500010 -> 050500010)
+    df["edi_code"] = df["edi_code"].apply(
+        lambda v: v.zfill(9) if isinstance(v, str) and v.isdigit() and len(v) < 9 else v
+    )
+
     df = df.dropna(subset=["edi_code", "atc_code"])
     return df.drop_duplicates(subset=["edi_code", "atc_code"], keep="last")
 
 
-def load_hira_atc(file_path: Path | None = None) -> int:
+def load_hira_atc_api(url_override: str | None = None) -> int:
+    print("[HIRA ATC 매핑 API 적재]")
+    rows = fetch_odcloud_rows(
+        namespace=ATC_NAMESPACE,
+        default_url=DEFAULT_ATC_API_URL,
+        env_var="HIRA_ATC_API_URL",
+        url_override=url_override,
+    )
+    if not rows:
+        return 0
+
+    df_raw = pd.DataFrame(rows)
+    df = transform_atc(df_raw)
+    print(f"  원본 {len(df_raw):,}행 -> 정제 후 {len(df):,}행")
+
+    loaded = upsert_dataframe(
+        df,
+        table_name="hira_atc_master",
+        pk_columns=["edi_code", "atc_code"],
+        chunk_size=2000,
+    )
+    print(f"[HIRA ATC 매핑 API 적재 완료] 총 {loaded:,}건")
+    return loaded
+
+
+def load_hira_atc_csv(file_path: Path | None = None) -> int:
     target = file_path or find_atc_file()
-    print(f"[HIRA ATC 매핑 적재] 파일: {target.name}")
+    print(f"[HIRA ATC 매핑 CSV 적재] 파일: {target.name}")
 
     df_raw = read_atc_file(target)
     df = transform_atc(df_raw)
@@ -71,15 +109,26 @@ def load_hira_atc(file_path: Path | None = None) -> int:
         pk_columns=["edi_code", "atc_code"],
         chunk_size=2000,
     )
-    print(f"[HIRA ATC 매핑 적재 완료] 총 {loaded:,}건")
+    print(f"[HIRA ATC 매핑 CSV 적재 완료] 총 {loaded:,}건")
     return loaded
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="심평원 ATC코드 매핑 목록 ETL")
-    parser.add_argument("--file", type=Path, default=None, help="ATC CSV/XLSX 파일 경로")
+    parser.add_argument(
+        "--source",
+        choices=("api", "csv"),
+        default="api",
+        help="데이터 소스 선택 (기본값: api)",
+    )
+    parser.add_argument("--url", default=None, help="odcloud API URL 직접 지정")
+    parser.add_argument("--file", type=Path, default=None, help="CSV/XLSX 파일 경로")
     args = parser.parse_args()
-    load_hira_atc(file_path=args.file)
+
+    if args.source == "csv" or args.file is not None:
+        load_hira_atc_csv(file_path=args.file)
+    else:
+        load_hira_atc_api(url_override=args.url)
 
 
 if __name__ == "__main__":

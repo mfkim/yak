@@ -117,7 +117,9 @@ def parse_xml_payload(text: str) -> tuple[str, str, int, list[dict]]:
     err_header = root.find("cmmMsgHeader")
     if err_header is not None:
         err_code = (err_header.findtext("returnReasonCode") or "ERR").strip()
-        err_msg = (err_header.findtext("returnAuthMsg") or err_header.findtext("errMsg") or "").strip()
+        err_msg = (
+            err_header.findtext("returnAuthMsg") or err_header.findtext("errMsg") or ""
+        ).strip()
         return err_code, err_msg, 0, []
 
     code = (root.findtext(".//header/resultCode") or "").strip()
@@ -181,7 +183,13 @@ def probe_one(client: httpx.Client, spec: ApiSpec, api_key: str) -> dict:
             "fields": fields,
             "error": "" if ok else f"code={code}, msg={msg}",
         }
-    except (httpx.HTTPError, ET.ParseError, ValueError, TypeError, AttributeError) as err:
+    except (
+        httpx.HTTPError,
+        ET.ParseError,
+        ValueError,
+        TypeError,
+        AttributeError,
+    ) as err:
         return {
             "spec": spec,
             "ok": False,
@@ -208,8 +216,14 @@ def main() -> None:
             res = probe_one(client, spec, api_key)
             results.append(res)
             status = "OK  " if res["ok"] else "FAIL"
-            detail = f"total={res['total']:,} | fields={len(res['fields'])}" if res["ok"] else res["error"]
-            print(f"[{spec.idx}] {status} | {res['fmt']:4s} | {spec.name:28s} | {detail}")
+            detail = (
+                f"total={res['total']:,} | fields={len(res['fields'])}"
+                if res["ok"]
+                else res["error"]
+            )
+            print(
+                f"[{spec.idx}] {status} | {res['fmt']:4s} | {spec.name:28s} | {detail}"
+            )
 
     ok_cnt = sum(1 for r in results if r["ok"])
     print("=" * 86)

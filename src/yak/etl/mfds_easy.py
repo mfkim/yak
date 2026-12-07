@@ -58,12 +58,12 @@ def parse_flexible_date(val: object) -> datetime.date | None:
 
 
 def fetch_page(
-        client: httpx.Client,
-        api_url: str,
-        service_key: str,
-        page_no: int,
-        num_of_rows: int = 100,
-        max_retries: int = 4,
+    client: httpx.Client,
+    api_url: str,
+    service_key: str,
+    page_no: int,
+    num_of_rows: int = 100,
+    max_retries: int = 4,
 ) -> dict:
     params = {
         "serviceKey": service_key,
@@ -140,11 +140,11 @@ def transform_items(items: list[dict]) -> pd.DataFrame:
 
 
 def load_mfds_easy(
-        start_page: int = 1,
-        max_pages: int | None = None,
-        page_size: int = 100,
-        delay: float = 0.05,
-        flush_every: int = 10,
+    start_page: int = 1,
+    max_pages: int | None = None,
+    page_size: int = 100,
+    delay: float = 0.05,
+    flush_every: int = 10,
 ) -> int:
     api_url, service_key = get_api_config()
     print(f"[e약은요 적재] 시작={start_page}, 페이지 크기={page_size}")
@@ -163,7 +163,9 @@ def load_mfds_easy(
         end_page = (
             min(total_pages, start_page + max_pages - 1) if max_pages else total_pages
         )
-        print(f"  전체: {total_count:,}건 ({start_page}~{end_page} / {total_pages} 페이지)")
+        print(
+            f"  전체: {total_count:,}건 ({start_page}~{end_page} / {total_pages} 페이지)"
+        )
 
         for page in range(start_page, end_page + 1):
             if page == start_page:
@@ -175,13 +177,19 @@ def load_mfds_easy(
             if items:
                 buffer.extend(items)
 
-            should_flush = ((page - start_page + 1) % flush_every == 0) or (page == end_page)
+            should_flush = ((page - start_page + 1) % flush_every == 0) or (
+                page == end_page
+            )
             if should_flush and buffer:
                 df = transform_items(buffer)
-                upsert_dataframe(df, table_name="mfds_drug_guides", pk_columns=["item_seq"])
+                upsert_dataframe(
+                    df, table_name="mfds_drug_guides", pk_columns=["item_seq"]
+                )
                 total_loaded += len(df)
                 buffer.clear()
-                print(f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)")
+                print(
+                    f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)"
+                )
 
             if delay > 0 and page < end_page:
                 time.sleep(delay)

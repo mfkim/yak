@@ -20,8 +20,8 @@ def read_header_columns(title_csv: Path) -> list[str]:
 
 
 def load_kpis_standard_codes(
-        data_csv: Path = RAW_DIR / "StdCdList.csv",
-        title_csv: Path = RAW_DIR / "StdCdListTitle.csv",
+    data_csv: Path = RAW_DIR / "StdCdList.csv",
+    title_csv: Path = RAW_DIR / "StdCdListTitle.csv",
 ) -> int:
     print(f"[KPIS 표준코드] 파일 읽는 중: {data_csv.name}")
     columns = read_header_columns(title_csv)
@@ -69,7 +69,9 @@ def load_kpis_standard_codes(
         }
     ).drop_duplicates(subset=["kd_barcode", "apply_start_date"])
 
-    print(f"  정제 완료: 총 {len(df):,}건 (고유 표준코드 {df['kd_barcode'].nunique():,}개)")
+    print(
+        f"  정제 완료: 총 {len(df):,}건 (고유 표준코드 {df['kd_barcode'].nunique():,}개)"
+    )
 
     return upsert_dataframe(
         df,

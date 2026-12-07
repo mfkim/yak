@@ -35,7 +35,11 @@ DUR_SPECS: list[DurSpec] = [
     DurSpec("dosage", "용량주의", f"{DUR_BASE_URL}/getCpctyAtentInfoList03"),
     DurSpec("duration", "투여기간주의", f"{DUR_BASE_URL}/getMdctnPdAtentInfoList03"),
     DurSpec("efficacy_dup", "효능군중복", f"{DUR_BASE_URL}/getEfcyDplctInfoList03"),
-    DurSpec("split", "서방정분할주의", f"{DUR_BASE_URL}/getSeobangjeongPartitnAtentInfoList03"),
+    DurSpec(
+        "split",
+        "서방정분할주의",
+        f"{DUR_BASE_URL}/getSeobangjeongPartitnAtentInfoList03",
+    ),
 ]
 
 
@@ -62,13 +66,13 @@ def parse_flexible_date(val: object) -> datetime.date | None:
 
 
 def make_rule_key(
-        dur_type: str,
-        item_seq: str,
-        ingr_code: str | None,
-        dur_seq: str | None,
-        effect_name: str | None,
-        sers_name: str | None,
-        prohbt_content: str | None,
+    dur_type: str,
+    item_seq: str,
+    ingr_code: str | None,
+    dur_seq: str | None,
+    effect_name: str | None,
+    sers_name: str | None,
+    prohbt_content: str | None,
 ) -> str:
     raw = "|".join(
         [
@@ -85,12 +89,12 @@ def make_rule_key(
 
 
 def fetch_page(
-        client: httpx.Client,
-        api_url: str,
-        service_key: str,
-        page_no: int,
-        num_of_rows: int = 100,
-        max_retries: int = 4,
+    client: httpx.Client,
+    api_url: str,
+    service_key: str,
+    page_no: int,
+    num_of_rows: int = 100,
+    max_retries: int = 4,
 ) -> tuple[int, list[dict]]:
     params = {
         "serviceKey": service_key,
@@ -167,9 +171,9 @@ def transform_items(dur_type: str, items: list[dict]) -> pd.DataFrame:
                 "class_code": clean_text(item.get("CLASS_CODE")),
                 "class_name": clean_text(item.get("CLASS_NAME")),
                 "form_name": clean_text(item.get("FORM_NAME"))
-                             or clean_text(item.get("FORM_CODE_NAME")),
+                or clean_text(item.get("FORM_CODE_NAME")),
                 "mix_type": clean_text(item.get("MIX_TYPE"))
-                            or clean_text(item.get("MIX")),
+                or clean_text(item.get("MIX")),
                 "ingr_code": ingr_code,
                 "ingr_name": clean_text(item.get("INGR_NAME")),
                 "ingr_eng_name": clean_text(item.get("INGR_ENG_NAME")),
@@ -192,16 +196,18 @@ def transform_items(dur_type: str, items: list[dict]) -> pd.DataFrame:
 
 
 def load_dur_spec(
-        client: httpx.Client,
-        spec: DurSpec,
-        service_key: str,
-        start_page: int = 1,
-        max_pages: int | None = None,
-        page_size: int = 100,
-        delay: float = 0.05,
-        flush_every: int = 10,
+    client: httpx.Client,
+    spec: DurSpec,
+    service_key: str,
+    start_page: int = 1,
+    max_pages: int | None = None,
+    page_size: int = 100,
+    delay: float = 0.05,
+    flush_every: int = 10,
 ) -> int:
-    print(f"[DUR-{spec.label}({spec.code}) 적재] 시작={start_page}, 페이지 크기={page_size}")
+    print(
+        f"[DUR-{spec.label}({spec.code}) 적재] 시작={start_page}, 페이지 크기={page_size}"
+    )
 
     total_loaded = 0
     buffer: list[dict] = []
@@ -214,7 +220,9 @@ def load_dur_spec(
         print("  조회된 데이터가 없습니다.")
         return 0
 
-    end_page = min(total_pages, start_page + max_pages - 1) if max_pages else total_pages
+    end_page = (
+        min(total_pages, start_page + max_pages - 1) if max_pages else total_pages
+    )
     print(f"  전체: {total_count:,}건 ({start_page}~{end_page} / {total_pages} 페이지)")
 
     for page in range(start_page, end_page + 1):
@@ -226,7 +234,9 @@ def load_dur_spec(
         if items:
             buffer.extend(items)
 
-        should_flush = ((page - start_page + 1) % flush_every == 0) or (page == end_page)
+        should_flush = ((page - start_page + 1) % flush_every == 0) or (
+            page == end_page
+        )
         if should_flush and buffer:
             df = transform_items(spec.code, buffer)
             upsert_dataframe(
@@ -236,7 +246,9 @@ def load_dur_spec(
             )
             total_loaded += len(df)
             buffer.clear()
-            print(f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)")
+            print(
+                f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)"
+            )
 
         if delay > 0 and page < end_page:
             time.sleep(delay)
@@ -247,7 +259,9 @@ def load_dur_spec(
 
 def main() -> None:
     valid_codes = [s.code for s in DUR_SPECS]
-    parser = argparse.ArgumentParser(description="식약처 DUR 품목 안전 규칙 7종 통합 ETL")
+    parser = argparse.ArgumentParser(
+        description="식약처 DUR 품목 안전 규칙 7종 통합 ETL"
+    )
     parser.add_argument(
         "--types",
         nargs="+",

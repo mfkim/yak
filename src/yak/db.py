@@ -46,10 +46,10 @@ def parse_date_series(series: pd.Series) -> pd.Series:
 
 
 def upsert_dataframe(
-        df: pd.DataFrame,
-        table_name: str,
-        pk_columns: list[str],
-        chunk_size: int = 2000,
+    df: pd.DataFrame,
+    table_name: str,
+    pk_columns: list[str],
+    chunk_size: int = 2000,
 ) -> int:
     """DataFrame을 청크 단위로 나누어 PostgreSQL ON CONFLICT DO UPDATE 수행"""
     total = len(df)
