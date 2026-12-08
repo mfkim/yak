@@ -11,7 +11,8 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import build_raw_payload, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import upsert_dataframe
 
 load_dotenv()
 
@@ -109,7 +110,6 @@ def transform_items(items: list[dict[str, str]]) -> pd.DataFrame:
                 "div_name": clean_opt(item.get("divNm")),
                 "route": clean_opt(item.get("injcPthCdNm")),
                 "form_name": clean_opt(item.get("fomnTpCdNm")),
-                "raw_payload": build_raw_payload(item),
             }
         )
     if not rows:
@@ -132,7 +132,10 @@ def load_hira_ingr(
     total_loaded = 0
     buffer: list[dict[str, str]] = []
 
-    with httpx.Client() as client:
+    with (
+        httpx.Client() as client,
+        BronzeWriter("hira_ingr_master", append=start_page > 1) as bronze,
+    ):
         total_count, first_items = fetch_page(
             client, api_url, service_key, start_page, page_size
         )
@@ -151,6 +154,7 @@ def load_hira_ingr(
                 _, items = fetch_page(client, api_url, service_key, page, page_size)
 
             if items:
+                bronze.write_batch(items)
                 buffer.extend(items)
 
             should_flush = ((page - start_page + 1) % flush_every == 0) or (

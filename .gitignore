@@ -12,3 +12,5 @@ pgdata/
 __pycache__/
 
 backups/
+
+data/bronze/

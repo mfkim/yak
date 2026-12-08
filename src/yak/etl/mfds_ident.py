@@ -12,7 +12,8 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
@@ -136,7 +137,6 @@ def transform_items(items: list[dict]) -> pd.DataFrame:
                 "item_permit_date": parse_flexible_date(item.get("ITEM_PERMIT_DATE")),
                 "img_regist_date": parse_flexible_date(item.get("IMG_REGIST_TS")),
                 "change_date": parse_flexible_date(item.get("CHANGE_DATE")),
-                "raw_payload": build_raw_payload(item),
             }
         )
     if not rows:
@@ -157,7 +157,10 @@ def load_mfds_idents(
     total_loaded = 0
     buffer: list[dict] = []
 
-    with httpx.Client() as client:
+    with (
+        httpx.Client() as client,
+        BronzeWriter("mfds_drug_idents", append=start_page > 1) as bronze,
+    ):
         first_payload = fetch_page(client, api_url, service_key, start_page, page_size)
         total_count, first_items = extract_items(first_payload)
         total_pages = math.ceil(total_count / page_size) if total_count else 0
@@ -180,6 +183,7 @@ def load_mfds_idents(
                 _, items = extract_items(payload)
 
             if items:
+                bronze.write_batch(items)
                 buffer.extend(items)
 
             should_flush = ((page - start_page + 1) % flush_every == 0) or (

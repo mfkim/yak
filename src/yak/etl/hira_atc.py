@@ -5,7 +5,8 @@ from pathlib import Path
 
 import pandas as pd
 
-from yak.db import build_raw_payload, clean_str_series, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import clean_str_series, upsert_dataframe
 from yak.etl.odcloud import fetch_odcloud_rows
 
 RAW_DIR = Path("data/raw")
@@ -50,14 +51,12 @@ def read_atc_file(file_path: Path) -> pd.DataFrame:
 
 def transform_atc(df_raw: pd.DataFrame) -> pd.DataFrame:
     if df_raw.empty:
-        return pd.DataFrame(columns=[*COLUMN_MAP.values(), "raw_payload"])
+        return pd.DataFrame(columns=list(COLUMN_MAP.values()))
 
     df_norm = df_raw.rename(columns={c: str(c).strip() for c in df_raw.columns})
     missing = [col for col in COLUMN_MAP if col not in df_norm.columns]
     if missing:
         raise KeyError(f"ATC 데이터에 필수 컬럼이 누락되었습니다: {missing}")
-
-    raw_payloads = [build_raw_payload(r) for r in df_norm.to_dict("records")]
 
     df = df_norm[list(COLUMN_MAP.keys())].rename(columns=COLUMN_MAP)
     for col in df.columns:
@@ -67,7 +66,6 @@ def transform_atc(df_raw: pd.DataFrame) -> pd.DataFrame:
     df["edi_code"] = df["edi_code"].apply(
         lambda v: v.zfill(9) if isinstance(v, str) and v.isdigit() and len(v) < 9 else v
     )
-    df["raw_payload"] = raw_payloads
 
     df = df.dropna(subset=["edi_code", "atc_code"])
     return df.drop_duplicates(subset=["edi_code", "atc_code"], keep="last")
@@ -83,6 +81,9 @@ def load_hira_atc_api(url_override: str | None = None) -> int:
     )
     if not rows:
         return 0
+
+    with BronzeWriter("hira_atc_master", append=False) as bronze:
+        bronze.write_batch(rows)
 
     df_raw = pd.DataFrame(rows)
     df = transform_atc(df_raw)

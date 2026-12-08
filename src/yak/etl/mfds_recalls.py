@@ -7,7 +7,8 @@ import time
 import httpx
 import pandas as pd
 
-from yak.db import build_raw_payload, clean_str_series, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import clean_str_series, upsert_dataframe
 from yak.etl.odcloud import get_service_key
 
 API_URL = (
@@ -104,9 +105,8 @@ def _make_recall_key(row: pd.Series) -> str:
 
 def transform_recalls(rows: list[dict]) -> pd.DataFrame:
     if not rows:
-        return pd.DataFrame(columns=["recall_key", *FIELD_MAP.values(), "raw_payload"])
+        return pd.DataFrame(columns=["recall_key", *FIELD_MAP.values()])
 
-    raw_payloads = [build_raw_payload(r) for r in rows]
     df = pd.DataFrame(rows)
     for src_col in FIELD_MAP:
         if src_col not in df.columns:
@@ -117,7 +117,6 @@ def transform_recalls(rows: list[dict]) -> pd.DataFrame:
         df[col] = clean_str_series(df[col])
 
     df["recall_key"] = df.apply(_make_recall_key, axis=1)
-    df["raw_payload"] = raw_payloads
     return df.drop_duplicates(subset=["recall_key"], keep="last")
 
 
@@ -126,7 +125,7 @@ def load_mfds_recalls(num_of_rows: int = 100, delay: float = 0.05) -> int:
     print("[MFDS 의약품 회수·판매중지 API 적재]")
 
     all_rows: list[dict] = []
-    with httpx.Client() as client:
+    with httpx.Client() as client, BronzeWriter("mfds_drug_recalls") as bronze:
         total_count, first_rows = fetch_page(
             client, service_key, page_no=1, num_of_rows=num_of_rows
         )
@@ -138,12 +137,14 @@ def load_mfds_recalls(num_of_rows: int = 100, delay: float = 0.05) -> int:
         print(
             f"  전체: {total_count:,}건 ({total_pages} 페이지, numOfRows={num_of_rows})"
         )
+        bronze.write_batch(first_rows)
         all_rows.extend(first_rows)
 
         for page_no in range(2, total_pages + 1):
             _, rows = fetch_page(
                 client, service_key, page_no=page_no, num_of_rows=num_of_rows
             )
+            bronze.write_batch(rows)
             all_rows.extend(rows)
             if delay > 0 and page_no < total_pages:
                 time.sleep(delay)

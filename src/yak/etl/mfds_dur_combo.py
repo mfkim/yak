@@ -13,7 +13,8 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
@@ -176,7 +177,6 @@ def transform_items(items: list[dict]) -> pd.DataFrame:
                 "remark": clean_text(item.get("REMARK")),
                 "del_yn": del_yn,
                 "notification_date": parse_flexible_date(item.get("NOTIFICATION_DATE")),
-                "raw_payload": build_raw_payload(item),
             }
         )
     if not rows:
@@ -197,7 +197,10 @@ def load_mfds_dur_combo(
     total_loaded = 0
     buffer: list[dict] = []
 
-    with httpx.Client() as client:
+    with (
+        httpx.Client() as client,
+        BronzeWriter("mfds_dur_ingr_combo", append=start_page > 1) as bronze,
+    ):
         total_count, first_items = fetch_page(
             client, api_url, service_key, start_page, page_size
         )
@@ -220,6 +223,7 @@ def load_mfds_dur_combo(
                 _, items = fetch_page(client, api_url, service_key, page, page_size)
 
             if items:
+                bronze.write_batch(items)
                 buffer.extend(items)
 
             should_flush = ((page - start_page + 1) % flush_every == 0) or (

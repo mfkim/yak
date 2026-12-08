@@ -14,7 +14,8 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
@@ -25,19 +26,51 @@ DUR_BASE_URL = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03"
 class DurSpec:
     code: str
     label: str
+    table_name: str
     endpoint: str
 
 
 DUR_SPECS: list[DurSpec] = [
-    DurSpec("age", "특정연령대금기", f"{DUR_BASE_URL}/getSpcifyAgrdeTabooInfoList03"),
-    DurSpec("pregnancy", "임부금기", f"{DUR_BASE_URL}/getPwnmTabooInfoList03"),
-    DurSpec("elderly", "노인주의", f"{DUR_BASE_URL}/getOdsnAtentInfoList03"),
-    DurSpec("dosage", "용량주의", f"{DUR_BASE_URL}/getCpctyAtentInfoList03"),
-    DurSpec("duration", "투여기간주의", f"{DUR_BASE_URL}/getMdctnPdAtentInfoList03"),
-    DurSpec("efficacy_dup", "효능군중복", f"{DUR_BASE_URL}/getEfcyDplctInfoList03"),
+    DurSpec(
+        "age",
+        "특정연령대금기",
+        "mfds_dur_age",
+        f"{DUR_BASE_URL}/getSpcifyAgrdeTabooInfoList03",
+    ),
+    DurSpec(
+        "pregnancy",
+        "임부금기",
+        "mfds_dur_pregnancy",
+        f"{DUR_BASE_URL}/getPwnmTabooInfoList03",
+    ),
+    DurSpec(
+        "elderly",
+        "노인주의",
+        "mfds_dur_elderly",
+        f"{DUR_BASE_URL}/getOdsnAtentInfoList03",
+    ),
+    DurSpec(
+        "dosage",
+        "용량주의",
+        "mfds_dur_dosage",
+        f"{DUR_BASE_URL}/getCpctyAtentInfoList03",
+    ),
+    DurSpec(
+        "duration",
+        "투여기간주의",
+        "mfds_dur_duration",
+        f"{DUR_BASE_URL}/getMdctnPdAtentInfoList03",
+    ),
+    DurSpec(
+        "efficacy_dup",
+        "효능군중복",
+        "mfds_dur_efficacy_dup",
+        f"{DUR_BASE_URL}/getEfcyDplctInfoList03",
+    ),
     DurSpec(
         "split",
         "서방정분할주의",
+        "mfds_dur_split",
         f"{DUR_BASE_URL}/getSeobangjeongPartitnAtentInfoList03",
     ),
 ]
@@ -150,47 +183,110 @@ def transform_items(dur_type: str, items: list[dict]) -> pd.DataFrame:
         sers_name = clean_text(item.get("SERS_NAME"))
         prohbt_content = clean_text(item.get("PROHBT_CONTENT"))
 
-        rows.append(
-            {
-                "rule_key": make_rule_key(
-                    dur_type,
-                    item_seq,
-                    ingr_code,
-                    dur_seq,
-                    effect_name,
-                    sers_name,
-                    prohbt_content,
-                ),
-                "dur_type": dur_type,
-                "type_name": clean_text(item.get("TYPE_NAME")),
-                "item_seq": item_seq,
-                "item_name": clean_text(item.get("ITEM_NAME")),
-                "entp_name": clean_text(item.get("ENTP_NAME")),
-                "bizrno": clean_text(item.get("BIZRNO")),
-                "etc_otc_name": clean_text(item.get("ETC_OTC_NAME")),
-                "class_code": clean_text(item.get("CLASS_CODE")),
-                "class_name": clean_text(item.get("CLASS_NAME")),
-                "form_name": clean_text(item.get("FORM_NAME"))
-                or clean_text(item.get("FORM_CODE_NAME")),
-                "mix_type": clean_text(item.get("MIX_TYPE"))
-                or clean_text(item.get("MIX")),
-                "ingr_code": ingr_code,
-                "ingr_name": clean_text(item.get("INGR_NAME")),
-                "ingr_eng_name": clean_text(item.get("INGR_ENG_NAME")),
-                "ingr_eng_name_full": clean_text(item.get("INGR_ENG_NAME_FULL")),
-                "mix_ingr": clean_text(item.get("MIX_INGR")),
-                "main_ingr": clean_text(item.get("MAIN_INGR")),
-                "dur_seq": dur_seq,
-                "effect_name": effect_name,
-                "sers_name": sers_name,
-                "prohbt_content": prohbt_content,
-                "remark": clean_text(item.get("REMARK")),
-                "item_permit_date": parse_flexible_date(item.get("ITEM_PERMIT_DATE")),
-                "notification_date": parse_flexible_date(item.get("NOTIFICATION_DATE")),
-                "change_date": parse_flexible_date(item.get("CHANGE_DATE")),
-                "raw_payload": build_raw_payload(item),
-            }
+        rule_key = make_rule_key(
+            dur_type,
+            item_seq,
+            ingr_code,
+            dur_seq,
+            effect_name,
+            sers_name,
+            prohbt_content,
         )
+
+        if dur_type == "efficacy_dup":
+            rows.append(
+                {
+                    "rule_key": rule_key,
+                    "dur_seq": dur_seq,
+                    "type_name": clean_text(item.get("TYPE_NAME")),
+                    "item_seq": item_seq,
+                    "item_name": clean_text(item.get("ITEM_NAME")),
+                    "entp_name": clean_text(item.get("ENTP_NAME")),
+                    "bizrno": clean_text(item.get("BIZRNO")),
+                    "etc_otc_code": clean_text(item.get("ETC_OTC_CODE")),
+                    "etc_otc_name": clean_text(item.get("ETC_OTC_NAME")),
+                    "class_code": clean_text(item.get("CLASS_CODE")),
+                    "class_name": clean_text(item.get("CLASS_NAME")),
+                    "chart": clean_text(item.get("CHART")),
+                    "form_code": clean_text(item.get("FORM_CODE")),
+                    "form_code_name": clean_text(item.get("FORM_CODE_NAME")),
+                    "form_name": clean_text(item.get("FORM_NAME")),
+                    "mix": clean_text(item.get("MIX")),
+                    "ingr_code": ingr_code,
+                    "ingr_name": clean_text(item.get("INGR_NAME")),
+                    "ingr_eng_name": clean_text(item.get("INGR_ENG_NAME")),
+                    "ingr_eng_name_full": clean_text(item.get("INGR_ENG_NAME_FULL")),
+                    "mix_ingr": clean_text(item.get("MIX_INGR")),
+                    "main_ingr": clean_text(item.get("MAIN_INGR")),
+                    "effect_name": effect_name,
+                    "sers_name": sers_name,
+                    "prohbt_content": prohbt_content,
+                    "remark": clean_text(item.get("REMARK")),
+                    "item_permit_date": parse_flexible_date(
+                        item.get("ITEM_PERMIT_DATE")
+                    ),
+                    "notification_date": parse_flexible_date(
+                        item.get("NOTIFICATION_DATE")
+                    ),
+                    "change_date": parse_flexible_date(item.get("CHANGE_DATE")),
+                }
+            )
+        elif dur_type == "split":
+            rows.append(
+                {
+                    "rule_key": rule_key,
+                    "type_name": clean_text(item.get("TYPE_NAME")),
+                    "item_seq": item_seq,
+                    "item_name": clean_text(item.get("ITEM_NAME")),
+                    "entp_name": clean_text(item.get("ENTP_NAME")),
+                    "bizrno": clean_text(item.get("BIZRNO")),
+                    "etc_otc_name": clean_text(item.get("ETC_OTC_NAME")),
+                    "class_code": clean_text(item.get("CLASS_CODE")),
+                    "class_name": clean_text(item.get("CLASS_NAME")),
+                    "chart": clean_text(item.get("CHART")),
+                    "form_code_name": clean_text(item.get("FORM_CODE_NAME")),
+                    "mix": clean_text(item.get("MIX")),
+                    "main_ingr": clean_text(item.get("MAIN_INGR")),
+                    "prohbt_content": prohbt_content,
+                    "remark": clean_text(item.get("REMARK")),
+                    "item_permit_date": parse_flexible_date(
+                        item.get("ITEM_PERMIT_DATE")
+                    ),
+                    "change_date": parse_flexible_date(item.get("CHANGE_DATE")),
+                }
+            )
+        else:
+            rows.append(
+                {
+                    "rule_key": rule_key,
+                    "type_name": clean_text(item.get("TYPE_NAME")),
+                    "item_seq": item_seq,
+                    "item_name": clean_text(item.get("ITEM_NAME")),
+                    "entp_name": clean_text(item.get("ENTP_NAME")),
+                    "etc_otc_name": clean_text(item.get("ETC_OTC_NAME")),
+                    "class_code": clean_text(item.get("CLASS_CODE")),
+                    "class_name": clean_text(item.get("CLASS_NAME")),
+                    "chart": clean_text(item.get("CHART")),
+                    "form_name": clean_text(item.get("FORM_NAME")),
+                    "mix_type": clean_text(item.get("MIX_TYPE")),
+                    "ingr_code": ingr_code,
+                    "ingr_name": clean_text(item.get("INGR_NAME")),
+                    "ingr_eng_name": clean_text(item.get("INGR_ENG_NAME")),
+                    "ingr_eng_name_full": clean_text(item.get("INGR_ENG_NAME_FULL")),
+                    "mix_ingr": clean_text(item.get("MIX_INGR")),
+                    "main_ingr": clean_text(item.get("MAIN_INGR")),
+                    "prohbt_content": prohbt_content,
+                    "remark": clean_text(item.get("REMARK")),
+                    "item_permit_date": parse_flexible_date(
+                        item.get("ITEM_PERMIT_DATE")
+                    ),
+                    "notification_date": parse_flexible_date(
+                        item.get("NOTIFICATION_DATE")
+                    ),
+                    "change_date": parse_flexible_date(item.get("CHANGE_DATE")),
+                }
+            )
+
     if not rows:
         return pd.DataFrame()
     return pd.DataFrame(rows).drop_duplicates(subset=["rule_key"], keep="last")
@@ -207,7 +303,7 @@ def load_dur_spec(
     flush_every: int = 10,
 ) -> int:
     print(
-        f"[DUR-{spec.label}({spec.code}) 적재] 시작={start_page}, 페이지 크기={page_size}"
+        f"[DUR-{spec.label}({spec.table_name}) 적재] 시작={start_page}, 페이지 크기={page_size}"
     )
 
     total_loaded = 0
@@ -226,33 +322,35 @@ def load_dur_spec(
     )
     print(f"  전체: {total_count:,}건 ({start_page}~{end_page} / {total_pages} 페이지)")
 
-    for page in range(start_page, end_page + 1):
-        if page == start_page:
-            items = first_items
-        else:
-            _, items = fetch_page(client, spec.endpoint, service_key, page, page_size)
-
-        if items:
-            buffer.extend(items)
-
-        should_flush = ((page - start_page + 1) % flush_every == 0) or (
-            page == end_page
-        )
-        if should_flush and buffer:
-            df = transform_items(spec.code, buffer)
-            upsert_dataframe(
-                df,
-                table_name="mfds_dur_rules",
-                pk_columns=["rule_key"],
+    with BronzeWriter(spec.table_name, append=start_page > 1) as bronze:
+        for page in range(start_page, end_page + 1):
+            items = (
+                first_items
+                if page == start_page
+                else fetch_page(client, spec.endpoint, service_key, page, page_size)[1]
             )
-            total_loaded += len(df)
-            buffer.clear()
-            print(
-                f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)"
-            )
+            if items:
+                bronze.write_batch(items)
+                buffer.extend(items)
 
-        if delay > 0 and page < end_page:
-            time.sleep(delay)
+            should_flush = ((page - start_page + 1) % flush_every == 0) or (
+                page == end_page
+            )
+            if should_flush and buffer:
+                df = transform_items(spec.code, buffer)
+                upsert_dataframe(
+                    df,
+                    table_name=spec.table_name,
+                    pk_columns=["rule_key"],
+                )
+                total_loaded += len(df)
+                buffer.clear()
+                print(
+                    f"  진행률: [{page}/{end_page}] 페이지 완료 (누적 {total_loaded:,}건)"
+                )
+
+            if delay > 0 and page < end_page:
+                time.sleep(delay)
 
     print(f"[DUR-{spec.label} 적재 완료] 총 {total_loaded:,}건")
     return total_loaded
@@ -261,7 +359,7 @@ def load_dur_spec(
 def main() -> None:
     valid_codes = [s.code for s in DUR_SPECS]
     parser = argparse.ArgumentParser(
-        description="식약처 DUR 품목 안전 규칙 7종 통합 ETL"
+        description="식약처 DUR 품목 안전 규칙 7종 개별 테이블 ETL"
     )
     parser.add_argument(
         "--types",

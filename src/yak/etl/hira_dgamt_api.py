@@ -12,7 +12,8 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
+from yak.bronze import BronzeWriter
+from yak.db import parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
@@ -127,7 +128,7 @@ def transform_items(items: list[dict[str, str]]) -> pd.DataFrame:
                 "opt_cpmd_type": clean_text(item.get("optCpmdImplTpNm")),
                 "prev_edi_code": clean_text(item.get("chgBfMdsCd")),
                 "next_edi_code": clean_text(item.get("chgAfMdsCd")),
-                "raw_payload": build_raw_payload(item),
+                "sell_expect_date": parse_yyyymmdd(clean_text(item.get("sellEptDd"))),
             }
         )
     if not rows:
@@ -160,7 +161,10 @@ def load_hira_dgamt(
     total_loaded = 0
     buffer: list[dict[str, str]] = []
 
-    with httpx.Client() as client:
+    with (
+        httpx.Client() as client,
+        BronzeWriter("hira_dgamt", append=start_page > 1) as bronze,
+    ):
         total_count, first_items = fetch_page(
             client, api_url, service_key, start_page, page_size, apply_date
         )
@@ -185,6 +189,7 @@ def load_hira_dgamt(
                 )
 
             if items:
+                bronze.write_batch(items)
                 buffer.extend(items)
 
             should_flush = ((page - start_page + 1) % flush_every == 0) or (
