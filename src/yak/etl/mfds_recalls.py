@@ -7,7 +7,7 @@ import time
 import httpx
 import pandas as pd
 
-from yak.db import clean_str_series, upsert_dataframe
+from yak.db import build_raw_payload, clean_str_series, upsert_dataframe
 from yak.etl.odcloud import get_service_key
 
 API_URL = (
@@ -104,8 +104,9 @@ def _make_recall_key(row: pd.Series) -> str:
 
 def transform_recalls(rows: list[dict]) -> pd.DataFrame:
     if not rows:
-        return pd.DataFrame(columns=["recall_key", *FIELD_MAP.values()])
+        return pd.DataFrame(columns=["recall_key", *FIELD_MAP.values(), "raw_payload"])
 
+    raw_payloads = [build_raw_payload(r) for r in rows]
     df = pd.DataFrame(rows)
     for src_col in FIELD_MAP:
         if src_col not in df.columns:
@@ -116,6 +117,7 @@ def transform_recalls(rows: list[dict]) -> pd.DataFrame:
         df[col] = clean_str_series(df[col])
 
     df["recall_key"] = df.apply(_make_recall_key, axis=1)
+    df["raw_payload"] = raw_payloads
     return df.drop_duplicates(subset=["recall_key"], keep="last")
 
 

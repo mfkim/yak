@@ -74,7 +74,7 @@ API_SPECS: list[ApiSpec] = [
         env_var="HIRA_PRICE_URL",
         default_url="https://apis.data.go.kr/B551182/dgamtCrtrInfoService1.2/getDgamtList",
         key_param="ServiceKey",
-        extra_params=(),  # XML 기본 응답
+        extra_params=(("itmNm", "%"),),  # 전량 조회 와일드카드 필수
     ),
     ApiSpec(
         idx=8,
@@ -83,7 +83,7 @@ API_SPECS: list[ApiSpec] = [
         env_var="HIRA_INGR_URL",
         default_url="https://apis.data.go.kr/B551182/msupCmpnMeftInfoService/getMajorCmpnNmCdList",
         key_param="ServiceKey",
-        extra_params=(),  # XML 기본 응답
+        extra_params=(("gnlNm", "%"),),  # 전량 조회 와일드카드 필수
     ),
 ]
 

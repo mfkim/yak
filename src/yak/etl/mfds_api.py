@@ -13,11 +13,16 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import parse_yyyymmdd, upsert_dataframe
+from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
 DEFAULT_MFDS_URL = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnDtlInq08"
+
+# 대용량 XML 4종은 개별 TEXT 컬럼에 저장되므로 raw_payload 중복 적재 제외
+RAW_PAYLOAD_EXCLUDE_KEYS = frozenset(
+    {"EE_DOC_DATA", "UD_DOC_DATA", "NB_DOC_DATA", "PN_DOC_DATA"}
+)
 
 
 def get_api_config() -> tuple[str, str]:
@@ -158,6 +163,30 @@ def transform_items(items: list[dict]) -> pd.DataFrame:
                 "ee_doc_data": parse_mfds_doc_xml(item.get("EE_DOC_DATA")),
                 "ud_doc_data": parse_mfds_doc_xml(item.get("UD_DOC_DATA")),
                 "nb_doc_data": parse_mfds_doc_xml(item.get("NB_DOC_DATA")),
+                "pn_doc_data": parse_mfds_doc_xml(item.get("PN_DOC_DATA")),
+                "cnsgn_manuf": clean_text(item.get("CNSGN_MANUF")),
+                "ee_doc_id": clean_text(item.get("EE_DOC_ID")),
+                "ud_doc_id": clean_text(item.get("UD_DOC_ID")),
+                "nb_doc_id": clean_text(item.get("NB_DOC_ID")),
+                "insert_file": clean_text(item.get("INSERT_FILE")),
+                "reexam_target": clean_text(item.get("REEXAM_TARGET")),
+                "reexam_date": clean_text(item.get("REEXAM_DATE")),
+                "permit_kind_name": clean_text(item.get("PERMIT_KIND_NAME")),
+                "entp_no": clean_text(item.get("ENTP_NO")),
+                "make_material_flag": clean_text(item.get("MAKE_MATERIAL_FLAG")),
+                "newdrug_class_name": clean_text(item.get("NEWDRUG_CLASS_NAME")),
+                "induty_type": clean_text(item.get("INDUTY_TYPE")),
+                "narcotic_kind_code": clean_text(item.get("NARCOTIC_KIND_CODE")),
+                "gbn_name": clean_text(item.get("GBN_NAME")),
+                "total_content": clean_text(item.get("TOTAL_CONTENT")),
+                "bizrno": clean_text(item.get("BIZRNO")),
+                "data_protect_start_date": clean_text(
+                    item.get("DATA_PROTECT_START_DATE")
+                ),
+                "data_protect_end_date": clean_text(item.get("DATA_PROTECT_END_DATE")),
+                "raw_payload": build_raw_payload(
+                    item, exclude_keys=RAW_PAYLOAD_EXCLUDE_KEYS
+                ),
             }
         )
     if not rows:
@@ -180,7 +209,21 @@ def probe_mfds_api(num_of_rows: int = 5) -> None:
     if items:
         df = transform_items(items[:1])
         sample = df.iloc[0]
+        raw = sample["raw_payload"] or {}
         print(f"  샘플 item_seq={sample['item_seq']} / item_name={sample['item_name']}")
+        print(f"  raw_payload 키 수: {len(raw)}개")
+        for key in (
+            "INDUTY_TYPE",
+            "PERMIT_KIND_NAME",
+            "NARCOTIC_KIND_CODE",
+            "NEWDRUG_CLASS_NAME",
+            "CNSGN_MANUF",
+            "EE_DOC_ID",
+            "INSERT_FILE",
+            "BIZRNO",
+        ):
+            if key in raw:
+                print(f"    - {key}: {raw[key]}")
         print(f"  정제된 효능·효과:\n{sample['ee_doc_data']}")
 
 

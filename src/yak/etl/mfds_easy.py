@@ -13,7 +13,7 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import parse_yyyymmdd, upsert_dataframe
+from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
@@ -132,6 +132,7 @@ def transform_items(items: list[dict]) -> pd.DataFrame:
                 "item_image": clean_text(item.get("itemImage")),
                 "open_date": parse_flexible_date(item.get("openDe")),
                 "update_date": parse_flexible_date(item.get("updateDe")),
+                "raw_payload": build_raw_payload(item),
             }
         )
     if not rows:

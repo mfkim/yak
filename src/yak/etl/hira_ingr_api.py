@@ -11,7 +11,7 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import upsert_dataframe
+from yak.db import build_raw_payload, upsert_dataframe
 
 load_dotenv()
 
@@ -41,7 +41,7 @@ def fetch_page(
     service_key: str,
     page_no: int,
     num_of_rows: int = 1000,
-    max_retries: int = 4,
+    max_retries: int = 8,
 ) -> tuple[int, list[dict[str, str]]]:
     params = {
         "ServiceKey": service_key,
@@ -81,7 +81,10 @@ def fetch_page(
         except (httpx.HTTPError, ET.ParseError, RuntimeError) as err:
             last_err = err
             if attempt < max_retries:
-                wait_sec = 1.5 * attempt
+                if "ResourceLimitException" in str(err):
+                    wait_sec = min(30.0, 5.0 * (2 ** (attempt - 1)))
+                else:
+                    wait_sec = 2.0 * attempt
                 print(
                     f"  [경고] page {page_no} 실패 ({err}) -> {wait_sec:.1f}초 후 재시도 "
                     f"({attempt}/{max_retries})"
@@ -106,6 +109,7 @@ def transform_items(items: list[dict[str, str]]) -> pd.DataFrame:
                 "div_name": clean_opt(item.get("divNm")),
                 "route": clean_opt(item.get("injcPthCdNm")),
                 "form_name": clean_opt(item.get("fomnTpCdNm")),
+                "raw_payload": build_raw_payload(item),
             }
         )
     if not rows:
@@ -119,7 +123,7 @@ def load_hira_ingr(
     start_page: int = 1,
     max_pages: int | None = None,
     page_size: int = 1000,
-    delay: float = 0.05,
+    delay: float = 0.3,
     flush_every: int = 10,
 ) -> int:
     api_url, service_key = get_api_config()

@@ -4,7 +4,7 @@ import argparse
 
 import pandas as pd
 
-from yak.db import clean_str_series, upsert_dataframe
+from yak.db import build_raw_payload, clean_str_series, upsert_dataframe
 from yak.etl.odcloud import fetch_odcloud_rows
 
 DISEASE_NAMESPACE = "15067467/v1"
@@ -50,6 +50,7 @@ OUTPUT_COLUMNS = [
     "max_age",
     "med_type",
     "infect_type",
+    "raw_payload",
 ]
 
 
@@ -61,23 +62,28 @@ def transform_disease(df_raw: pd.DataFrame) -> pd.DataFrame:
     if df_raw.empty:
         return pd.DataFrame(columns=OUTPUT_COLUMNS)
 
-    df = df_raw.rename(columns={c: str(c).strip() for c in df_raw.columns})
-    missing = [col for col in COLUMN_MAP if col not in df.columns]
+    df_norm = df_raw.rename(columns={c: str(c).strip() for c in df_raw.columns})
+    missing = [col for col in COLUMN_MAP if col not in df_norm.columns]
     if missing:
         raise KeyError(f"상병마스터 데이터에 필수 컬럼이 누락되었습니다: {missing}")
 
-    df = df[list(COLUMN_MAP.keys())].rename(columns=COLUMN_MAP)
+    raw_payloads = [build_raw_payload(r) for r in df_norm.to_dict("records")]
+
+    df = df_norm[list(COLUMN_MAP.keys())].rename(columns=COLUMN_MAP)
     for col in df.columns:
         df[col] = clean_str_series(df[col])
 
+    df["_raw_payload"] = raw_payloads
     df = df.dropna(subset=["sick_cd", "sick_kor_name"])
 
     # 원본 API 순서 유지: 첫 행을 공식 대표명으로 두고 나머지 행은 동의어로 병합
     grouped: dict[str, dict[str, object]] = {}
     kor_aliases: dict[str, list[str]] = {}
     eng_aliases: dict[str, list[str]] = {}
+    raw_groups: dict[str, list[dict[str, object]]] = {}
 
     for row in df.to_dict("records"):
+        raw_rec = row.pop("_raw_payload")
         code = str(row["sick_cd"])
         kor = row["sick_kor_name"]
         eng = row["sick_eng_name"]
@@ -86,7 +92,11 @@ def transform_disease(df_raw: pd.DataFrame) -> pd.DataFrame:
             grouped[code] = dict(row)
             kor_aliases[code] = []
             eng_aliases[code] = []
+            raw_groups[code] = [raw_rec] if raw_rec else []
             continue
+
+        if raw_rec:
+            raw_groups[code].append(raw_rec)
 
         base = grouped[code]
         for meta_col in META_COLUMNS:
@@ -113,6 +123,15 @@ def transform_disease(df_raw: pd.DataFrame) -> pd.DataFrame:
         base["synonyms_kor"] = " | ".join(k_list) if k_list else None
         base["synonyms_eng"] = " | ".join(e_list) if e_list else None
         base["alias_count"] = len(k_list)
+
+        r_list = raw_groups[code]
+        if not r_list:
+            base["raw_payload"] = None
+        elif len(r_list) == 1:
+            base["raw_payload"] = r_list[0]
+        else:
+            base["raw_payload"] = {**r_list[0], "_alias_rows": r_list[1:]}
+
         records.append(base)
 
     return pd.DataFrame(records, columns=OUTPUT_COLUMNS)

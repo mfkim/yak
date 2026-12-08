@@ -50,6 +50,28 @@ def parse_date_series(series: pd.Series) -> pd.Series:
     return cleaned.map(mapping)
 
 
+def build_raw_payload(
+    record: dict[str, object],
+    *,
+    exclude_keys: frozenset[str] = frozenset(),
+) -> dict[str, object] | None:
+    """API 원본 dict에서 결측·빈문자열·대용량 제외 키를 제거해 JSONB-safe dict로 정제"""
+    cleaned: dict[str, object] = {}
+    for key, val in record.items():
+        if key in exclude_keys or val is None:
+            continue
+        if isinstance(val, float) and pd.isna(val):
+            continue
+        if isinstance(val, str):
+            text = val.strip()
+            if not text or text.lower() in ("nan", "none"):
+                continue
+            cleaned[key] = text
+        else:
+            cleaned[key] = val
+    return cleaned or None
+
+
 def upsert_dataframe(
     df: pd.DataFrame,
     table_name: str,
@@ -65,6 +87,9 @@ def upsert_dataframe(
     engine = get_engine()
     metadata = MetaData()
     table = Table(table_name, metadata, autoload_with=engine)
+    for col in table.columns:
+        if hasattr(col.type, "none_as_null"):
+            col.type.none_as_null = True
 
     insert_cols = [c for c in df.columns if c in table.columns]
     df_sub = df[insert_cols]
@@ -78,7 +103,11 @@ def upsert_dataframe(
 
             stmt = insert(table).values(chunk)
             update_cols = {
-                col: stmt.excluded[col]
+                col: (
+                    func.coalesce(stmt.excluded[col], table.c[col])
+                    if col == "raw_payload"
+                    else stmt.excluded[col]
+                )
                 for col in insert_cols
                 if col not in pk_columns and col != "loaded_at"
             }

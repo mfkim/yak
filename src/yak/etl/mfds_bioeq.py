@@ -13,7 +13,7 @@ import httpx
 import pandas as pd
 from dotenv import load_dotenv
 
-from yak.db import parse_yyyymmdd, upsert_dataframe
+from yak.db import build_raw_payload, parse_yyyymmdd, upsert_dataframe
 
 load_dotenv()
 
@@ -178,6 +178,7 @@ def transform_items(bioeq_type: str, items: list[dict]) -> pd.DataFrame:
                 "comp_drug_gb": comp_drug_gb,
                 "shape_code_name": clean_text(item.get("SHAPE_CODE_NAME")),
                 "notice_date": notice_date,
+                "raw_payload": build_raw_payload(item),
             }
         )
     if not rows:
