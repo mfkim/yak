@@ -2,125 +2,138 @@ from __future__ import annotations
 
 import datetime
 import gzip
+import hashlib
 import json
 import os
 from collections.abc import Iterable, Iterator
 from pathlib import Path
-from typing import Any, Self, TextIO
+from types import TracebackType
+from typing import Any, Self
 
-DEFAULT_BRONZE_DIR = Path("data/bronze")
-
-
-def get_bronze_run_dir(run_date: str | None = None) -> Path:
-    base_dir = Path(os.environ.get("BRONZE_DIR", str(DEFAULT_BRONZE_DIR)))
-    tag = (
-        run_date
-        or os.environ.get("BRONZE_RUN_DATE")
-        or datetime.date.today().strftime("%Y%m%d")
-    )
-    return base_dir / tag
+from yak.config import get_settings
 
 
 class BronzeWriter:
-    """API 100% 원본 응답을 .jsonl.gz + 열람용 샘플 JSON으로 동시 저장"""
+    """원천 API 응답을 무손실 .jsonl.gz + sample.json(20건) + manifest.json으로 원자적 저장."""
 
     def __init__(
         self,
         source_name: str,
         *,
+        mode: str = "full",
         run_date: str | None = None,
         sample_limit: int = 20,
-        append: bool = False,
-        enabled: bool | None = None,
+        base_dir: Path | None = None,
     ) -> None:
+        if mode not in {"full", "delta"}:
+            raise ValueError(f"Bronze mode는 'full' 또는 'delta'여야 합니다: {mode}")
         self.source_name = source_name
+        self.mode = mode
+        self.run_date = run_date or datetime.datetime.now().strftime("%Y%m%d")
         self.sample_limit = sample_limit
-        self.append = append
-        self.enabled = (
-            os.environ.get("BRONZE_ENABLED", "1").strip() != "0"
-            if enabled is None
-            else enabled
-        )
-        self.run_dir = get_bronze_run_dir(run_date)
+        self.base_dir = base_dir or get_settings().bronze_dir
+
+        self.run_dir = self.base_dir / self.mode / self.run_date
         self.sample_dir = self.run_dir / "samples"
-        self.jsonl_path = self.run_dir / f"{source_name}.jsonl.gz"
-        self.sample_path = self.sample_dir / f"{source_name}_sample.json"
+        self.file_path = self.run_dir / f"{self.source_name}.jsonl.gz"
+        self.tmp_path = self.run_dir / f".{self.source_name}.jsonl.gz.tmp"
+        self.sample_path = self.sample_dir / f"{self.source_name}_sample.json"
         self.manifest_path = self.run_dir / "manifest.json"
-        self._fp: TextIO | None = None
+
+        self._gz: gzip.GzipFile | None = None
+        self.record_count = 0
+        self.api_total_count: int | None = None
         self._samples: list[dict[str, Any]] = []
-        self.rows_written = 0
 
     def __enter__(self) -> Self:
-        if not self.enabled:
-            return self
         self.run_dir.mkdir(parents=True, exist_ok=True)
         self.sample_dir.mkdir(parents=True, exist_ok=True)
-        mode = "at" if self.append else "wt"
-        self._fp = gzip.open(self.jsonl_path, mode, encoding="utf-8", compresslevel=6)
+        self._gz = gzip.open(
+            self.tmp_path, mode="wt", encoding="utf-8", compresslevel=6
+        )
         return self
 
-    def write_batch(self, items: Iterable[dict[str, Any]]) -> int:
-        if not self.enabled or self._fp is None:
-            return 0
-        count = 0
-        for item in items:
-            self._fp.write(json.dumps(item, ensure_ascii=False, default=str) + "\n")
-            if len(self._samples) < self.sample_limit:
-                self._samples.append(item)
-            count += 1
-        self.rows_written += count
-        return count
+    def write(self, record: dict[str, Any]) -> None:
+        if self._gz is None:
+            raise RuntimeError("BronzeWriter는 with 문 안에서 사용해야 합니다.")
+        self._gz.write(json.dumps(record, ensure_ascii=False, default=str) + "\n")
+        self.record_count += 1
+        if len(self._samples) < self.sample_limit:
+            self._samples.append(record)
 
-    def __exit__(self, exc_type: object, exc: object, tb: object) -> None:
-        if not self.enabled:
+    def write_many(self, records: Iterable[dict[str, Any]]) -> int:
+        cnt = 0
+        for rec in records:
+            self.write(rec)
+            cnt += 1
+        return cnt
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        if self._gz is not None:
+            self._gz.close()
+            self._gz = None
+
+        if exc_type is not None:
+            if self.tmp_path.exists():
+                self.tmp_path.unlink()
             return
-        if self._fp is not None:
-            self._fp.close()
-            self._fp = None
 
-        if self._samples and not (self.append and self.sample_path.exists()):
-            self.sample_path.write_text(
-                json.dumps(self._samples, ensure_ascii=False, indent=2, default=str),
-                encoding="utf-8",
-            )
+        os.replace(self.tmp_path, self.file_path)
+        self._write_sample()
+        self._update_manifest()
 
-        if self.jsonl_path.exists():
-            self._update_manifest(completed=exc_type is None)
-            size_mb = self.jsonl_path.stat().st_size / (1024 * 1024)
-            print(
-                f"  [Bronze] {self.jsonl_path} "
-                f"({self.rows_written:,}건 기록, {size_mb:.2f} MB)"
-            )
+    def _write_sample(self) -> None:
+        tmp_sample = self.sample_dir / f".{self.source_name}_sample.json.tmp"
+        tmp_sample.write_text(
+            json.dumps(self._samples, ensure_ascii=False, indent=2, default=str),
+            encoding="utf-8",
+        )
+        os.replace(tmp_sample, self.sample_path)
 
-    def _update_manifest(self, *, completed: bool) -> None:
+    def _update_manifest(self) -> None:
+        sha256 = hashlib.sha256()
+        with self.file_path.open("rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                sha256.update(chunk)
+
         manifest: dict[str, Any] = {}
         if self.manifest_path.exists():
-            try:
-                manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
-            except ValueError:
-                manifest = {}
+            manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
+
+        manifest.setdefault("mode", self.mode)
+        manifest.setdefault("run_date", self.run_date)
         sources = manifest.setdefault("sources", {})
-        prev = sources.get(self.source_name, {})
-        prev_rows = int(prev.get("rows_written", 0)) if self.append else 0
         sources[self.source_name] = {
-            "file": self.jsonl_path.name,
+            "file": self.file_path.name,
             "sample_file": f"samples/{self.sample_path.name}",
-            "rows_written": prev_rows + self.rows_written,
-            "size_bytes": self.jsonl_path.stat().st_size,
-            "completed": completed,
-            "updated_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "record_count": self.record_count,
+            "api_total_count": self.api_total_count,
+            "size_bytes": self.file_path.stat().st_size,
+            "sha256": sha256.hexdigest(),
+            "saved_at_utc": datetime.datetime.now(datetime.UTC).isoformat(),
         }
-        manifest["run_dir"] = str(self.run_dir)
-        self.manifest_path.write_text(
+
+        tmp_manifest = self.run_dir / ".manifest.json.tmp"
+        tmp_manifest.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2),
             encoding="utf-8",
         )
+        os.replace(tmp_manifest, self.manifest_path)
+
+    @property
+    def relative_path(self) -> str:
+        return f"{self.mode}/{self.run_date}/{self.file_path.name}"
 
 
-def iter_bronze_records(jsonl_gz_path: str | Path) -> Iterator[dict[str, Any]]:
-    """오프라인 리플레이용: .jsonl.gz 파일에서 원본 dict를 한 행씩 스트리밍 읽기"""
-    with gzip.open(jsonl_gz_path, "rt", encoding="utf-8") as fp:
-        for line in fp:
-            text = line.strip()
-            if text:
-                yield json.loads(text)
+def iter_bronze(file_path: Path) -> Iterator[dict[str, Any]]:
+    """저장된 Bronze .jsonl.gz 파일을 스트리밍으로 읽기."""
+    with gzip.open(file_path, mode="rt", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                yield json.loads(line)

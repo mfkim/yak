@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+
+from sqlalchemy import text
+
+from yak.config import get_settings
+from yak.db import UpsertStats, get_engine
+
+
+class WapViolationError(RuntimeError):
+    """직전 정상 스냅샷 대비 비정상적 건수 급감 감지(WAP 품질 게이트 차단)."""
+
+
+@dataclass
+class RunContext:
+    run_id: int
+    source_name: str
+    schema_name: str
+    run_mode: str
+    watermark_from: str | None = None
+    watermark_to: str | None = None
+    api_total_count: int | None = None
+    bronze_path: str | None = None
+    stats: UpsertStats = field(default_factory=UpsertStats)
+
+    def assert_wap_safe(
+        self,
+        current_count: int,
+        *,
+        max_drop_ratio: float | None = None,
+        min_baseline: int = 100,
+    ) -> None:
+        """전량/주간/월간 적재 시 직전 성공 건수 대비 급감 여부를 검사."""
+        if self.run_mode not in {"full", "weekly", "monthly"}:
+            return
+        ratio = (
+            get_settings().wap_max_drop_ratio
+            if max_drop_ratio is None
+            else max_drop_ratio
+        )
+        prev = get_last_watermark(self.source_name)
+        if not prev or prev["last_api_total"] is None:
+            return
+        baseline = int(prev["last_api_total"])
+        if baseline < min_baseline:
+            return
+        drop_ratio = (baseline - current_count) / baseline
+        if drop_ratio > ratio:
+            raise WapViolationError(
+                f"[WAP 차단] {self.source_name}: 직전 {baseline:,}건 -> 현재 {current_count:,}건 "
+                f"({drop_ratio * 100:.1f}% 급감, 허용치 {ratio * 100:.1f}%)"
+            )
+
+
+def get_last_watermark(source_name: str) -> dict[str, object] | None:
+    engine = get_engine()
+    with engine.connect() as conn:
+        row = (
+            conn.execute(
+                text(
+                    "SELECT source_name, schema_name, last_watermark, last_run_id, "
+                    "       last_api_total, last_success_at "
+                    "FROM ops.etl_watermarks WHERE source_name = :source_name"
+                ),
+                {"source_name": source_name},
+            )
+            .mappings()
+            .first()
+        )
+    return dict(row) if row else None
+
+
+@contextmanager
+def etl_run(
+    source_name: str,
+    *,
+    schema_name: str = "src",
+    run_mode: str = "full",
+    watermark_from: str | None = None,
+    watermark_to: str | None = None,
+) -> Iterator[RunContext]:
+    """ops.etl_run_logs 시작/종료와 ops.etl_watermarks 갱신을 자동 관리하는 컨텍스트."""
+    engine = get_engine()
+    with engine.begin() as conn:
+        run_id = conn.execute(
+            text(
+                "INSERT INTO ops.etl_run_logs "
+                "  (schema_name, source_name, run_mode, watermark_from, watermark_to, status) "
+                "VALUES (:schema_name, :source_name, :run_mode, :watermark_from, :watermark_to, 'RUNNING') "
+                "RETURNING run_id"
+            ),
+            {
+                "schema_name": schema_name,
+                "source_name": source_name,
+                "run_mode": run_mode,
+                "watermark_from": watermark_from,
+                "watermark_to": watermark_to,
+            },
+        ).scalar_one()
+
+    ctx = RunContext(
+        run_id=int(run_id),
+        source_name=source_name,
+        schema_name=schema_name,
+        run_mode=run_mode,
+        watermark_from=watermark_from,
+        watermark_to=watermark_to,
+    )
+
+    try:
+        yield ctx
+    except WapViolationError as exc:
+        _finish_run(ctx, status="ROLLED_BACK", error_message=str(exc))
+        raise
+    except Exception as exc:
+        _finish_run(ctx, status="FAILED", error_message=f"{type(exc).__name__}: {exc}")
+        raise
+    else:
+        _finish_run(ctx, status="SUCCESS", error_message=None)
+
+
+def _finish_run(ctx: RunContext, *, status: str, error_message: str | None) -> None:
+    engine = get_engine()
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "UPDATE ops.etl_run_logs "
+                "SET finished_at     = GREATEST(NOW(), started_at), "
+                "    duration_sec    = ROUND(EXTRACT(EPOCH FROM GREATEST(NOW() - started_at, INTERVAL '0 seconds'))::numeric, 2), "
+                "    watermark_to    = COALESCE(:watermark_to, watermark_to), "
+                "    api_total_count = :api_total_count, "
+                "    rows_fetched    = :rows_fetched, "
+                "    rows_inserted   = :rows_inserted, "
+                "    rows_updated    = :rows_updated, "
+                "    rows_unchanged  = :rows_unchanged, "
+                "    rows_deleted    = :rows_deleted, "
+                "    bronze_path     = :bronze_path, "
+                "    status          = :status, "
+                "    error_message   = :error_message "
+                "WHERE run_id = :run_id"
+            ),
+            {
+                "run_id": ctx.run_id,
+                "watermark_to": ctx.watermark_to,
+                "api_total_count": ctx.api_total_count,
+                "rows_fetched": ctx.stats.fetched,
+                "rows_inserted": ctx.stats.inserted,
+                "rows_updated": ctx.stats.updated,
+                "rows_unchanged": ctx.stats.unchanged,
+                "rows_deleted": ctx.stats.deleted,
+                "bronze_path": ctx.bronze_path,
+                "status": status,
+                "error_message": error_message,
+            },
+        )
+
+        if status == "SUCCESS":
+            update_api_total = (
+                ctx.run_mode in {"full", "weekly", "monthly"}
+                and ctx.api_total_count is not None
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO ops.etl_watermarks "
+                    "  (source_name, schema_name, last_watermark, last_run_id, last_api_total, last_success_at) "
+                    "VALUES (:source_name, :schema_name, :last_watermark, :last_run_id, :last_api_total, NOW()) "
+                    "ON CONFLICT (source_name) DO UPDATE SET "
+                    "  schema_name     = EXCLUDED.schema_name, "
+                    "  last_watermark  = COALESCE(EXCLUDED.last_watermark, ops.etl_watermarks.last_watermark), "
+                    "  last_run_id     = EXCLUDED.last_run_id, "
+                    "  last_api_total  = CASE WHEN :update_api_total THEN EXCLUDED.last_api_total "
+                    "                         ELSE ops.etl_watermarks.last_api_total END, "
+                    "  last_success_at = NOW()"
+                ),
+                {
+                    "source_name": ctx.source_name,
+                    "schema_name": ctx.schema_name,
+                    "last_watermark": ctx.watermark_to,
+                    "last_run_id": ctx.run_id,
+                    "last_api_total": ctx.api_total_count if update_api_total else None,
+                    "update_api_total": update_api_total,
+                },
+            )
