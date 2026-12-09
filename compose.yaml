@@ -1,55 +1,39 @@
+name: yak
+
 services:
   postgres:
     image: pgvector/pgvector:pg18
     container_name: yak-postgres
     restart: unless-stopped
+    init: true
+    shm_size: 256mb
+
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-yak}
       POSTGRES_USER: ${POSTGRES_USER:-yak}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-yak_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       TZ: Asia/Seoul
+      PGTZ: Asia/Seoul
+
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
     volumes:
       - pgdata:/var/lib/postgresql
+      # - ./db/init:/docker-entrypoint-initdb.d:ro
+
     healthcheck:
-      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-yak} -d ${POSTGRES_DB:-yak}" ]
-      interval: 5s
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 30s
 
-  web:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile
-    depends_on:
-      api:
-        condition: service_healthy
-    ports:
-      - "${WEB_PORT:-3000}:80"
-    restart: unless-stopped
-
-  api:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: yak-api
-    depends_on:
-      postgres:
-        condition: service_healthy
-    env_file:
-      - .env
-    environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-yak}:${POSTGRES_PASSWORD:-yak_dev}@postgres:5432/${POSTGRES_DB:-yak}
-      CORS_ORIGINS: ${CORS_ORIGINS:-*}
-    ports:
-      - "${API_PORT:-8000}:8000"
-    restart: unless-stopped
-    healthcheck:
-      test: [ "CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)" ]
-      interval: 15s
-      timeout: 5s
-      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   pgdata:
