@@ -2,9 +2,31 @@ import { useState } from "react";
 import { AlertTriangle, BookOpen, Pill, ShieldAlert } from "lucide-react";
 import type { DrugSummary } from "../types/api";
 
-export function formatPrice(price: number | null | undefined): string {
-  if (price === null || price === undefined || price <= 0) return "비급여";
-  return `${price.toLocaleString("ko-KR")}원`;
+export function DrugPrice({
+  price,
+  payType,
+  compact = false,
+}: {
+  price: number | null | undefined;
+  payType?: string | null;
+  compact?: boolean;
+}) {
+  const isNoncovered = Boolean(payType?.includes("비급여"));
+  const isCovered = !isNoncovered && price !== null && price !== undefined && price > 0;
+  const isMarkedCovered = Boolean(payType?.includes("급여"));
+  const label = isNoncovered || (!isCovered && !isMarkedCovered) ? "비급여" : "급여";
+  const value = isCovered
+    ? `${price.toLocaleString("ko-KR")}원`
+    : isMarkedCovered
+      ? "금액 미등록"
+      : "";
+
+  return (
+    <span className={`drug-price${isCovered ? " is-covered" : " is-noncovered"}${compact ? " is-compact" : ""}`}>
+      <span className="drug-price-label">{label}</span>
+      <span className="drug-price-value">{value}</span>
+    </span>
+  );
 }
 
 export function DrugThumb({

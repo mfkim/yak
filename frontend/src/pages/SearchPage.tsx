@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckSquare, Filter, RotateCcw, Square, Star } from "lucide-react";
 import { api } from "../api/client";
-import { DrugBadges, DrugThumb, formatPrice } from "../components/DrugBadges";
+import { DrugBadges, DrugPrice, DrugThumb } from "../components/DrugBadges";
+import { PageHeading } from "../components/PageHeading";
 import { SearchBox } from "../components/SearchBox";
 import { useBasketStore } from "../store/useBasketStore";
 
@@ -57,8 +58,14 @@ export function SearchPage() {
   }, [data?.meta.total_pages, page]);
 
   return (
-    <div className="space-y-5">
-      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+    <div className="page-stack">
+      <PageHeading
+        icon={Filter}
+        eyebrow="MEDICINE SEARCH"
+        title={q ? `“${q}” 검색 결과` : "의약품 통합검색"}
+        description="의약품명과 성분명으로 찾고, 허가·보험 조건을 조합해 필요한 품목을 좁혀보세요."
+      />
+      <div className="page-panel p-4 sm:p-5">
         <SearchBox
           initialValue={q}
           size="sm"
@@ -198,9 +205,7 @@ export function SearchPage() {
             return (
               <div
                 key={drug.item_seq}
-                className={`flex items-center gap-3.5 rounded-2xl border bg-white p-4 transition hover:border-blue-300 hover:shadow-md hover:shadow-blue-950/5 ${
-                  inBasket ? "border-blue-400 ring-1 ring-blue-200" : "border-slate-200"
-                }`}
+                className={`drug-result-card${inBasket ? " is-selected" : ""}`}
               >
                 <button
                   type="button"
@@ -213,7 +218,8 @@ export function SearchPage() {
                       item_image: drug.item_image,
                     })
                   }
-                  className="shrink-0 text-slate-400 hover:text-blue-600"
+                  className="basket-toggle"
+                  aria-label={inBasket ? "안전성 점검함에서 제거" : "안전성 점검함에 추가"}
                   title="다제 안전성 점검함에 담기"
                 >
                   {inBasket ? (
@@ -225,32 +231,30 @@ export function SearchPage() {
 
                 <Link
                   to={`/drugs/${drug.item_seq}`}
-                  className="flex min-w-0 flex-1 items-center gap-4"
+                  className="drug-result-link"
                 >
                   <DrugThumb src={drug.item_image} alt={drug.item_name} size="md" />
-                  <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="drug-result-copy">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="truncate text-base font-bold text-slate-900">
+                      <h2 className="drug-result-name">
                         {drug.item_name}
                       </h2>
-                      <span className="text-xs text-slate-500">{drug.entp_name}</span>
+                      <span className="drug-result-maker">{drug.entp_name}</span>
                     </div>
 
-                    <p className="truncate text-xs text-slate-600">
+                    <p className="drug-result-ingredient">
                       {drug.hira_ingr_summary || drug.main_ingr_eng || "주성분 정보 상세 확인"}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                    <div className="drug-result-meta">
                       <span>품목코드 {drug.item_seq}</span>
                       {drug.edi_code && <span>보험코드 {drug.edi_code}</span>}
-                      <span className="font-semibold text-slate-700">
-                        {formatPrice(drug.max_price)}
-                      </span>
-                      {drug.atc_code && <span className="font-mono text-slate-500">{drug.atc_code}</span>}
+                      {drug.atc_code && <span>{drug.atc_code}</span>}
                     </div>
 
                     <DrugBadges drug={drug} />
                   </div>
+                  <DrugPrice price={drug.max_price} payType={drug.pay_type} />
                 </Link>
 
                 <button
@@ -264,8 +268,8 @@ export function SearchPage() {
                       item_image: drug.item_image,
                     })
                   }
-                  className="shrink-0 rounded-lg p-2 text-slate-300 hover:bg-slate-100 hover:text-amber-500"
-                  aria-label="즐겨찾기"
+                  className="bookmark-toggle"
+                  aria-label={bookmarked ? "즐겨찾기 해제" : "즐겨찾기에 추가"}
                 >
                   <Star
                     className={`h-5 w-5 ${bookmarked ? "fill-amber-400 text-amber-400" : ""}`}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search, X } from "lucide-react";
@@ -19,6 +19,7 @@ export function SearchBox({
   onSubmitQuery,
 }: SearchBoxProps) {
   const navigate = useNavigate();
+  const suggestionId = useId();
   const [value, setValue] = useState(initialValue);
   const [debounced, setDebounced] = useState(initialValue);
   const [open, setOpen] = useState(false);
@@ -110,6 +111,13 @@ export function SearchBox({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           aria-label="의약품 검색"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={open && suggestions.length > 0}
+          aria-controls={`${suggestionId}-suggestions`}
+          aria-activedescendant={
+            activeIdx >= 0 ? `${suggestionId}-option-${activeIdx}` : undefined
+          }
           className={`w-full bg-transparent outline-none placeholder:text-slate-400 ${
             isLarge ? "px-3.5 text-base" : "px-2.5 text-sm"
           }`}
@@ -139,11 +147,18 @@ export function SearchBox({
       </div>
 
       {open && debounced.length >= 1 && suggestions.length > 0 && (
-        <ul className="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10">
+        <ul
+          id={`${suggestionId}-suggestions`}
+          role="listbox"
+          className="absolute z-50 mt-2 w-full overflow-hidden rounded-2xl border border-slate-200 bg-white py-1.5 shadow-xl shadow-slate-900/10"
+        >
           {suggestions.map((item, idx) => (
             <li key={item.item_seq}>
               <button
                 type="button"
+                id={`${suggestionId}-option-${idx}`}
+                role="option"
+                aria-selected={idx === activeIdx}
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   setOpen(false);

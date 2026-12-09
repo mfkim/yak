@@ -17,45 +17,39 @@ export function Layout() {
   const isHome = pathname === "/";
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-[68px] max-w-6xl items-center gap-4 px-4">
-          <Link to="/" aria-label="yak 홈" className="flex shrink-0 items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-700 text-white">
-              <Activity className="h-[18px] w-[18px]" strokeWidth={2.2} />
+    <div className="app-shell">
+      <header className="site-header">
+        <div className="site-header-inner">
+          <Link to="/" aria-label="yak 홈" className="brand-link">
+            <span className="brand-mark">
+              <Activity className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden="true" />
             </span>
-            <div className="leading-tight">
-              <span className="text-[17px] font-bold tracking-tight text-slate-950">yak</span>
-              <span className="ml-2 hidden text-xs font-medium text-slate-500 sm:inline">
-                의약품 정보
-              </span>
+            <div className="brand-copy">
+              <span className="brand-name">yak</span>
+              <span className="brand-caption">의약품 정보 플랫폼</span>
             </div>
           </Link>
 
           {!isHome && (
-            <div className="hidden max-w-md flex-1 md:block">
+            <div className="header-search">
               <SearchBox size="sm" />
             </div>
           )}
 
-          <nav className="ml-auto flex items-center gap-1">
+          <nav className="site-nav" aria-label="주요 메뉴">
             {NAV_ITEMS.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
                 aria-label={label}
                 className={({ isActive }) =>
-                  `relative inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors sm:px-3 ${
-                    isActive
-                      ? "bg-blue-50 text-blue-800"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
-                  }`
+                  `site-nav-link${isActive || (to === "/search" && pathname.startsWith("/drugs/")) ? " is-active" : ""}`
                 }
               >
-                <Icon className="h-4 w-4" />
-                <span className="hidden sm:inline">{label}</span>
+                <Icon className="h-[17px] w-[17px]" aria-hidden="true" />
+                <span>{label}</span>
                 {to === "/safety" && basketCount > 0 && (
-                  <span className="ml-0.5 rounded-full bg-blue-600 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                  <span className="nav-count">
                     {basketCount}
                   </span>
                 )}
@@ -65,14 +59,14 @@ export function Layout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24">
+      <main className="site-main">
         <Outlet />
       </main>
 
-      <footer className="border-t border-slate-200/80 bg-white py-5">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 text-xs leading-5 text-slate-500 sm:flex-row sm:items-center sm:justify-between">
-          <p>의약품 정보는 참고용이며, 복용 및 변경은 의료 전문가와 상담하세요.</p>
-          <p>데이터 출처: 식품의약품안전처 · 건강보험심사평가원 · NIH RxNorm · OpenFDA</p>
+      <footer className="site-footer">
+        <div className="site-footer-inner">
+          <p className="footer-note">의약품 정보는 참고용입니다. 복용 및 변경 전 의료 전문가와 상담하세요.</p>
+          <p>데이터 출처 · 식품의약품안전처 · 건강보험심사평가원 · NIH RxNorm · OpenFDA</p>
         </div>
       </footer>
 

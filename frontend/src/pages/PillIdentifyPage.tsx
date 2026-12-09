@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Pill, RotateCcw } from "lucide-react";
 import { api } from "../api/client";
 import { DrugThumb } from "../components/DrugBadges";
+import { PageHeading } from "../components/PageHeading";
 
 export function PillIdentifyPage() {
   const [shape, setShape] = useState("");
@@ -41,28 +42,21 @@ export function PillIdentifyPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900">
-            <Pill className="h-6 w-6 text-blue-600" />
-            스마트 낱알 식별기
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            식약처 낱알식별 25,515품목 DB에서 모양·색상·각인·분할선으로 알약을 찾습니다.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={reset}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-          조건 초기화
-        </button>
-      </div>
+    <div className="page-stack">
+      <PageHeading
+        icon={Pill}
+        eyebrow="PILL IDENTIFIER"
+        title="낱알 식별"
+        description="모양·색상·각인·분할선 정보를 조합해 식약처 등록 의약품을 찾아보세요."
+        action={
+          <button type="button" onClick={reset} className="utility-button">
+            <RotateCcw className="h-3.5 w-3.5" />
+            조건 초기화
+          </button>
+        }
+      />
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="page-panel space-y-5 p-4 sm:p-6">
         <div className="grid gap-4 md:grid-cols-2">
           <div>
             <label className="mb-1.5 block text-xs font-bold text-slate-600">각인 문자 (앞/뒤)</label>

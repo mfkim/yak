@@ -3,7 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Stethoscope } from "lucide-react";
 import { api } from "../api/client";
-import { DrugBadges, DrugThumb, formatPrice } from "../components/DrugBadges";
+import { DrugBadges, DrugPrice, DrugThumb } from "../components/DrugBadges";
+import { PageHeading } from "../components/PageHeading";
 
 export function DiseaseSearchPage() {
   const [sp, setSp] = useSearchParams();
@@ -37,19 +38,16 @@ export function DiseaseSearchPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900">
-          <Stethoscope className="h-6 w-6 text-blue-600" />
-          KCD 상병코드 · 의약품 역검색
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          상병코드(예: I10, E11)나 질환명·동의어로 검색해 허가 효능이 매핑된 정상 유통 의약품을 확인합니다.
-        </p>
-      </div>
+    <div className="page-stack">
+      <PageHeading
+        icon={Stethoscope}
+        eyebrow="DISEASE SEARCH"
+        title="질환으로 의약품 찾기"
+        description="KCD 상병코드나 질환명으로 검색해 관련 허가 의약품을 확인하세요."
+      />
 
-      <form onSubmit={onSearch} className="flex gap-2">
-        <div className="flex flex-1 items-center rounded-xl border border-slate-200 bg-white px-3.5 focus-within:border-blue-500">
+      <form onSubmit={onSearch} className="page-panel flex gap-2 p-3">
+        <div className="flex min-w-0 flex-1 items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 focus-within:border-blue-500 focus-within:bg-white">
           <Search className="h-4 w-4 text-slate-400" />
           <input
             type="text"
@@ -61,7 +59,7 @@ export function DiseaseSearchPage() {
         </div>
         <button
           type="submit"
-          className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+          className="rounded-xl bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-blue-800"
         >
           검색
         </button>
@@ -148,9 +146,7 @@ export function DiseaseSearchPage() {
                   <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-sm font-bold text-slate-900">{item.item_name}</p>
-                      <span className="shrink-0 text-xs font-semibold text-slate-700">
-                        {formatPrice(item.max_price)}
-                      </span>
+                      <DrugPrice price={item.max_price} payType={item.pay_type} compact />
                     </div>
                     <p className="truncate text-xs text-slate-500">
                       {item.entp_name} · 매칭어 “{item.matched_term}”

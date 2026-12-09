@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../api/client";
+import { PageHeading } from "../components/PageHeading";
 import { useBasketStore } from "../store/useBasketStore";
 import type { RiskLevel } from "../types/api";
 
@@ -71,19 +72,16 @@ export function SafetyCheckPage() {
   const RiskIcon = riskMeta?.icon ?? ShieldCheck;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-extrabold text-slate-900">
-          <ShieldCheck className="h-6 w-6 text-blue-600" />
-          다제 복용 안전성 일괄 점검
-        </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          함께 복용하는 의약품을 2개 이상 담으면 DUR 병용금기·성분중복·효능군중복·회수 여부를 실시간 진단합니다.
-        </p>
-      </div>
+    <div className="page-stack">
+      <PageHeading
+        icon={ShieldCheck}
+        eyebrow="SAFETY CHECK"
+        title="함께 복용하는 약 점검"
+        description="의약품을 담으면 병용금기·성분 중복·효능군 중복·회수 정보를 확인합니다. 결과는 참고용으로 의료 전문가와 함께 확인해 주세요."
+      />
 
       {/* 약품 추가 & 점검 목록 */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="page-panel space-y-4 p-4 sm:p-6">
         <div className="relative">
           <div className="flex items-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 focus-within:border-blue-500 focus-within:bg-white">
             <Search className="h-4 w-4 text-slate-400" />
