@@ -6,6 +6,14 @@ import time
 from sqlalchemy import text
 
 from yak.db import get_engine
+from yak.etl.sync import (
+    run_core_pipeline,
+    run_daily,
+    run_external_pipeline,
+    run_full_domestic,
+    run_monthly,
+    run_weekly,
+)
 
 MFDS_TABLES: tuple[str, ...] = (
     "mfds_drug_prmsn_list",
@@ -134,6 +142,45 @@ def refresh_matviews(*, concurrent: bool = True) -> None:
     print(f"[gold 마트 갱신 완료] 총 소요: {time.perf_counter() - total_start:.2f}s")
 
 
+def _parse_csv_set(raw: str | None) -> set[str]:
+    if not raw:
+        return set()
+    return {s.strip() for s in raw.split(",") if s.strip()}
+
+
+def _cmd_refresh(args: argparse.Namespace) -> None:
+    refresh_matviews(concurrent=not args.blocking)
+    if not args.quiet:
+        print_status()
+
+
+def _cmd_sync(args: argparse.Namespace) -> None:
+    if args.sync_cmd == "full-domestic":
+        run_full_domestic(
+            run_date=args.run_date,
+            skip=_parse_csv_set(args.skip),
+            only=_parse_csv_set(args.only),
+            include_core=not args.no_core,
+            refresh_gold=not args.no_refresh,
+        )
+    elif args.sync_cmd == "daily":
+        run_daily(run_date=args.run_date, lookback_days=args.lookback)
+    elif args.sync_cmd == "weekly":
+        run_weekly(run_date=args.run_date)
+    elif args.sync_cmd == "monthly":
+        run_monthly(run_date=args.run_date, hira_apply_date=args.hira_date)
+    elif args.sync_cmd == "core":
+        run_core_pipeline(run_date=args.run_date, refresh_gold=not args.no_refresh)
+    elif args.sync_cmd == "external":
+        run_external_pipeline(
+            run_date=args.run_date,
+            limit=args.limit,
+            workers=args.workers,
+            retry_errors=args.retry_errors,
+            refresh_gold=not args.no_refresh,
+        )
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="yak", description="yak v3 의약품 데이터 파이프라인 CLI"
@@ -149,13 +196,62 @@ def build_parser() -> argparse.ArgumentParser:
         "--quiet", action="store_true", help="갱신 후 현황 출력 생략"
     )
     p_refresh.set_defaults(func=_cmd_refresh)
+
+    p_sync = sub.add_parser("sync", help="일간/주간/월간/초기 전량 ETL 오케스트레이션")
+    sync_sub = p_sync.add_subparsers(dest="sync_cmd", required=True)
+
+    p_dom = sync_sub.add_parser(
+        "full-domestic", help="국내 원천 21종 + core + gold 일괄 적재"
+    )
+    p_dom.add_argument("--run-date", default=None, help="기준 배치일 YYYYMMDD")
+    p_dom.add_argument("--skip", default=None, help="건너뛸 소스명 (쉼표 구분)")
+    p_dom.add_argument("--only", default=None, help="실행할 소스명만 지정 (쉼표 구분)")
+    p_dom.add_argument(
+        "--no-core", action="store_true", help="core 파싱/상병 매핑 생략"
+    )
+    p_dom.add_argument("--no-refresh", action="store_true", help="gold 마트 갱신 생략")
+    p_dom.set_defaults(func=_cmd_sync)
+
+    p_daily = sync_sub.add_parser(
+        "daily", help="일간 증분 (변경/신규 허가 + 단건 주성분 + 회수 + 마트)"
+    )
+    p_daily.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_daily.add_argument("--lookback", type=int, default=2, help="변경일 Lookback 일수")
+    p_daily.set_defaults(func=_cmd_sync)
+
+    p_weekly = sync_sub.add_parser(
+        "weekly", help="주간 정합성 대조 (허가목록 + 부가 4종 + DUR 8종 + 회수)"
+    )
+    p_weekly.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_weekly.set_defaults(func=_cmd_sync)
+
+    p_monthly = sync_sub.add_parser("monthly", help="월간 심평원/KPIS 갱신")
+    p_monthly.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_monthly.add_argument(
+        "--hira-date", default=None, help="심평원 약가 증분 적용시작일 YYYYMMDD"
+    )
+    p_monthly.set_defaults(func=_cmd_sync)
+
+    p_core = sync_sub.add_parser(
+        "core", help="core 파생 5종 전체 재구축 + gold 마트 갱신"
+    )
+    p_core.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_core.add_argument("--no-refresh", action="store_true")
+    p_core.set_defaults(func=_cmd_sync)
+
+    p_ext = sync_sub.add_parser(
+        "external", help="해외 NIH RxNorm + FDA OpenFDA 모노그래프 수집"
+    )
+    p_ext.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_ext.add_argument("--limit", type=int, default=None, help="수집 토큰 상한")
+    p_ext.add_argument("--workers", type=int, default=4, help="병렬 워커 수")
+    p_ext.add_argument(
+        "--retry-errors", action="store_true", help="ERROR 상태 토큰 재시도"
+    )
+    p_ext.add_argument("--no-refresh", action="store_true")
+    p_ext.set_defaults(func=_cmd_sync)
+
     return parser
-
-
-def _cmd_refresh(args: argparse.Namespace) -> None:
-    refresh_matviews(concurrent=not args.blocking)
-    if not args.quiet:
-        print_status()
 
 
 def main() -> None:

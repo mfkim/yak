@@ -1,0 +1,234 @@
+from __future__ import annotations
+
+import datetime
+import time
+from collections.abc import Callable
+
+from yak.config import get_settings
+from yak.etl.ext_monographs import rebuild_drug_monograph_links, run_monograph_etl
+from yak.etl.hira_odcloud import sync_hira_atc, sync_hira_disease
+from yak.etl.hira_xml import sync_hira_dgamt, sync_hira_ingr
+from yak.etl.kpis_std import sync_kpis_standard_codes
+from yak.etl.link_drug_diseases import sync_drug_disease_links
+from yak.etl.mfds_dur import DUR_TARGETS, sync_dur_target
+from yak.etl.mfds_permit import (
+    sync_drugs_daily,
+    sync_drugs_full,
+    sync_main_ingrs_for_items,
+    sync_main_ingrs_full,
+    sync_prmsn_list,
+)
+from yak.etl.mfds_recalls import sync_recalls
+from yak.etl.mfds_supp import sync_bioeq, sync_comp, sync_guides, sync_idents
+from yak.etl.parse_mfds_text import sync_parsed_mfds_text
+
+
+def _build_domestic_steps(
+    run_date: str, run_mode: str = "full"
+) -> list[tuple[str, Callable[[], object]]]:
+    steps: list[tuple[str, Callable[[], object]]] = [
+        (
+            "mfds_drug_prmsn_list",
+            lambda: sync_prmsn_list(run_mode=run_mode, run_date=run_date),
+        ),
+        ("mfds_drugs", lambda: sync_drugs_full(run_mode=run_mode, run_date=run_date)),
+        (
+            "mfds_drug_main_ingrs",
+            lambda: sync_main_ingrs_full(run_mode=run_mode, run_date=run_date),
+        ),
+        ("mfds_drug_idents", lambda: sync_idents(run_mode=run_mode, run_date=run_date)),
+        ("mfds_drug_guides", lambda: sync_guides(run_mode=run_mode, run_date=run_date)),
+        ("mfds_drug_bioeq", lambda: sync_bioeq(run_mode=run_mode, run_date=run_date)),
+        ("mfds_drug_comp", lambda: sync_comp(run_mode=run_mode, run_date=run_date)),
+    ]
+    for dur_key, (tbl_name, _, _, _) in DUR_TARGETS.items():
+        steps.append(
+            (
+                tbl_name,
+                lambda k=dur_key: sync_dur_target(
+                    k, run_mode=run_mode, run_date=run_date
+                ),
+            )
+        )
+    steps.extend(
+        [
+            (
+                "mfds_drug_recalls",
+                lambda: sync_recalls(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "hira_dgamt",
+                lambda: sync_hira_dgamt(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "hira_ingr_master",
+                lambda: sync_hira_ingr(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "hira_atc_master",
+                lambda: sync_hira_atc(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "hira_disease_master",
+                lambda: sync_hira_disease(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "kpis_standard_codes",
+                lambda: sync_kpis_standard_codes(run_mode=run_mode, run_date=run_date),
+            ),
+        ]
+    )
+    return steps
+
+
+def run_full_domestic(
+    *,
+    run_date: str | None = None,
+    skip: set[str] | None = None,
+    only: set[str] | None = None,
+    include_core: bool = True,
+    refresh_gold: bool = True,
+) -> None:
+    """국내 원천 21종 일괄 수집 -> core 파싱/상병 -> gold 마트 무중단 갱신."""
+    from yak.cli import refresh_matviews
+
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    skip_set = skip or set()
+    only_set = only or set()
+    started = time.perf_counter()
+
+    steps = _build_domestic_steps(today, run_mode="full")
+    print(f"=== [yak sync full-domestic] 기준일={today} (총 {len(steps)}개 원천) ===")
+    for idx, (name, fn) in enumerate(steps, start=1):
+        if only_set and name not in only_set:
+            continue
+        if name in skip_set:
+            print(f"  [{idx:02d}/{len(steps)}] {name} — 건너뜀 (--skip)")
+            continue
+        print(f"\n--- [{idx:02d}/{len(steps)}] {name} ---")
+        fn()
+
+    if include_core:
+        print("\n--- [core] parse_mfds_text & link_drug_diseases ---")
+        sync_parsed_mfds_text(run_mode="full", run_date=today)
+        sync_drug_disease_links(run_mode="full", run_date=today)
+
+    if refresh_gold:
+        print("\n--- [gold] Materialized Views 무중단 갱신 ---")
+        refresh_matviews(concurrent=True)
+
+    print(
+        f"\n=== [full-domestic 완료] 총 소요: {time.perf_counter() - started:.1f}s ==="
+    )
+
+
+def run_daily(*, run_date: str | None = None, lookback_days: int = 2) -> None:
+    """시나리오 A 일간 증분 (~1분): 변경/신규 허가 + 단건 주성분 + 회수 + 부분 파싱 + 마트 갱신."""
+    from yak.cli import refresh_matviews
+
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    started = time.perf_counter()
+    print(f"=== [yak sync daily] 기준일={today} (lookback={lookback_days}일) ===")
+
+    _stats, touched_seqs = sync_drugs_daily(run_date=today, lookback_days=lookback_days)
+    if touched_seqs:
+        sync_main_ingrs_for_items(touched_seqs, run_date=today)
+    sync_recalls(run_mode="daily", run_date=today)
+
+    if touched_seqs:
+        seq_list = sorted(touched_seqs)
+        sync_parsed_mfds_text(item_seqs=seq_list, run_mode="daily", run_date=today)
+        sync_drug_disease_links(item_seqs=seq_list, run_mode="daily", run_date=today)
+        rebuild_drug_monograph_links(
+            item_seqs=seq_list, run_mode="daily", run_date=today
+        )
+
+    refresh_matviews(concurrent=True)
+    print(
+        f"=== [daily 완료] 변경 품목={len(touched_seqs):,}, 총 소요={time.perf_counter() - started:.1f}s ==="
+    )
+
+
+def run_weekly(*, run_date: str | None = None) -> None:
+    """시나리오 A 주간 정합성 대조 (~10분): 허가목록 + 식약처 부가 4종 + DUR 8종 + 회수."""
+    from yak.cli import refresh_matviews
+
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    started = time.perf_counter()
+    print(f"=== [yak sync weekly] 기준일={today} ===")
+
+    sync_prmsn_list(run_mode="weekly", run_date=today)
+    sync_idents(run_mode="weekly", run_date=today)
+    sync_guides(run_mode="weekly", run_date=today)
+    sync_bioeq(run_mode="weekly", run_date=today)
+    sync_comp(run_mode="weekly", run_date=today)
+    for dur_key in DUR_TARGETS:
+        sync_dur_target(dur_key, run_mode="weekly", run_date=today)
+    sync_recalls(run_mode="weekly", run_date=today)
+
+    refresh_matviews(concurrent=True)
+    print(f"=== [weekly 완료] 총 소요={time.perf_counter() - started:.1f}s ===")
+
+
+def run_monthly(
+    *, run_date: str | None = None, hira_apply_date: str | None = None
+) -> None:
+    """시나리오 A 월간 갱신: 심평원 약가(증분/전량) · 성분약효 · ATC · 상병 + KPIS CSV."""
+    from yak.cli import refresh_matviews
+
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    started = time.perf_counter()
+    print(
+        f"=== [yak sync monthly] 기준일={today}, hira_date={hira_apply_date or 'FULL'} ==="
+    )
+
+    sync_hira_dgamt(apply_date=hira_apply_date, run_mode="monthly", run_date=today)
+    sync_hira_ingr(run_mode="monthly", run_date=today)
+    sync_hira_atc(run_mode="monthly", run_date=today)
+    sync_hira_disease(run_mode="monthly", run_date=today)
+
+    kpis_csv = get_settings().raw_dir / "StdCdList.csv"
+    if kpis_csv.exists():
+        sync_kpis_standard_codes(run_mode="monthly", run_date=today)
+    else:
+        print(f"  [안내] KPIS CSV 미존재({kpis_csv}) — 건너뜀")
+
+    sync_drug_disease_links(run_mode="monthly", run_date=today)
+    refresh_matviews(concurrent=True)
+    print(f"=== [monthly 완료] 총 소요={time.perf_counter() - started:.1f}s ===")
+
+
+def run_core_pipeline(
+    *, run_date: str | None = None, refresh_gold: bool = True
+) -> None:
+    from yak.cli import refresh_matviews
+
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    sync_parsed_mfds_text(run_mode="full", run_date=today)
+    sync_drug_disease_links(run_mode="full", run_date=today)
+    rebuild_drug_monograph_links(run_mode="full", run_date=today)
+    if refresh_gold:
+        refresh_matviews(concurrent=True)
+
+
+def run_external_pipeline(
+    *,
+    run_date: str | None = None,
+    limit: int | None = None,
+    workers: int = 4,
+    retry_errors: bool = False,
+    refresh_gold: bool = True,
+) -> None:
+    from yak.cli import refresh_matviews
+
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    run_monograph_etl(
+        run_date=today,
+        run_mode="full",
+        limit=limit,
+        workers=workers,
+        retry_errors=retry_errors,
+    )
+    rebuild_drug_monograph_links(run_mode="full", run_date=today)
+    if refresh_gold:
+        refresh_matviews(concurrent=True)
