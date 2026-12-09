@@ -1,5 +1,5 @@
 -- =============================================================================
--- Layer 1 (MFDS): 식품의약품안전처 원천 테이블 14종 (총 313컬럼)
+-- Layer 1 (MFDS): 식품의약품안전처 원천 테이블 16종 (총 350컬럼)
 -- 원칙: 1 엔드포인트 = 1 테이블 | 누락 필드 0% | 통일 lower_snake_case + COMMENT
 -- =============================================================================
 
@@ -436,3 +436,90 @@ CREATE INDEX idx_mfds_drug_recalls_cmd_dt   ON mfds_drug_recalls (recall_command
 CREATE INDEX idx_mfds_drug_recalls_end_dt   ON mfds_drug_recalls (open_end_date);
 
 COMMENT ON TABLE mfds_drug_recalls IS '식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05)';
+
+-- -----------------------------------------------------------------------------
+-- [15] mfds_drug_prmsn_list : 의약품 제품 허가 목록 (15095677/getDrugPrdtPrmsnInq08, API 21키 + loaded_at = 22)
+-- -----------------------------------------------------------------------------
+CREATE TABLE mfds_drug_prmsn_list (
+    item_seq         VARCHAR(20) PRIMARY KEY,
+    item_name        TEXT        NOT NULL,
+    item_eng_name    TEXT,
+    entp_name        TEXT,
+    entp_eng_name    TEXT,
+    entp_seq         VARCHAR(30),
+    entp_no          VARCHAR(30),
+    bizrno           VARCHAR(20),
+    item_permit_date DATE,
+    induty           VARCHAR(50),
+    prdlst_stdr_code VARCHAR(30),
+    spclty_pblc      VARCHAR(30),
+    prduct_type      TEXT,
+    prduct_prmisn_no VARCHAR(50),
+    item_ingr_name   TEXT,
+    item_ingr_cnt    INTEGER,
+    big_prdt_img_url TEXT,
+    permit_kind_code VARCHAR(30),
+    cancel_date      DATE,
+    cancel_name      VARCHAR(20),
+    edi_code_raw     TEXT,
+    loaded_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_mfds_prmsn_list_prduct_type ON mfds_drug_prmsn_list (prduct_type);
+CREATE INDEX idx_mfds_prmsn_list_spclty_pblc ON mfds_drug_prmsn_list (spclty_pblc);
+CREATE INDEX idx_mfds_prmsn_list_cancel_name ON mfds_drug_prmsn_list (cancel_name);
+
+COMMENT ON TABLE  mfds_drug_prmsn_list IS '식약처 의약품 제품 허가 목록 (15095677, DrugPrdtPrmsnInfoService08/getDrugPrdtPrmsnInq08)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.item_seq         IS '원천: ITEM_SEQ (품목기준코드)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.entp_seq         IS '원천: ENTP_SEQ (업체일련번호)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.induty           IS '원천: INDUTY (업종: 의약품 등)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.prdlst_stdr_code IS '원천: PRDLST_STDR_CODE (품목기준코드)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.spclty_pblc      IS '원천: SPCLTY_PBLC (전문/일반 구분)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.prduct_type      IS '원천: PRDUCT_TYPE (분류번호·약효분류명, 예: [03310]혈액대용제)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.prduct_prmisn_no IS '원천: PRDUCT_PRMISN_NO (품목허가번호)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.item_ingr_name   IS '원천: ITEM_INGR_NAME (영문 주성분 목록)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.item_ingr_cnt    IS '원천: ITEM_INGR_CNT (주성분 수)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.big_prdt_img_url IS '원천: BIG_PRDT_IMG_URL (큰 제품 이미지 URL)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.permit_kind_code IS '원천: PERMIT_KIND_CODE (허가/신고 구분)';
+COMMENT ON COLUMN mfds_drug_prmsn_list.edi_code_raw     IS '원천: EDI_CODE (보험코드 원문)';
+
+-- -----------------------------------------------------------------------------
+-- [16] mfds_drug_main_ingrs : 의약품 제품 주성분 상세정보 (15095677/getDrugPrdtMcpnDtlInq08, API 13키 + ingr_key + loaded_at = 15)
+-- -----------------------------------------------------------------------------
+CREATE TABLE mfds_drug_main_ingrs (
+    ingr_key         VARCHAR(32) PRIMARY KEY,
+    item_seq         VARCHAR(20) NOT NULL,
+    prduct           TEXT,
+    entrps           TEXT,
+    entrps_prmisn_no VARCHAR(30),
+    bizrno           VARCHAR(20),
+    tamt_seq         VARCHAR(20),
+    mtral_sn         VARCHAR(20),
+    mtral_code       VARCHAR(30),
+    mtral_nm         TEXT,
+    qnt              TEXT,
+    ingd_unit_cd     VARCHAR(50),
+    main_ingr_eng    TEXT,
+    cpnt_ctnt_cont   TEXT,
+    loaded_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_mfds_main_ingrs_item_seq   ON mfds_drug_main_ingrs (item_seq);
+CREATE INDEX idx_mfds_main_ingrs_mtral_code ON mfds_drug_main_ingrs (mtral_code);
+CREATE INDEX idx_mfds_main_ingrs_mtral_nm   ON mfds_drug_main_ingrs (mtral_nm);
+
+COMMENT ON TABLE  mfds_drug_main_ingrs IS '식약처 의약품 제품 주성분 상세정보 (15095677, DrugPrdtPrmsnInfoService08/getDrugPrdtMcpnDtlInq08)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.ingr_key         IS 'ETL 결정적 SHA-256[:32] 키';
+COMMENT ON COLUMN mfds_drug_main_ingrs.item_seq         IS '원천: ITEM_SEQ (품목기준코드)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.prduct           IS '원천: PRDUCT (제품명)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.entrps           IS '원천: ENTRPS (업체명)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.entrps_prmisn_no IS '원천: ENTRPS_PRMISN_NO (업체허가번호)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.bizrno           IS '원천: BIZRNO (사업자등록번호)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.tamt_seq         IS '원천: TAMT_SEQ (총량일련번호)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.mtral_sn         IS '원천: MTRAL_SN (원료일련번호)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.mtral_code       IS '원천: MTRAL_CODE (식약처 원료코드 Mxxxxxx)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.mtral_nm         IS '원천: MTRAL_NM (주성분 한글명)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.qnt              IS '원천: QNT (분량/함량)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.ingd_unit_cd     IS '원천: INGD_UNIT_CD (단위)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.main_ingr_eng    IS '원천: MAIN_INGR_ENG (품목 영문 주성분 목록)';
+COMMENT ON COLUMN mfds_drug_main_ingrs.cpnt_ctnt_cont   IS '원천: CPNT_CTNT_CONT (유효성분 함량 비고)';
