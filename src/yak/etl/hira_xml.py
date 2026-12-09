@@ -98,6 +98,7 @@ def sync_hira_dgamt(
         response_format="xml",
         type_param=None,
         timeout=60.0,
+        delay=0.25,
         flush_size=2000,
         enable_soft_delete=False,  # SCD Type 2 이력 보존 테이블
         check_wap=not is_incremental,
@@ -119,6 +120,7 @@ def sync_hira_ingr(
         response_format="xml",
         type_param=None,
         timeout=60.0,
+        delay=0.2,
         flush_size=2000,
         log_every_pages=10,
     )

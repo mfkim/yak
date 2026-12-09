@@ -32,6 +32,7 @@ def run_datagokr_full(
     rows_param: str = "numOfRows",
     type_param: str | None = "type",
     timeout: float = 45.0,
+    delay: float = 0.0,
     flush_size: int = 2000,
     enable_soft_delete: bool = True,
     check_wap: bool = True,
@@ -68,6 +69,7 @@ def run_datagokr_full(
             page_param=page_param,
             rows_param=rows_param,
             type_param=type_param,
+            delay=delay,
         ):
             if not wap_checked:
                 api_total = total_count
@@ -108,6 +110,14 @@ def run_datagokr_full(
             raise WapViolationError(
                 f"[수집 불완전] {source_name}: API totalCount={api_total:,} 대비 "
                 f"실수집 {bw.record_count:,}건 (95% 미만) — Soft Delete 및 커밋 중단"
+            )
+
+        if bw.record_count > 0 and ctx.stats.fetched < max(
+            1, int(bw.record_count * 0.5)
+        ):
+            raise WapViolationError(
+                f"[변환 급감 차단] {source_name}: 원본 {bw.record_count:,}건 대비 "
+                f"변환 통과 {ctx.stats.fetched:,}건 (50% 미만 — 응답 구조 변경 의심)"
             )
 
         if enable_soft_delete and active_keys:

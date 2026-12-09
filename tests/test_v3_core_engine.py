@@ -82,6 +82,25 @@ def test_bronze_writer_atomic_sample_and_manifest(tmp_path: Path) -> None:
 
 
 def test_src_upsert_diff_soft_delete_and_restore() -> None:
+    tbl = "__test_v3_diff_table"
+    engine = get_engine()
+    with engine.begin() as conn:
+        conn.execute(text(f"DROP TABLE IF EXISTS src.{tbl}"))
+        conn.execute(
+            text(
+                f"CREATE TABLE src.{tbl} "
+                "(LIKE src.mfds_drugs INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES)"
+            )
+        )
+        conn.execute(
+            text(
+                f"CREATE TRIGGER trg_{tbl}_updated_at "
+                f"BEFORE UPDATE ON src.{tbl} "
+                "FOR EACH ROW WHEN (OLD.* IS DISTINCT FROM NEW.*) "
+                "EXECUTE FUNCTION ops.set_updated_at()"
+            )
+        )
+
     rec1 = {
         "item_seq": "__TEST_V3_001",
         "item_name": "테스트약 500mg",
@@ -97,65 +116,68 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         "permit_date": datetime.date(2026, 12, 8),
     }
 
-    # 1) 최초 INSERT (배치 내 중복 PK 포함)
-    s1 = upsert_records("src", "mfds_drugs", [rec1, rec1, rec2], ["item_seq"])
-    assert (s1.inserted, s1.updated, s1.unchanged) == (2, 0, 0)
+    try:
+        # 1) 최초 INSERT (배치 내 중복 PK 포함)
+        s1 = upsert_records("src", tbl, [rec1, rec1, rec2], ["item_seq"])
+        assert (s1.inserted, s1.updated, s1.unchanged) == (2, 0, 0)
 
-    engine = get_engine()
-    with engine.connect() as conn:
-        t1 = conn.execute(
-            text(
-                "SELECT updated_at FROM src.mfds_drugs WHERE item_seq = '__TEST_V3_001'"
-            )
-        ).scalar_one()
+        with engine.connect() as conn:
+            t1 = conn.execute(
+                text(
+                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_V3_001'"
+                )
+            ).scalar_one()
 
-    # 2) 무변경 재적재 -> unchanged=2, updated_at 불변
-    time.sleep(0.05)
-    s2 = upsert_records("src", "mfds_drugs", [rec1, rec2], ["item_seq"])
-    assert (s2.inserted, s2.updated, s2.unchanged) == (0, 0, 2)
-    with engine.connect() as conn:
-        t2 = conn.execute(
-            text(
-                "SELECT updated_at FROM src.mfds_drugs WHERE item_seq = '__TEST_V3_001'"
-            )
-        ).scalar_one()
-    assert t1 == t2
+        # 2) 무변경 재적재 -> unchanged=2, updated_at 불변
+        time.sleep(0.05)
+        s2 = upsert_records("src", tbl, [rec1, rec2], ["item_seq"])
+        assert (s2.inserted, s2.updated, s2.unchanged) == (0, 0, 2)
+        with engine.connect() as conn:
+            t2 = conn.execute(
+                text(
+                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_V3_001'"
+                )
+            ).scalar_one()
+        assert t1 == t2
 
-    # 3) 1건 값 변경 -> updated=1, unchanged=1, updated_at 트리거 갱신
-    rec1_mod = {**rec1, "item_name": "테스트약 500mg(개정)"}
-    s3 = upsert_records("src", "mfds_drugs", [rec1_mod, rec2], ["item_seq"])
-    assert (s3.inserted, s3.updated, s3.unchanged) == (0, 1, 1)
-    with engine.connect() as conn:
-        t3 = conn.execute(
-            text(
-                "SELECT updated_at FROM src.mfds_drugs WHERE item_seq = '__TEST_V3_001'"
-            )
-        ).scalar_one()
-    assert t3 > t2
+        # 3) 1건 값 변경 -> updated=1, unchanged=1, updated_at 트리거 갱신
+        rec1_mod = {**rec1, "item_name": "테스트약 500mg(개정)"}
+        s3 = upsert_records("src", tbl, [rec1_mod, rec2], ["item_seq"])
+        assert (s3.inserted, s3.updated, s3.unchanged) == (0, 1, 1)
+        with engine.connect() as conn:
+            t3 = conn.execute(
+                text(
+                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_V3_001'"
+                )
+            ).scalar_one()
+        assert t3 > t2
 
-    # 4) Soft Delete (__TEST_V3_002 누락)
-    deleted = soft_delete_missing(
-        "src", "mfds_drugs", ["item_seq"], [("__TEST_V3_001",)]
-    )
-    assert deleted == 1
-    with engine.connect() as conn:
-        row = conn.execute(
-            text(
-                "SELECT is_deleted, deleted_at FROM src.mfds_drugs WHERE item_seq = '__TEST_V3_002'"
-            )
-        ).one()
-    assert row[0] is True and row[1] is not None
+        # 4) Soft Delete (__TEST_V3_002 누락)
+        deleted = soft_delete_missing("src", tbl, ["item_seq"], [("__TEST_V3_001",)])
+        assert deleted == 1
+        with engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    f"SELECT is_deleted, deleted_at FROM src.{tbl} "
+                    "WHERE item_seq = '__TEST_V3_002'"
+                )
+            ).one()
+        assert row[0] is True and row[1] is not None
 
-    # 5) 동일 row_hash로 재등장 시 자동 복원
-    s4 = upsert_records("src", "mfds_drugs", [rec2], ["item_seq"])
-    assert (s4.inserted, s4.updated, s4.unchanged) == (0, 1, 0)
-    with engine.connect() as conn:
-        row = conn.execute(
-            text(
-                "SELECT is_deleted, deleted_at FROM src.mfds_drugs WHERE item_seq = '__TEST_V3_002'"
-            )
-        ).one()
-    assert row[0] is False and row[1] is None
+        # 5) 동일 row_hash로 재등장 시 자동 복원
+        s4 = upsert_records("src", tbl, [rec2], ["item_seq"])
+        assert (s4.inserted, s4.updated, s4.unchanged) == (0, 1, 0)
+        with engine.connect() as conn:
+            row = conn.execute(
+                text(
+                    f"SELECT is_deleted, deleted_at FROM src.{tbl} "
+                    "WHERE item_seq = '__TEST_V3_002'"
+                )
+            ).one()
+        assert row[0] is False and row[1] is None
+    finally:
+        with engine.begin() as conn:
+            conn.execute(text(f"DROP TABLE IF EXISTS src.{tbl}"))
 
 
 def test_generated_columns_table_upsert_and_trigger() -> None:

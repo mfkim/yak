@@ -10,6 +10,23 @@ from yak.etl.parse_mfds_text import sync_parsed_mfds_text
 
 @pytest.fixture(autouse=True)
 def cleanup_core_derived_test_rows():
+    with get_engine().connect() as conn:
+        max_run_id = conn.execute(
+            text("SELECT COALESCE(MAX(run_id), 0) FROM ops.etl_run_logs")
+        ).scalar_one()
+        prev_wms = [
+            dict(r)
+            for r in conn.execute(
+                text(
+                    "SELECT source_name, schema_name, last_watermark, last_run_id, "
+                    "       last_api_total, last_success_at "
+                    "FROM ops.etl_watermarks "
+                    "WHERE source_name IN ('parse_mfds_text', 'link_drug_diseases')"
+                )
+            )
+            .mappings()
+            .all()
+        ]
     yield
     with get_engine().begin() as conn:
         conn.execute(
@@ -35,14 +52,28 @@ def cleanup_core_derived_test_rows():
         conn.execute(
             text(
                 "DELETE FROM ops.etl_watermarks "
-                "WHERE source_name IN ('parse_mfds_text', 'link_drug_diseases')"
-            )
+                "WHERE source_name IN ('parse_mfds_text', 'link_drug_diseases') "
+                "  AND last_run_id > :mid"
+            ),
+            {"mid": max_run_id},
         )
-        conn.execute(
-            text(
-                "DELETE FROM ops.etl_run_logs "
-                "WHERE source_name IN ('parse_mfds_text', 'link_drug_diseases')"
+        for wm in prev_wms:
+            conn.execute(
+                text(
+                    "INSERT INTO ops.etl_watermarks "
+                    "  (source_name, schema_name, last_watermark, last_run_id, last_api_total, last_success_at) "
+                    "VALUES (:source_name, :schema_name, :last_watermark, :last_run_id, :last_api_total, :last_success_at) "
+                    "ON CONFLICT (source_name) DO UPDATE SET "
+                    "  last_watermark = EXCLUDED.last_watermark, "
+                    "  last_run_id = EXCLUDED.last_run_id, "
+                    "  last_api_total = EXCLUDED.last_api_total, "
+                    "  last_success_at = EXCLUDED.last_success_at"
+                ),
+                wm,
             )
+        conn.execute(
+            text("DELETE FROM ops.etl_run_logs WHERE run_id > :mid"),
+            {"mid": max_run_id},
         )
 
 
@@ -66,9 +97,7 @@ def test_parse_mfds_text_and_stale_pruning() -> None:
     upsert_records("src", "mfds_drugs", [drug_v1], ["item_seq"])
 
     stats1 = sync_parsed_mfds_text(item_seqs=["__TEST_C_001"], run_mode="daily")
-    assert (
-        stats1.inserted == 9
-    )  # sections(4: EE,UD,NB1,NB2) + ingr(3: 1 MAIN + 2 ADD) + mat(2)
+    assert stats1.inserted == 9
 
     with get_engine().connect() as conn:
         renal_cnt = conn.execute(
@@ -85,7 +114,6 @@ def test_parse_mfds_text_and_stale_pruning() -> None:
         ).scalar_one()
     assert renal_cnt == 1 and hepatic_cnt == 1
 
-    # 개정 시뮬레이션: NB가 1개 섹션으로 축소되고 첨가제 1종 제거
     drug_v2 = {
         **drug_v1,
         "nb_doc_text": "1. 경고\n일반 주의사항만 존재",
@@ -93,7 +121,7 @@ def test_parse_mfds_text_and_stale_pruning() -> None:
     }
     upsert_records("src", "mfds_drugs", [drug_v2], ["item_seq"])
     stats2 = sync_parsed_mfds_text(item_seqs=["__TEST_C_001"], run_mode="daily")
-    assert stats2.deleted == 2  # NB 섹션 2번 + 제거된 첨가제 1건 정리
+    assert stats2.deleted == 2
 
 
 def test_link_drug_diseases_and_stale_pruning() -> None:
@@ -134,7 +162,6 @@ def test_link_drug_diseases_and_stale_pruning() -> None:
     s1 = sync_drug_disease_links(item_seqs=["__TEST_C_002"], run_mode="daily")
     assert s1.inserted >= 2
 
-    # 효능효과에서 편두통 제거 -> 기존 링크 자동 정리 확인
     upsert_records(
         "src",
         "mfds_drugs",
