@@ -4,7 +4,11 @@ import pytest
 from sqlalchemy import text
 
 from yak.db import get_engine, upsert_records
-from yak.etl.link_drug_diseases import sync_drug_disease_links
+from yak.etl.link_drug_diseases import (
+    build_disease_trie,
+    match_diseases_in_text,
+    sync_drug_disease_links,
+)
 from yak.etl.parse_mfds_text import sync_parsed_mfds_text
 
 
@@ -176,3 +180,90 @@ def test_link_drug_diseases_and_stale_pruning() -> None:
     )
     s2 = sync_drug_disease_links(item_seqs=["__TEST_C_002"], run_mode="daily")
     assert s2.deleted >= 1
+
+
+def test_link_drug_diseases_blocks_generic_ulcer_and_pathogen_false_positives() -> None:
+    trie = build_disease_trie(
+        [
+            {
+                "disease_code": "K25",
+                "disease_kor_name": "위궤양",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "K26",
+                "disease_kor_name": "십이지장궤양",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "H160",
+                "disease_kor_name": "각막궤양",
+                "synonyms_kor": "궤양 NOS | 중심각막궤양",
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "I830",
+                "disease_kor_name": "궤양을 동반한 하지의 정맥류",
+                "synonyms_kor": "궤양, 또는 궤양성으로 명시된 I83.9에서의 모든 병태",
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "J101",
+                "disease_kor_name": "계절성 인플루엔자바이러스가 확인된, 기타 호흡기 증상을 동반한 인플루엔자",
+                "synonyms_kor": "계절성 인플루엔자바이러스가 확인된, 인플루엔자",
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "J111",
+                "disease_kor_name": "바이러스가 확인되지 않은, 기타 호흡기증상을 동반한 인플루엔자",
+                "synonyms_kor": "인플루엔자 NOS",
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "J189",
+                "disease_kor_name": "상세불명의 폐렴",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "P236",
+                "disease_kor_name": "기타 세균병원체로 인한 선천폐렴",
+                "synonyms_kor": "인플루엔자균 | 폐렴간균",
+                "complete_flag": "Y",
+            },
+        ]
+    )
+
+    # 1) 라베탄정: 위궤양·십이지장궤양만 매칭, 각막궤양(H160)·하지정맥류(I830) 차단
+    ulcer_codes = {
+        r["disease_code"]
+        for r in match_diseases_in_text(
+            "__UNIT_1", "위궤양, 십이지장궤양 및 소화성 궤양의 치료", trie
+        )
+    }
+    assert ulcer_codes == {"K25", "K26"}
+
+    # 2) 항생제 점안액: 유효균종(폐렴구균·인플루엔자균·헤모필루스·파라인플루엔자) 오매칭 차단
+    abx_codes = {
+        r["disease_code"]
+        for r in match_diseases_in_text(
+            "__UNIT_2",
+            "유효균종: 폐렴구균, 폐렴간균, 인플루엔자균, 인플루엔자 간균, "
+            "헤모필루스 인플루엔자, 파라인플루엔자 / 적응증: 각막궤양",
+            trie,
+        )
+    }
+    assert abx_codes == {"H160"}
+
+    # 3) 실제 독감·폐렴 적응증은 정상 매칭 유지
+    flu_codes = {
+        r["disease_code"]
+        for r in match_diseases_in_text(
+            "__UNIT_3",
+            "계절성 인플루엔자 A형 감염증 및 지역사회 획득 폐렴의 치료",
+            trie,
+        )
+    }
+    assert {"J101", "J111", "J189"} <= flu_codes

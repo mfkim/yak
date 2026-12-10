@@ -89,12 +89,60 @@ SALT_SUFFIXES = (
     "aluminum",
     "aluminium",
     "micronized",
+    "microencapsulated",
+    "enteric coated",
+    "film coated",
+    "sugar coated",
+    "coated",
+    "sustained release",
+    "extended release",
+    "controlled release",
+    "delayed release",
     "solid dispersion",
+    "spray-dried",
+    "freeze-dried",
+    "lyophilized",
     "concentrate",
+    "microgranules",
+    "granules",
+    "granule",
+    "granular",
+    "pellets",
+    "pellet",
+    "powder",
+    "trituration",
+    "triturate",
+    "dried",
+    "purified",
+    "precipitated",
+    "crystalline",
+)
+
+_NON_ACTIVE_ONLY_WORDS = frozenset(
+    {
+        "anhydrous",
+        "monobasic",
+        "dibasic",
+        "tribasic",
+        "basic",
+        "acid",
+        "heavy",
+        "light",
+        "dried",
+        "dry",
+        "purified",
+        "precipitated",
+        "crystalline",
+        "dl",
+        "d",
+        "l",
+    }
 )
 
 SALT_RE = re.compile(
-    r"(?:\b(?:" + "|".join(re.escape(s) for s in SALT_SUFFIXES) + r")\b\s*)+$",
+    r"(?:\b(?:"
+    + "|".join(re.escape(s) for s in sorted(SALT_SUFFIXES, key=len, reverse=True))
+    + r")\b\s*)+$",
     re.IGNORECASE,
 )
 
@@ -178,10 +226,15 @@ def split_ingr_tokens(raw_value: Any) -> list[tuple[str, str]]:
 
 
 def strip_salt(norm_name: str) -> str:
-    """염·수화물·제형 수식어를 제거해 모체 성분명 추출."""
+    """염·수화물·제형 수식어를 제거해 모체 성분명 추출 (무기염 과절단 방어 포함)."""
     base = SALT_RE.sub("", norm_name).strip(" ,;-")
     base = SPACE_RE.sub(" ", base).strip()
-    return base if len(base) >= 2 else norm_name
+    if len(base) < 2:
+        return norm_name
+    tokens = [t.strip("-,.") for t in base.lower().split() if t.strip("-,.")]
+    if not tokens or all(t in _NON_ACTIVE_ONLY_WORDS for t in tokens):
+        return norm_name
+    return base
 
 
 def dedupe_section_list(raw_list: Any, *, max_chars: int = 40000) -> str | None:
@@ -512,19 +565,35 @@ def seed_global_map() -> UpsertStats:
     for norm, cnt in counts.most_common():
         prev = existing_rows.get(norm)
         if prev:
+            recomputed = strip_salt(norm)
+            improved_not_found = prev["status"] == "NOT_FOUND" and recomputed != (
+                prev["base_name_clean"] or ""
+            )
             records.append(
                 {
                     "raw_ingr_norm": norm,
                     "raw_ingr_sample": samples[norm],
                     "drug_count": cnt,
-                    "base_name_clean": prev["base_name_clean"] or strip_salt(norm),
-                    "rxcui": prev["rxcui"],
-                    "rx_ingr_name": prev["rx_ingr_name"],
-                    "unii": prev["unii"],
-                    "monograph_key": prev["monograph_key"],
-                    "match_method": prev["match_method"],
-                    "status": prev["status"],
-                    "error_message": prev["error_message"],
+                    "base_name_clean": (
+                        recomputed
+                        if improved_not_found or not prev["base_name_clean"]
+                        else prev["base_name_clean"]
+                    ),
+                    "rxcui": None if improved_not_found else prev["rxcui"],
+                    "rx_ingr_name": None
+                    if improved_not_found
+                    else prev["rx_ingr_name"],
+                    "unii": None if improved_not_found else prev["unii"],
+                    "monograph_key": None
+                    if improved_not_found
+                    else prev["monograph_key"],
+                    "match_method": None
+                    if improved_not_found
+                    else prev["match_method"],
+                    "status": "PENDING" if improved_not_found else prev["status"],
+                    "error_message": None
+                    if improved_not_found
+                    else prev["error_message"],
                 }
             )
         else:

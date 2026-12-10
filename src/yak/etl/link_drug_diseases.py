@@ -23,6 +23,15 @@ _TRAILING_NOISE_RE = re.compile(r"\s*(NOS|NEC|등)$", re.IGNORECASE)
 _UNSPECIFIED_PREFIX_RE = re.compile(r"^상세불명의\s+")
 _GENERIC_PREFIX_RE = re.compile(r"^(기타|상세불명|달리\s*분류|특정|일반|명시되지)")
 
+# 유효균종(세균명)이 질환명으로 오매칭되는 것을 차단하는 앞·뒤 경계 패턴
+_PATHOGEN_FOLLOW_RE = re.compile(
+    r"^\s*(?:균|구균|간균|알균|쌍구균|연쇄구균|연쇄알균|포도구균|포도알균|막대균|간상균|바실루스)"
+    r"|^\s*\(\s*h(?:aemophilus|\.)\s*influenzae",
+    re.IGNORECASE,
+)
+_PATHOGEN_PREFIX_RE = re.compile(r"(?:헤모필루스\s*|haemophilus\s+)$", re.IGNORECASE)
+_PARA_PREFIX_RE = re.compile(r"파라$")
+
 _EXCLUDED_PREFIXES = ("V", "W", "X", "Y", "Z")
 _MAX_CODES_PER_TERM = 3
 _PRIO_WINDOW = 70
@@ -67,7 +76,6 @@ _ALLOWED_TWO_CHAR_TERMS = frozenset(
         "혈전",
         "자반",
         "종기",
-        "궤양",
         "수종",
         "창상",
         "오한",
@@ -97,6 +105,7 @@ _STOP_TERMS = frozenset(
         "합병증",
         "후유증",
         "병변",
+        "궤양",
         "기타",
         "상세불명",
         "소견",
@@ -154,11 +163,25 @@ def _is_valid_norm_term(norm: str) -> bool:
         return False
     if compact.isdigit():
         return False
+    # 단독 병원균명(예: 인플루엔자균, 폐렴간균, 연쇄알균)은 상병명이 아니므로 제외
+    if compact.endswith("균"):
+        return False
     if len(compact) < 2:
         return False
     if len(compact) == 2:
         return compact in _ALLOWED_TWO_CHAR_TERMS
     return True
+
+
+def _has_valid_match_boundary(norm_text: str, start: int, end: int) -> bool:
+    """세균명 접미사(폐렴구균·인플루엔자균) 및 접두사(헤모필루스·파라인플루엔자) 오매칭 차단."""
+    if _PATHOGEN_FOLLOW_RE.match(norm_text[end:]):
+        return False
+    before = norm_text[:start]
+    if _PATHOGEN_PREFIX_RE.search(before):
+        return False
+    matched = norm_text[start:end]
+    return not (matched.startswith("인플루엔자") and _PARA_PREFIX_RE.search(before))
 
 
 def _extract_candidate_terms(raw: str) -> list[str]:
@@ -221,7 +244,6 @@ def build_disease_trie(
 
     trie: dict[str, Any] = {}
     for norm_term, entries in term_map.items():
-        # 동일 코드 중복 제거 후 상위 점수 순 _MAX_CODES_PER_TERM개만 보존
         best_by_code: dict[str, DiseaseTerm] = {}
         for entry in entries:
             prev = best_by_code.get(entry.disease_code)
@@ -262,7 +284,7 @@ def match_diseases_in_text(
         while j < n and norm_text[j] in node:
             node = node[norm_text[j]]
             j += 1
-            if "$" in node:
+            if "$" in node and _has_valid_match_boundary(norm_text, i, j):
                 longest_entries = node["$"]
                 longest_end = j
 

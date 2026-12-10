@@ -149,3 +149,15 @@ def test_monograph_upsert_and_link_rebuild() -> None:
     )
     s2 = rebuild_drug_monograph_links(item_seqs=["__TEST_E_001"], run_mode="daily")
     assert s2.deleted == 1
+
+
+def test_strip_salt_formulation_suffixes_and_inorganic_guard() -> None:
+    assert strip_salt("ascorbic acid coated") == "ascorbic acid"
+    assert strip_salt("ibuprofen enteric coated") == "ibuprofen"
+    assert strip_salt("acetaminophen granules") == "acetaminophen"
+    assert strip_salt("tocopherol acetate powder") == "tocopherol"
+    assert (
+        strip_salt("anhydrous dibasic calcium phosphate")
+        == "anhydrous dibasic calcium phosphate"
+    )
+    assert strip_salt("dibasic sodium phosphate") == "dibasic sodium phosphate"
