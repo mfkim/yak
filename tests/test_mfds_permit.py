@@ -1,20 +1,30 @@
 from __future__ import annotations
 
 import datetime
+from pathlib import Path
+from typing import Any
 
 import pytest
 from sqlalchemy import text
 
+from yak.config import get_settings
 from yak.db import get_engine, upsert_records
 from yak.etl.mfds_permit import (
+    _build_main_ingr_query_candidates,
+    sync_main_ingrs_for_items,
     transform_drug_detail,
     transform_main_ingr,
     transform_prmsn_list,
 )
+from yak.http import ApiRequestError
 
 
 @pytest.fixture(autouse=True)
 def cleanup_permit_test_rows():
+    with get_engine().connect() as conn:
+        max_run_id = conn.execute(
+            text("SELECT COALESCE(MAX(run_id), 0) FROM ops.etl_run_logs")
+        ).scalar_one()
     yield
     with get_engine().begin() as conn:
         conn.execute(
@@ -29,6 +39,17 @@ def cleanup_permit_test_rows():
             text(
                 "DELETE FROM src.mfds_drug_main_ingrs WHERE item_seq LIKE '__TEST_P_%'"
             )
+        )
+        conn.execute(
+            text(
+                "DELETE FROM ops.etl_watermarks "
+                "WHERE source_name = 'mfds_drug_main_ingrs' AND last_run_id > :mid"
+            ),
+            {"mid": max_run_id},
+        )
+        conn.execute(
+            text("DELETE FROM ops.etl_run_logs WHERE run_id > :mid"),
+            {"mid": max_run_id},
         )
 
 
@@ -90,3 +111,78 @@ def test_transform_and_upsert_permit_three_tables() -> None:
         upsert_records("src", "mfds_drug_main_ingrs", [ingr], ["ingr_key"]).inserted
         == 1
     )
+
+
+def test_build_main_ingr_query_candidates_sanitizes_percent() -> None:
+    cands = _build_main_ingr_query_candidates(
+        "루스트라크림4%(히드로퀴논)", "주식회사제뉴원사이언스"
+    )
+    assert cands == [
+        {"Prduct": "루스트라크림4", "Entrps": "주식회사제뉴원사이언스"},
+        {"Prduct": "루스트라크림4"},
+    ]
+
+
+def test_sync_main_ingrs_for_items_sanitizes_and_falls_back_on_error(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    upsert_records(
+        "src",
+        "mfds_drugs",
+        [
+            {
+                "item_seq": "__TEST_P_002",
+                "item_name": "루스트라크림4%(히드로퀴논)",
+                "entp_name": "테스트제약",
+            }
+        ],
+        ["item_seq"],
+    )
+
+    seen_params: list[dict[str, Any]] = []
+
+    def _mock_pages(
+        _client: Any, _url: str, *, extra_params: dict[str, Any], **_kw: Any
+    ):
+        seen_params.append(dict(extra_params))
+        if "Entrps" in extra_params:
+            raise ApiRequestError("API 응답 오류 [01] System Error!!")
+        yield (
+            1,
+            2,
+            [
+                {
+                    "ITEM_SEQ": "__TEST_P_002",
+                    "PRDUCT": "루스트라크림4%(히드로퀴논)",
+                    "ENTRPS": "테스트제약",
+                    "TAMT_SEQ": "1",
+                    "MTRAL_SN": "1",
+                    "MTRAL_CODE": "M040001",
+                    "MTRAL_NM": "히드로퀴논",
+                },
+                {
+                    "ITEM_SEQ": "__TEST_P_OTHER",
+                    "PRDUCT": "루스트라크림4%다른약",
+                    "ENTRPS": "다른제약",
+                    "TAMT_SEQ": "1",
+                    "MTRAL_SN": "1",
+                    "MTRAL_CODE": "M040001",
+                    "MTRAL_NM": "히드로퀴논",
+                },
+            ],
+        )
+
+    monkeypatch.setattr("yak.etl.mfds_permit.fetch_datagokr_pages", _mock_pages)
+    monkeypatch.setenv("YAK_BRONZE_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        stats = sync_main_ingrs_for_items(["__TEST_P_002"], run_date="20261210")
+    finally:
+        get_settings.cache_clear()
+
+    assert seen_params == [
+        {"Prduct": "루스트라크림4", "Entrps": "테스트제약"},
+        {"Prduct": "루스트라크림4"},
+    ]
+    assert stats.inserted == 1

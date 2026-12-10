@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import re
+from collections.abc import Iterable
 from typing import Any
 
+from sqlalchemy import text
+
 from yak.bronze import BronzeWriter
-from yak.db import UpsertStats, upsert_records
+from yak.db import UpsertStats, get_engine, upsert_records
 from yak.etl.runner import run_datagokr_full
-from yak.http import create_http_client, fetch_datagokr_pages
+from yak.http import ApiRequestError, create_http_client, fetch_datagokr_pages
 from yak.ops import etl_run
 from yak.utils import (
     clean_mfds_xml,
@@ -22,6 +26,42 @@ _BASE = "https://apis.data.go.kr/1471000/DrugPrdtPrmsnInfoService08"
 URL_PRMSN_LIST = f"{_BASE}/getDrugPrdtPrmsnInq08"
 URL_DRUG_DETAIL = f"{_BASE}/getDrugPrdtPrmsnDtlInq08"
 URL_MAIN_INGRS = f"{_BASE}/getDrugPrdtMcpnDtlInq08"
+
+_UNSAFE_QUERY_CHARS_RE = re.compile(r"[%'\";\\]")
+_LEADING_TAG_RE = re.compile(r"^(?:\([^)]*\)|\[[^\]]*\])\s*")
+_SHORT_SPLIT_RE = re.compile(r"[(\[%/,']")
+
+
+def _build_main_ingr_query_candidates(
+    item_name: str,
+    entp_name: str | None,
+) -> list[dict[str, str]]:
+    """식약처 주성분 API(Prduct/Entrps) 안전 조회 파라미터 후보 생성."""
+    safe_entp = (
+        entp_name
+        if entp_name and not _UNSAFE_QUERY_CHARS_RE.search(entp_name)
+        else None
+    )
+    cleaned_lead = _LEADING_TAG_RE.sub("", item_name).strip()
+    short_name = _SHORT_SPLIT_RE.split(cleaned_lead)[0].strip()
+
+    name_candidates: list[str] = []
+    for cand in (item_name, short_name):
+        if (
+            cand
+            and len(cand) >= 2
+            and not _UNSAFE_QUERY_CHARS_RE.search(cand)
+            and cand not in name_candidates
+        ):
+            name_candidates.append(cand)
+
+    params_list: list[dict[str, str]] = []
+    if safe_entp:
+        for name in name_candidates:
+            params_list.append({"Prduct": name, "Entrps": safe_entp})
+    for name in name_candidates:
+        params_list.append({"Prduct": name})
+    return params_list
 
 
 def transform_prmsn_list(raw: dict[str, Any]) -> dict[str, Any] | None:
@@ -251,17 +291,36 @@ def sync_drugs_daily(
 
 
 def sync_main_ingrs_for_items(
-    item_seqs: list[str] | set[str],
+    item_seqs: Iterable[str],
     *,
     run_date: str | None = None,
 ) -> UpsertStats:
-    """일간 증분에서 변경된 품목(item_seq)의 주성분 상세만 단건 동기화."""
+    """일간 증분에서 변경된 품목의 주성분 상세를 Prduct/Entrps 안전 필터로 단건 동기화."""
     seqs = sorted(set(item_seqs))
     if not seqs:
         return UpsertStats()
 
+    with get_engine().connect() as conn:
+        target_rows = (
+            conn.execute(
+                text(
+                    "SELECT item_seq, item_name, entp_name "
+                    "FROM src.mfds_drugs "
+                    "WHERE NOT is_deleted AND item_seq = ANY(:seqs) "
+                    "ORDER BY item_seq"
+                ),
+                {"seqs": seqs},
+            )
+            .mappings()
+            .all()
+        )
+
+    if not target_rows:
+        return UpsertStats()
+
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
     records: list[dict[str, Any]] = []
+    warn_items: list[str] = []
 
     with (
         etl_run(
@@ -274,19 +333,61 @@ def sync_main_ingrs_for_items(
         BronzeWriter("mfds_drug_main_ingrs", mode="delta", run_date=today) as bw,
     ):
         ctx.bronze_path = bw.relative_path
-        for seq in seqs:
-            for _page_no, total_count, raw_items in fetch_datagokr_pages(
-                client, URL_MAIN_INGRS, extra_params={"item_seq": seq}
-            ):
-                if total_count > 500:
-                    raise RuntimeError(
-                        f"[mfds_drug_main_ingrs daily] item_seq={seq} 필터가 무시됨 (totalCount={total_count:,})"
+        for row in target_rows:
+            seq = str(row["item_seq"])
+            item_name = clean_str(row["item_name"])
+            entp_name = clean_str(row["entp_name"])
+            if not item_name:
+                continue
+
+            candidates = _build_main_ingr_query_candidates(item_name, entp_name)
+            matched_for_seq = 0
+            succeeded_query = False
+
+            for extra in candidates:
+                candidate_rows: list[dict[str, Any]] = []
+                candidate_raws: list[dict[str, Any]] = []
+                too_broad = False
+                try:
+                    for _page_no, total_count, raw_items in fetch_datagokr_pages(
+                        client, URL_MAIN_INGRS, extra_params=extra
+                    ):
+                        if total_count > 500:
+                            too_broad = True
+                            break
+                        for raw in raw_items:
+                            candidate_raws.append(raw)
+                            rec = transform_main_ingr(raw)
+                            if rec is not None and rec["item_seq"] == seq:
+                                candidate_rows.append(rec)
+                except ApiRequestError as err:
+                    print(
+                        f"  [경고] mfds_drug_main_ingrs daily item_seq={seq} "
+                        f"params={extra} 실패 -> 다음 후보 시도 ({err})"
                     )
-                for raw in raw_items:
-                    bw.write(raw)
-                    rec = transform_main_ingr(raw)
-                    if rec is not None and rec["item_seq"] == seq:
-                        records.append(rec)
+                    continue
+
+                if too_broad:
+                    continue
+
+                succeeded_query = True
+                if candidate_rows:
+                    for raw in candidate_raws:
+                        bw.write(raw)
+                    records.extend(candidate_rows)
+                    matched_for_seq = len(candidate_rows)
+                    break
+
+            if not succeeded_query:
+                warn_items.append(f"{seq}({item_name})")
+                print(
+                    f"  [경고] mfds_drug_main_ingrs daily item_seq={seq}({item_name}) "
+                    "모든 조회 후보 실패 — 주간 전량 동기화 시 보정됨"
+                )
+            elif matched_for_seq == 0:
+                print(
+                    f"  [안내] mfds_drug_main_ingrs daily item_seq={seq}({item_name}): 주성분 행 없음"
+                )
 
         ctx.api_total_count = len(records)
         bw.api_total_count = len(records)
@@ -295,7 +396,8 @@ def sync_main_ingrs_for_items(
                 upsert_records("src", "mfds_drug_main_ingrs", records, ["ingr_key"])
             )
         print(
-            f"[mfds_drug_main_ingrs daily] 완료 | items={len(seqs):,}, "
+            f"[mfds_drug_main_ingrs daily] 완료 | items={len(target_rows):,}, "
+            f"matched={len(records):,}, warned={len(warn_items)}, "
             f"ins={ctx.stats.inserted:,}, upd={ctx.stats.updated:,}, unchg={ctx.stats.unchanged:,}"
         )
         return ctx.stats
