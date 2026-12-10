@@ -116,6 +116,7 @@ def sync_hira_ingr(
         transform=transform_hira_ingr,
         run_mode=run_mode,
         run_date=run_date,
+        extra_params={"gnlNmCd": "%"},
         num_of_rows=500,
         response_format="xml",
         type_param=None,
