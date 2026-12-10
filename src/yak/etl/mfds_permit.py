@@ -222,8 +222,9 @@ def sync_drugs_daily(
     *,
     run_date: str | None = None,
     lookback_days: int = 2,
+    permit_lookback_days: int | None = None,
 ) -> tuple[UpsertStats, set[str]]:
-    """일간 증분: 변경일자 구간(lookback_days) + 최근 허가일자 일별 조회 합집합."""
+    """일간 증분: 변경일자 구간(lookback_days) + 허가일자 일별 조회(기본 최소 7일) 합집합."""
     base_dt = (
         datetime.datetime.strptime(run_date, "%Y%m%d").date()
         if run_date
@@ -231,9 +232,12 @@ def sync_drugs_daily(
     )
     end_ymd = base_dt.strftime("%Y%m%d")
     start_ymd = (base_dt - datetime.timedelta(days=lookback_days)).strftime("%Y%m%d")
+    effective_permit_lookback = (
+        max(lookback_days, 7) if permit_lookback_days is None else permit_lookback_days
+    )
     permit_dates = [
         (base_dt - datetime.timedelta(days=d)).strftime("%Y%m%d")
-        for d in range(lookback_days + 1)
+        for d in range(effective_permit_lookback + 1)
     ]
 
     queries: list[tuple[str, dict[str, str]]] = [
@@ -290,12 +294,201 @@ def sync_drugs_daily(
         return ctx.stats, touched_seqs
 
 
+def sync_drugs_list_diff(
+    *,
+    run_date: str | None = None,
+    run_mode: str = "weekly",
+    max_delete_candidates: int = 500,
+) -> tuple[UpsertStats, set[str]]:
+    """허가목록(mfds_drug_prmsn_list)과 허가상세(mfds_drugs) 차집합을 단건 동기화."""
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+
+    with get_engine().connect() as conn:
+        upsert_candidates = [
+            str(r[0])
+            for r in conn.execute(
+                text(
+                    "SELECT pl.item_seq "
+                    "FROM src.mfds_drug_prmsn_list pl "
+                    "LEFT JOIN src.mfds_drugs d ON d.item_seq = pl.item_seq "
+                    "WHERE NOT pl.is_deleted "
+                    "  AND ( "
+                    "      d.item_seq IS NULL "
+                    "      OR d.is_deleted "
+                    "      OR pl.cancel_status IS DISTINCT FROM d.cancel_status "
+                    "      OR pl.cancel_date IS DISTINCT FROM d.cancel_date "
+                    "  ) "
+                    "ORDER BY pl.item_seq"
+                )
+            ).all()
+        ]
+        delete_candidates = [
+            str(r[0])
+            for r in conn.execute(
+                text(
+                    "SELECT d.item_seq "
+                    "FROM src.mfds_drugs d "
+                    "LEFT JOIN src.mfds_drug_prmsn_list pl "
+                    "  ON pl.item_seq = d.item_seq AND NOT pl.is_deleted "
+                    "WHERE NOT d.is_deleted "
+                    "  AND pl.item_seq IS NULL "
+                    "ORDER BY d.item_seq"
+                )
+            ).all()
+        ]
+
+    if len(delete_candidates) > max_delete_candidates:
+        print(
+            f"  [경고] mfds_drugs list-diff 삭제 후보 {len(delete_candidates):,}건이 "
+            f"안전 상한({max_delete_candidates:,})을 초과해 Soft Delete를 건너뜁니다."
+        )
+        delete_candidates = []
+
+    if not upsert_candidates and not delete_candidates:
+        print("[mfds_drugs list-diff] 목록↔상세 불일치 0건 — 동기화 생략")
+        return UpsertStats(), set()
+
+    touched_seqs: set[str] = set()
+    records: list[dict[str, Any]] = []
+    confirmed_deletes: list[str] = []
+    pending_count = 0
+
+    with (
+        etl_run(
+            "mfds_drugs",
+            schema_name="src",
+            run_mode=run_mode,
+            watermark_to=today,
+        ) as ctx,
+        create_http_client(timeout=45.0) as client,
+        BronzeWriter("mfds_drugs", mode="delta", run_date=today) as bw,
+    ):
+        ctx.bronze_path = bw.relative_path
+
+        for seq in upsert_candidates:
+            matched: list[dict[str, Any]] = []
+            raws: list[dict[str, Any]] = []
+            try:
+                for _page_no, _total_count, raw_items in fetch_datagokr_pages(
+                    client, URL_DRUG_DETAIL, extra_params={"item_seq": seq}
+                ):
+                    for raw in raw_items:
+                        rec = transform_drug_detail(raw)
+                        if rec is not None and rec["item_seq"] == seq:
+                            raws.append(raw)
+                            matched.append(rec)
+            except ApiRequestError as err:
+                print(
+                    f"  [경고] mfds_drugs list-diff 단건 조회 실패 item_seq={seq} ({err})"
+                )
+                continue
+
+            if matched:
+                for raw in raws:
+                    bw.write(raw)
+                records.extend(matched)
+                touched_seqs.add(seq)
+            else:
+                pending_count += 1
+                print(
+                    f"  [안내] mfds_drugs list-diff item_seq={seq}: 상세 API 미반영 대기"
+                )
+
+        for seq in delete_candidates:
+            matched = []
+            raws = []
+            try:
+                for _page_no, _total_count, raw_items in fetch_datagokr_pages(
+                    client, URL_DRUG_DETAIL, extra_params={"item_seq": seq}
+                ):
+                    for raw in raw_items:
+                        rec = transform_drug_detail(raw)
+                        if rec is not None and rec["item_seq"] == seq:
+                            raws.append(raw)
+                            matched.append(rec)
+            except ApiRequestError as err:
+                print(
+                    f"  [경고] mfds_drugs list-diff 삭제 재확인 실패 item_seq={seq} "
+                    f"— 안전상 삭제 보류 ({err})"
+                )
+                continue
+
+            if matched:
+                for raw in raws:
+                    bw.write(raw)
+                records.extend(matched)
+                touched_seqs.add(seq)
+            else:
+                confirmed_deletes.append(seq)
+
+        ctx.api_total_count = len(records)
+        bw.api_total_count = len(records)
+
+        if records:
+            ctx.stats.add(upsert_records("src", "mfds_drugs", records, ["item_seq"]))
+
+        if confirmed_deletes:
+            with get_engine().begin() as conn:
+                res = conn.execute(
+                    text(
+                        "UPDATE src.mfds_drugs "
+                        "SET is_deleted = TRUE, deleted_at = NOW(), updated_at = NOW() "
+                        "WHERE NOT is_deleted AND item_seq = ANY(:seqs)"
+                    ),
+                    {"seqs": confirmed_deletes},
+                )
+                ctx.stats.deleted += res.rowcount or 0
+            touched_seqs.update(confirmed_deletes)
+
+        print(
+            f"[mfds_drugs list-diff] 완료 | upsert_cand={len(upsert_candidates):,}, "
+            f"del_cand={len(delete_candidates):,}, pending={pending_count:,}, "
+            f"ins={ctx.stats.inserted:,}, upd={ctx.stats.updated:,}, "
+            f"unchg={ctx.stats.unchanged:,}, del={ctx.stats.deleted:,}"
+        )
+        return ctx.stats, touched_seqs
+
+
+def find_missing_main_ingr_items(
+    *,
+    lookback_days: int = 30,
+    run_date: str | None = None,
+) -> list[str]:
+    """최근 lookback_days 이내 허가 품목 중 주성분 상세가 0건인 item_seq 조회."""
+    base_dt = (
+        datetime.datetime.strptime(run_date, "%Y%m%d").date()
+        if run_date
+        else datetime.date.today()
+    )
+    cutoff = base_dt - datetime.timedelta(days=lookback_days)
+
+    with get_engine().connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT d.item_seq "
+                "FROM src.mfds_drugs d "
+                "WHERE NOT d.is_deleted "
+                "  AND COALESCE(d.permit_date, d.first_seen_at::DATE) >= :cutoff "
+                "  AND NOT EXISTS ( "
+                "      SELECT 1 "
+                "      FROM src.mfds_drug_main_ingrs mi "
+                "      WHERE mi.item_seq = d.item_seq "
+                "        AND NOT mi.is_deleted "
+                "  ) "
+                "ORDER BY d.item_seq"
+            ),
+            {"cutoff": cutoff},
+        ).all()
+    return [str(r[0]) for r in rows]
+
+
 def sync_main_ingrs_for_items(
     item_seqs: Iterable[str],
     *,
     run_date: str | None = None,
+    run_mode: str = "daily",
 ) -> UpsertStats:
-    """일간 증분에서 변경된 품목의 주성분 상세를 Prduct/Entrps 안전 필터로 단건 동기화."""
+    """증분·주간 백필 대상 품목의 주성분 상세를 Prduct/Entrps 안전 필터로 단건 동기화."""
     seqs = sorted(set(item_seqs))
     if not seqs:
         return UpsertStats()
@@ -326,7 +519,7 @@ def sync_main_ingrs_for_items(
         etl_run(
             "mfds_drug_main_ingrs",
             schema_name="src",
-            run_mode="daily",
+            run_mode=run_mode,
             watermark_to=today,
         ) as ctx,
         create_http_client(timeout=45.0) as client,
@@ -362,7 +555,7 @@ def sync_main_ingrs_for_items(
                                 candidate_rows.append(rec)
                 except ApiRequestError as err:
                     print(
-                        f"  [경고] mfds_drug_main_ingrs daily item_seq={seq} "
+                        f"  [경고] mfds_drug_main_ingrs {run_mode} item_seq={seq} "
                         f"params={extra} 실패 -> 다음 후보 시도 ({err})"
                     )
                     continue
@@ -381,12 +574,12 @@ def sync_main_ingrs_for_items(
             if not succeeded_query:
                 warn_items.append(f"{seq}({item_name})")
                 print(
-                    f"  [경고] mfds_drug_main_ingrs daily item_seq={seq}({item_name}) "
+                    f"  [경고] mfds_drug_main_ingrs {run_mode} item_seq={seq}({item_name}) "
                     "모든 조회 후보 실패 — 주간 전량 동기화 시 보정됨"
                 )
             elif matched_for_seq == 0:
                 print(
-                    f"  [안내] mfds_drug_main_ingrs daily item_seq={seq}({item_name}): 주성분 행 없음"
+                    f"  [안내] mfds_drug_main_ingrs {run_mode} item_seq={seq}({item_name}): 주성분 행 없음"
                 )
 
         ctx.api_total_count = len(records)
@@ -396,7 +589,7 @@ def sync_main_ingrs_for_items(
                 upsert_records("src", "mfds_drug_main_ingrs", records, ["ingr_key"])
             )
         print(
-            f"[mfds_drug_main_ingrs daily] 완료 | items={len(target_rows):,}, "
+            f"[mfds_drug_main_ingrs {run_mode}] 완료 | items={len(target_rows):,}, "
             f"matched={len(records):,}, warned={len(warn_items)}, "
             f"ins={ctx.stats.inserted:,}, upd={ctx.stats.updated:,}, unchg={ctx.stats.unchanged:,}"
         )

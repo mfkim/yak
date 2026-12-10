@@ -12,8 +12,10 @@ from yak.etl.kpis_std import sync_kpis_standard_codes
 from yak.etl.link_drug_diseases import sync_drug_disease_links
 from yak.etl.mfds_dur import DUR_TARGETS, sync_dur_target
 from yak.etl.mfds_permit import (
+    find_missing_main_ingr_items,
     sync_drugs_daily,
     sync_drugs_full,
+    sync_drugs_list_diff,
     sync_main_ingrs_for_items,
     sync_main_ingrs_full,
     sync_prmsn_list,
@@ -123,7 +125,7 @@ def run_full_domestic(
 
 
 def run_daily(*, run_date: str | None = None, lookback_days: int = 2) -> None:
-    """시나리오 A 일간 증분 (~1분): 변경/신규 허가 + 단건 주성분 + 회수 + 부분 파싱 + 마트 갱신."""
+    """시나리오 A 일간 증분 (~1~2분): 변경/신규 허가(허가일 7일 보장) + 단건 주성분 + 회수 + 부분 파싱 + 마트 갱신."""
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
@@ -150,7 +152,7 @@ def run_daily(*, run_date: str | None = None, lookback_days: int = 2) -> None:
 
 
 def run_weekly(*, run_date: str | None = None) -> None:
-    """시나리오 A 주간 정합성 대조 (~10분): 허가목록 + 식약처 부가 4종 + DUR 8종 + 회수."""
+    """시나리오 A 주간 정합성 대조 (~10분): 허가목록 + 목록↔상세 List-Diff + 신규 주성분 백필 + 부가 4종 + DUR 8종 + 회수."""
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
@@ -158,6 +160,13 @@ def run_weekly(*, run_date: str | None = None) -> None:
     print(f"=== [yak sync weekly] 기준일={today} ===")
 
     sync_prmsn_list(run_mode="weekly", run_date=today)
+    _diff_stats, diff_seqs = sync_drugs_list_diff(run_date=today, run_mode="weekly")
+
+    missing_ingr_seqs = find_missing_main_ingr_items(lookback_days=30, run_date=today)
+    ingr_targets = sorted(diff_seqs | set(missing_ingr_seqs))
+    if ingr_targets:
+        sync_main_ingrs_for_items(ingr_targets, run_date=today, run_mode="weekly")
+
     sync_idents(run_mode="weekly", run_date=today)
     sync_guides(run_mode="weekly", run_date=today)
     sync_bioeq(run_mode="weekly", run_date=today)
@@ -166,8 +175,20 @@ def run_weekly(*, run_date: str | None = None) -> None:
         sync_dur_target(dur_key, run_mode="weekly", run_date=today)
     sync_recalls(run_mode="weekly", run_date=today)
 
+    if diff_seqs:
+        seq_list = sorted(diff_seqs)
+        sync_parsed_mfds_text(item_seqs=seq_list, run_mode="weekly", run_date=today)
+        sync_drug_disease_links(item_seqs=seq_list, run_mode="weekly", run_date=today)
+        rebuild_drug_monograph_links(
+            item_seqs=seq_list, run_mode="weekly", run_date=today
+        )
+
     refresh_matviews(concurrent=True)
-    print(f"=== [weekly 완료] 총 소요={time.perf_counter() - started:.1f}s ===")
+    print(
+        f"=== [weekly 완료] list-diff={len(diff_seqs):,}, "
+        f"ingr_backfill={len(missing_ingr_seqs):,}, "
+        f"총 소요={time.perf_counter() - started:.1f}s ==="
+    )
 
 
 def run_monthly(

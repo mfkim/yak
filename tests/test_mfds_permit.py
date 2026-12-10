@@ -5,12 +5,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import MetaData, Table, text
 
 from yak.config import get_settings
 from yak.db import get_engine, upsert_records
 from yak.etl.mfds_permit import (
     _build_main_ingr_query_candidates,
+    find_missing_main_ingr_items,
+    sync_drugs_daily,
+    sync_drugs_list_diff,
     sync_main_ingrs_for_items,
     transform_drug_detail,
     transform_main_ingr,
@@ -18,15 +21,27 @@ from yak.etl.mfds_permit import (
 )
 from yak.http import ApiRequestError
 
+_WATCHED_WATERMARKS = ("mfds_drugs", "mfds_drug_main_ingrs")
+
 
 @pytest.fixture(autouse=True)
 def cleanup_permit_test_rows():
-    with get_engine().connect() as conn:
+    engine = get_engine()
+    wm_table = Table("etl_watermarks", MetaData(), schema="ops", autoload_with=engine)
+    with engine.connect() as conn:
         max_run_id = conn.execute(
             text("SELECT COALESCE(MAX(run_id), 0) FROM ops.etl_run_logs")
         ).scalar_one()
+        saved_watermarks = [
+            dict(r)
+            for r in conn.execute(
+                wm_table.select().where(wm_table.c.source_name.in_(_WATCHED_WATERMARKS))
+            )
+            .mappings()
+            .all()
+        ]
     yield
-    with get_engine().begin() as conn:
+    with engine.begin() as conn:
         conn.execute(
             text(
                 "DELETE FROM src.mfds_drug_prmsn_list WHERE item_seq LIKE '__TEST_P_%'"
@@ -41,12 +56,10 @@ def cleanup_permit_test_rows():
             )
         )
         conn.execute(
-            text(
-                "DELETE FROM ops.etl_watermarks "
-                "WHERE source_name = 'mfds_drug_main_ingrs' AND last_run_id > :mid"
-            ),
-            {"mid": max_run_id},
+            wm_table.delete().where(wm_table.c.source_name.in_(_WATCHED_WATERMARKS))
         )
+        if saved_watermarks:
+            conn.execute(wm_table.insert(), saved_watermarks)
         conn.execute(
             text("DELETE FROM ops.etl_run_logs WHERE run_id > :mid"),
             {"mid": max_run_id},
@@ -186,3 +199,172 @@ def test_sync_main_ingrs_for_items_sanitizes_and_falls_back_on_error(
         {"Prduct": "루스트라크림4"},
     ]
     assert stats.inserted == 1
+
+
+def test_sync_drugs_daily_extends_permit_lookback_to_7_days(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    seen_params: list[dict[str, Any]] = []
+
+    def _mock_pages(
+        _client: Any, _url: str, *, extra_params: dict[str, Any], **_kw: Any
+    ):
+        seen_params.append(dict(extra_params))
+        yield (1, 0, [])
+
+    monkeypatch.setattr("yak.etl.mfds_permit.fetch_datagokr_pages", _mock_pages)
+    monkeypatch.setenv("YAK_BRONZE_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        _stats, touched = sync_drugs_daily(run_date="20261210", lookback_days=2)
+    finally:
+        get_settings.cache_clear()
+
+    assert touched == set()
+    assert seen_params[0] == {
+        "start_change_date": "20261208",
+        "end_change_date": "20261210",
+    }
+    permit_days = [p["item_permit_date"] for p in seen_params[1:]]
+    assert permit_days == [
+        "20261210",
+        "20261209",
+        "20261208",
+        "20261207",
+        "20261206",
+        "20261205",
+        "20261204",
+        "20261203",
+    ]
+
+
+def test_sync_drugs_list_diff_handles_missing_drift_and_verified_delete(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+) -> None:
+    # A: 목록에만 있는 지연 신약 (__TEST_P_D1)
+    # B: 목록과 상세의 cancel_status 불일치 (__TEST_P_D2)
+    # C-1: 목록에서 사라지고 상세 API도 0건 -> Soft Delete (__TEST_P_D3)
+    # C-2: 목록에서 사라졌으나 상세 API에는 여전히 존재 -> 보존 (__TEST_P_D4)
+    upsert_records(
+        "src",
+        "mfds_drug_prmsn_list",
+        [
+            {"item_seq": "__TEST_P_D1", "item_name": "지연신약", "cancel_status": "정상"},
+            {
+                "item_seq": "__TEST_P_D2",
+                "item_name": "취하약",
+                "cancel_status": "취하",
+                "cancel_date": datetime.date(2026, 12, 9),
+            },
+        ],
+        ["item_seq"],
+    )
+    upsert_records(
+        "src",
+        "mfds_drugs",
+        [
+            {"item_seq": "__TEST_P_D2", "item_name": "취하약", "cancel_status": "정상"},
+            {"item_seq": "__TEST_P_D3", "item_name": "소멸약", "cancel_status": "정상"},
+            {"item_seq": "__TEST_P_D4", "item_name": "유지약", "cancel_status": "정상"},
+        ],
+        ["item_seq"],
+    )
+
+    api_responses: dict[str, list[dict[str, Any]]] = {
+        "__TEST_P_D1": [
+            {"ITEM_SEQ": "__TEST_P_D1", "ITEM_NAME": "지연신약", "CANCEL_NAME": "정상"}
+        ],
+        "__TEST_P_D2": [
+            {
+                "ITEM_SEQ": "__TEST_P_D2",
+                "ITEM_NAME": "취하약",
+                "CANCEL_NAME": "취하",
+                "CANCEL_DATE": "20261209",
+            }
+        ],
+        "__TEST_P_D3": [],
+        "__TEST_P_D4": [
+            {"ITEM_SEQ": "__TEST_P_D4", "ITEM_NAME": "유지약", "CANCEL_NAME": "정상"}
+        ],
+    }
+
+    def _mock_pages(
+        _client: Any, _url: str, *, extra_params: dict[str, Any], **_kw: Any
+    ):
+        seq = extra_params["item_seq"]
+        items = api_responses[seq]
+        yield (1, len(items), items)
+
+    monkeypatch.setattr("yak.etl.mfds_permit.fetch_datagokr_pages", _mock_pages)
+    monkeypatch.setenv("YAK_BRONZE_DIR", str(tmp_path))
+    get_settings.cache_clear()
+    try:
+        stats, touched = sync_drugs_list_diff(run_date="20261210")
+    finally:
+        get_settings.cache_clear()
+
+    assert stats.inserted == 1
+    assert stats.updated == 1
+    assert stats.deleted == 1
+    assert touched == {"__TEST_P_D1", "__TEST_P_D2", "__TEST_P_D3", "__TEST_P_D4"}
+
+    with get_engine().connect() as conn:
+        rows = {
+            r["item_seq"]: r
+            for r in conn.execute(
+                text(
+                    "SELECT item_seq, cancel_status, cancel_date, is_deleted "
+                    "FROM src.mfds_drugs WHERE item_seq LIKE '__TEST_P_D%'"
+                )
+            )
+            .mappings()
+            .all()
+        }
+
+    assert rows["__TEST_P_D1"]["is_deleted"] is False
+    assert rows["__TEST_P_D2"]["cancel_status"] == "취하"
+    assert rows["__TEST_P_D2"]["cancel_date"] == datetime.date(2026, 12, 9)
+    assert rows["__TEST_P_D3"]["is_deleted"] is True
+    assert rows["__TEST_P_D4"]["is_deleted"] is False
+
+
+def test_find_missing_main_ingr_items_filters_recent_zero_ingrs() -> None:
+    upsert_records(
+        "src",
+        "mfds_drugs",
+        [
+            {
+                "item_seq": "__TEST_P_M1",
+                "item_name": "최근주성분없음",
+                "permit_date": datetime.date(2026, 12, 5),
+            },
+            {
+                "item_seq": "__TEST_P_M2",
+                "item_name": "최근주성분있음",
+                "permit_date": datetime.date(2026, 12, 5),
+            },
+            {
+                "item_seq": "__TEST_P_M3",
+                "item_name": "오래된품목",
+                "permit_date": datetime.date(2025, 1, 1),
+            },
+        ],
+        ["item_seq"],
+    )
+    ingr = transform_main_ingr(
+        {
+            "ITEM_SEQ": "__TEST_P_M2",
+            "PRDUCT": "최근주성분있음",
+            "MTRAL_CODE": "M040353",
+            "MTRAL_NM": "아세트아미노펜",
+        }
+    )
+    assert ingr is not None
+    upsert_records("src", "mfds_drug_main_ingrs", [ingr], ["ingr_key"])
+
+    found = set(find_missing_main_ingr_items(lookback_days=30, run_date="20261210"))
+    assert "__TEST_P_M1" in found
+    assert "__TEST_P_M2" not in found
+    assert "__TEST_P_M3" not in found
