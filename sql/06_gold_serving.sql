@@ -113,40 +113,48 @@ FROM src.mfds_dur_split WHERE NOT is_deleted;
 -- [1-4] gold.v_dur_combo_bidirectional : 식약처 DUR 성분 병용금기(정상) 양방향 전개 뷰
 -- -----------------------------------------------------------------------------
 CREATE OR REPLACE VIEW gold.v_dur_combo_bidirectional AS
-SELECT combo_key,
-       ingr_code             AS base_ingr_code,
-       ingr_kor_name         AS base_ingr_kor_name,
-       ingr_eng_name         AS base_ingr_eng_name,
-       origin_raw            AS base_origin_raw,
-       ingr_class            AS base_class,
-       mixture_ingr_code     AS target_ingr_code,
-       mixture_ingr_kor_name AS target_ingr_kor_name,
-       mixture_ingr_eng_name AS target_ingr_eng_name,
-       mixture_origin_raw    AS target_origin_raw,
-       mixture_class         AS target_class,
-       prohibit_content,
-       remark,
-       notice_date
+SELECT
+    combo_key,
+    ingr_code             AS base_ingr_code,
+    ingr_kor_name         AS base_ingr_kor_name,
+    ingr_eng_name         AS base_ingr_eng_name,
+    origin_raw            AS base_origin_raw,
+    ingr_class            AS base_class,
+    mixture_ingr_code     AS target_ingr_code,
+    mixture_ingr_kor_name AS target_ingr_kor_name,
+    mixture_ingr_eng_name AS target_ingr_eng_name,
+    mixture_origin_raw    AS target_origin_raw,
+    mixture_class         AS target_class,
+    prohibit_content,
+    remark,
+    notice_date,
+    mix_type              AS base_mix_type,
+    mix_ingr              AS base_mix_ingr,
+    mixture_mix_type      AS target_mix_type,
+    mixture_mix_ingr      AS target_mix_ingr
 FROM src.mfds_dur_ingr_combo
 WHERE NOT is_deleted
   AND status_name = '정상'
-
 UNION ALL
-
-SELECT combo_key,
-       mixture_ingr_code     AS base_ingr_code,
-       mixture_ingr_kor_name AS base_ingr_kor_name,
-       mixture_ingr_eng_name AS base_ingr_eng_name,
-       mixture_origin_raw    AS base_origin_raw,
-       mixture_class         AS base_class,
-       ingr_code             AS target_ingr_code,
-       ingr_kor_name         AS target_ingr_kor_name,
-       ingr_eng_name         AS target_ingr_eng_name,
-       origin_raw            AS target_origin_raw,
-       ingr_class            AS target_class,
-       prohibit_content,
-       remark,
-       notice_date
+SELECT
+    combo_key,
+    mixture_ingr_code     AS base_ingr_code,
+    mixture_ingr_kor_name AS base_ingr_kor_name,
+    mixture_ingr_eng_name AS base_ingr_eng_name,
+    mixture_origin_raw    AS base_origin_raw,
+    mixture_class         AS base_class,
+    ingr_code             AS target_ingr_code,
+    ingr_kor_name         AS target_ingr_kor_name,
+    ingr_eng_name         AS target_ingr_eng_name,
+    origin_raw            AS target_origin_raw,
+    ingr_class            AS target_class,
+    prohibit_content,
+    remark,
+    notice_date,
+    mixture_mix_type      AS base_mix_type,
+    mixture_mix_ingr      AS base_mix_ingr,
+    mix_type              AS target_mix_type,
+    mix_ingr              AS target_mix_ingr
 FROM src.mfds_dur_ingr_combo
 WHERE NOT is_deleted
   AND status_name = '정상'
@@ -403,56 +411,143 @@ CREATE INDEX idx_gold_mv_drug_master_print_back_trgm      ON gold.mv_drug_master
 --       - 자연 복합키 (item_seq, combo_key, base_ingr_code, target_ingr_code) UNIQUE 보장
 -- -----------------------------------------------------------------------------
 CREATE MATERIALIZED VIEW gold.mv_drug_dur_combo AS
-WITH combo_mcodes AS (
+WITH
+single_ingr_mcodes AS (
     SELECT DISTINCT
-           mat.m_code[1] AS base_m_code,
-           c.combo_key,
-           c.base_ingr_code,
-           c.base_ingr_kor_name,
-           c.target_ingr_code,
-           c.target_ingr_kor_name,
-           c.target_ingr_eng_name,
-           c.target_class,
-           c.prohibit_content,
-           c.remark,
-           c.notice_date
+        c.base_ingr_code AS dur_ingr_code,
+        mat.m_code[1]    AS m_code
     FROM gold.v_dur_combo_bidirectional c
-    CROSS JOIN LATERAL regexp_matches(COALESCE(c.base_origin_raw, ''), '\[(M\d+)\]', 'g') AS mat(m_code)
+    CROSS JOIN LATERAL regexp_matches(COALESCE(c.base_origin_raw, ''), '\[([A-Z]\d+)\]', 'g') AS mat(m_code)
+    WHERE c.base_mix_type = '단일'
+      AND c.base_ingr_code IS NOT NULL
+),
+mix_only_tokens AS (
+    SELECT DISTINCT
+        c.base_ingr_code     AS dur_ingr_code,
+        c.base_ingr_kor_name AS dur_ingr_kor_name,
+        c.base_mix_ingr      AS partner_raw,
+        tok.part[1]          AS m_code,
+        btrim(tok.part[2])   AS m_name
+    FROM gold.v_dur_combo_bidirectional c
+    CROSS JOIN LATERAL regexp_matches(COALESCE(c.base_origin_raw, ''), '\[([A-Z]\d+)\]([^/]*)', 'g') AS tok(part)
+    WHERE COALESCE(c.base_mix_type, '') <> '단일'
+      AND c.base_ingr_code IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1
+          FROM single_ingr_mcodes s
+          WHERE s.dur_ingr_code = c.base_ingr_code
+      )
+),
+mix_only_ingr_mcodes AS (
+    SELECT DISTINCT
+        t.dur_ingr_code,
+        t.m_code
+    FROM mix_only_tokens t
+    WHERE NOT EXISTS (
+        SELECT 1
+        FROM single_ingr_mcodes s
+        WHERE s.m_code = t.m_code
+          AND s.dur_ingr_code <> t.dur_ingr_code
+    )
+      AND NOT EXISTS (
+          SELECT 1
+          FROM regexp_matches(COALESCE(t.partner_raw, ''), '\(([^()]+)\)', 'g') AS p(kor)
+          WHERE length(btrim(p.kor[1])) >= 2
+            AND replace(lower(t.m_name), ' ', '') LIKE '%' || replace(lower(btrim(p.kor[1])), ' ', '') || '%'
+            AND replace(lower(COALESCE(t.dur_ingr_kor_name, '')), ' ', '') NOT LIKE '%' || replace(lower(btrim(p.kor[1])), ' ', '') || '%'
+      )
+),
+ingr_mcodes AS (
+    SELECT dur_ingr_code, m_code FROM single_ingr_mcodes
+    UNION
+    SELECT dur_ingr_code, m_code FROM mix_only_ingr_mcodes
 ),
 drug_mcodes AS (
-    SELECT m.item_seq,
-           m.item_name,
-           BTRIM(mi.material_code) AS m_code
+    SELECT
+        m.item_seq,
+        m.item_name,
+        btrim(mi.material_code::text) AS m_code
     FROM src.mfds_drugs m
-    JOIN src.mfds_drug_main_ingrs mi ON mi.item_seq = m.item_seq AND NOT mi.is_deleted
+    JOIN src.mfds_drug_main_ingrs mi
+      ON mi.item_seq = m.item_seq
+     AND NOT mi.is_deleted
     WHERE NOT m.is_deleted
       AND mi.material_code IS NOT NULL
-      AND BTRIM(mi.material_code) ~ '^M\d+$'
-
+      AND btrim(mi.material_code::text) ~ '^[A-Z]\d+$'
     UNION
-
-    SELECT m.item_seq,
-           m.item_name,
-           mat.m_code[1] AS m_code
+    SELECT
+        m.item_seq,
+        m.item_name,
+        mat.m_code[1] AS m_code
     FROM src.mfds_drugs m
-    CROSS JOIN LATERAL regexp_matches(COALESCE(m.main_ingr_kor, ''), '\[(M\d+)\]', 'g') AS mat(m_code)
+    CROSS JOIN LATERAL regexp_matches(COALESCE(m.main_ingr_kor, ''), '\[([A-Z]\d+)\]', 'g') AS mat(m_code)
     WHERE NOT m.is_deleted
+),
+drug_mcode_counts AS (
+    SELECT item_seq, COUNT(DISTINCT m_code) AS m_code_cnt
+    FROM drug_mcodes
+    GROUP BY item_seq
+),
+drug_dur_ingrs AS (
+    SELECT DISTINCT
+        d.item_seq,
+        d.item_name,
+        im.dur_ingr_code
+    FROM drug_mcodes d
+    JOIN ingr_mcodes im
+      ON im.m_code = d.m_code
+),
+combo_required_partners AS (
+    SELECT DISTINCT
+        c.combo_key,
+        c.base_ingr_code,
+        c.target_ingr_code,
+        p.code[1] AS partner_ingr_code
+    FROM gold.v_dur_combo_bidirectional c
+    CROSS JOIN LATERAL regexp_matches(COALESCE(c.base_mix_ingr, ''), '\[(D\d+)\]', 'g') AS p(code)
+    WHERE COALESCE(c.base_mix_type, '') <> '단일'
+      AND p.code[1] <> c.base_ingr_code
+      AND EXISTS (
+          SELECT 1
+          FROM ingr_mcodes im
+          WHERE im.dur_ingr_code = p.code[1]
+      )
 )
 SELECT DISTINCT
-       d.item_seq,
-       d.item_name,
-       c.combo_key,
-       c.base_ingr_code,
-       c.base_ingr_kor_name,
-       c.target_ingr_code,
-       c.target_ingr_kor_name,
-       c.target_ingr_eng_name,
-       c.target_class,
-       c.prohibit_content,
-       c.remark,
-       c.notice_date
-FROM drug_mcodes d
-JOIN combo_mcodes c ON d.m_code = c.base_m_code;
+    d.item_seq,
+    d.item_name,
+    c.combo_key,
+    c.base_ingr_code,
+    c.base_ingr_kor_name,
+    c.target_ingr_code,
+    c.target_ingr_kor_name,
+    c.target_ingr_eng_name,
+    c.target_class,
+    c.prohibit_content,
+    c.remark,
+    c.notice_date
+FROM drug_dur_ingrs d
+JOIN gold.v_dur_combo_bidirectional c
+  ON c.base_ingr_code = d.dur_ingr_code
+JOIN drug_mcode_counts mc
+  ON mc.item_seq = d.item_seq
+WHERE c.base_mix_type = '단일'
+   OR (
+       mc.m_code_cnt >= 2
+       AND NOT EXISTS (
+           SELECT 1
+           FROM combo_required_partners cp
+           WHERE cp.combo_key = c.combo_key
+             AND cp.base_ingr_code = c.base_ingr_code
+             AND cp.target_ingr_code = c.target_ingr_code
+             AND NOT EXISTS (
+                 SELECT 1
+                 FROM drug_dur_ingrs d2
+                 WHERE d2.item_seq = d.item_seq
+                   AND d2.dur_ingr_code = cp.partner_ingr_code
+             )
+       )
+   );
 
 CREATE UNIQUE INDEX idx_gold_mv_drug_dur_combo_pk   ON gold.mv_drug_dur_combo (item_seq, combo_key, base_ingr_code, target_ingr_code);
 CREATE INDEX idx_gold_mv_drug_dur_combo_item        ON gold.mv_drug_dur_combo (item_seq, notice_date DESC);
