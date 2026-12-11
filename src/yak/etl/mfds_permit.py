@@ -299,9 +299,19 @@ def sync_drugs_list_diff(
     run_date: str | None = None,
     run_mode: str = "weekly",
     max_delete_candidates: int = 500,
+    item_seqs: Iterable[str] | None = None,
 ) -> tuple[UpsertStats, set[str]]:
     """허가목록(mfds_drug_prmsn_list)과 허가상세(mfds_drugs) 차집합을 단건 동기화."""
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    target_seqs: list[str] | None = None
+    if item_seqs is not None:
+        target_seqs = sorted(set(item_seqs))
+        if not target_seqs:
+            return UpsertStats(), set()
+
+    pl_filter = "  AND pl.item_seq = ANY(:seqs) " if target_seqs is not None else ""
+    d_filter = "  AND d.item_seq = ANY(:seqs) " if target_seqs is not None else ""
+    q_params: dict[str, Any] = {"seqs": target_seqs} if target_seqs is not None else {}
 
     with get_engine().connect() as conn:
         upsert_candidates = [
@@ -318,8 +328,10 @@ def sync_drugs_list_diff(
                     "      OR pl.cancel_status IS DISTINCT FROM d.cancel_status "
                     "      OR pl.cancel_date IS DISTINCT FROM d.cancel_date "
                     "  ) "
-                    "ORDER BY pl.item_seq"
-                )
+                    + pl_filter
+                    + "ORDER BY pl.item_seq"
+                ),
+                q_params,
             ).all()
         ]
         delete_candidates = [
@@ -332,8 +344,10 @@ def sync_drugs_list_diff(
                     "  ON pl.item_seq = d.item_seq AND NOT pl.is_deleted "
                     "WHERE NOT d.is_deleted "
                     "  AND pl.item_seq IS NULL "
-                    "ORDER BY d.item_seq"
-                )
+                    + d_filter
+                    + "ORDER BY d.item_seq"
+                ),
+                q_params,
             ).all()
         ]
 

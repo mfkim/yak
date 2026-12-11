@@ -301,7 +301,10 @@ def test_sync_drugs_list_diff_handles_missing_drift_and_verified_delete(
     monkeypatch.setenv("YAK_BRONZE_DIR", str(tmp_path))
     get_settings.cache_clear()
     try:
-        stats, touched = sync_drugs_list_diff(run_date="20261210")
+        stats, touched = sync_drugs_list_diff(
+            run_date="20261210",
+            item_seqs=list(api_responses.keys()),
+        )
     finally:
         get_settings.cache_clear()
 

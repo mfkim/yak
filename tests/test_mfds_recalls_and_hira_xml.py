@@ -91,3 +91,36 @@ def test_recall_and_hira_xml_transform_and_upsert() -> None:
         ).inserted
         == 1
     )
+
+
+def test_recall_key_stable_when_command_timestamp_changes() -> None:
+    from sqlalchemy import text
+
+    from yak.db import get_engine, upsert_records
+    from yak.etl.mfds_recalls import transform_recall
+
+    base_raw = {
+        "ITEM_SEQ": "__TEST_R_TS_001",
+        "PRDUCT": "테스트회수품목",
+        "ENTRPS": "테스트제약",
+        "MNFCTUR_NO": "LOT-001",
+        "RTRVL_RESN": "품질부적합",
+        "RECALL_COMMAND_DATE": "20261120",
+        "OPEN_END_DATE": "20291119",
+    }
+    rec_v1 = transform_recall({**base_raw, "RTRVL_CMMND_DT": None})
+    rec_v2 = transform_recall({**base_raw, "RTRVL_CMMND_DT": "20261210000000"})
+    assert rec_v1 is not None and rec_v2 is not None
+    assert rec_v1["recall_key"] == rec_v2["recall_key"]
+
+    try:
+        st1 = upsert_records("src", "mfds_drug_recalls", [rec_v1], ["recall_key"])
+        st2 = upsert_records("src", "mfds_drug_recalls", [rec_v2], ["recall_key"])
+        assert st1.inserted == 1
+        assert st2.inserted == 0
+        assert st2.updated == 1
+    finally:
+        with get_engine().begin() as conn:
+            conn.execute(
+                text("DELETE FROM src.mfds_drug_recalls WHERE item_seq = '__TEST_R_TS_001'")
+            )

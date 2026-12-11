@@ -42,7 +42,6 @@ def transform_recall(raw: dict[str, Any]) -> dict[str, Any] | None:
         shelf_life_raw,
         package_unit,
         recall_reason,
-        command_timestamp_raw,
         command_date.isoformat() if command_date else None,
         open_end_date.isoformat() if open_end_date else None,
     )
