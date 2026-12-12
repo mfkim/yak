@@ -6,6 +6,7 @@ import time
 from sqlalchemy import text
 
 from yak.db import get_engine
+from yak.etl.nedrug.sync import sync_nedrug_enrichment
 from yak.etl.sync import (
     run_core_pipeline,
     run_daily,
@@ -211,6 +212,21 @@ def _cmd_sync(args: argparse.Namespace) -> None:
             retry_errors=args.retry_errors,
             refresh_gold=not args.no_refresh,
         )
+    elif args.sync_cmd == "nedrug":
+        item_seqs = (
+            [s.strip() for s in args.item_seqs.split(",") if s.strip()]
+            if args.item_seqs
+            else None
+        )
+        sync_nedrug_enrichment(
+            run_date=args.run_date,
+            limit=args.limit,
+            item_seqs=item_seqs,
+            retry_errors=args.retry_errors,
+            refresh_days=args.refresh_days,
+            force=args.force,
+            min_interval_sec=args.delay,
+        )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -282,6 +298,29 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ext.add_argument("--no-refresh", action="store_true")
     p_ext.set_defaults(func=_cmd_sync)
+
+    p_nedrug = sync_sub.add_parser(
+        "nedrug",
+        help="의약품안전나라(nedrug) 보강 메타·생산실적·변경이력 독립 증분 수집",
+    )
+    p_nedrug.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_nedrug.add_argument("--limit", type=int, default=100, help="배치당 최대 수집 품목 수")
+    p_nedrug.add_argument(
+        "--item-seqs", default=None, help="특정 품목기준코드만 지정 (쉼표 구분)"
+    )
+    p_nedrug.add_argument(
+        "--delay", type=float, default=0.8, help="요청 최소 간격(초)"
+    )
+    p_nedrug.add_argument(
+        "--refresh-days", type=int, default=90, help="정기 재검증 주기(일)"
+    )
+    p_nedrug.add_argument(
+        "--retry-errors", action="store_true", help="ERROR/PARSE_WARN 품목 재시도"
+    )
+    p_nedrug.add_argument(
+        "--force", action="store_true", help="updateTs 캐시 스킵 무시하고 강제 재수집"
+    )
+    p_nedrug.set_defaults(func=_cmd_sync)
 
     return parser
 
