@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useLocation, useSearchParams } from "react-router-dom";
 import {
   AlertOctagon,
   GitCompareArrows,
   LayoutGrid,
   Pill,
-  Search,
   ShieldAlert,
-  Sparkles,
   Stethoscope,
 } from "lucide-react";
+import { SearchAutocompleteBox } from "@/features/search/SearchAutocompleteBox";
 import { cn } from "@/lib/cn";
 import { YakLogo } from "./YakLogo";
 
@@ -45,68 +44,6 @@ const TOOL_LINKS = [
     icon: AlertOctagon,
   },
 ] as const;
-
-interface HeaderSearchFormProps {
-  initialQuery: string;
-  initialSmart: boolean;
-}
-
-function HeaderSearchForm({ initialQuery, initialSmart }: HeaderSearchFormProps) {
-  const navigate = useNavigate();
-  const [query, setQuery] = useState(initialQuery);
-  const [smartMode, setSmartMode] = useState(initialSmart);
-
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = query.trim();
-    const next = new URLSearchParams();
-    if (trimmed) {
-      next.set("q", trimmed);
-    }
-    if (smartMode) {
-      next.set("mode", "smart");
-    }
-    const qs = next.toString();
-    navigate(qs ? `/drugs?${qs}` : "/drugs");
-  }
-
-  return (
-    <form
-      onSubmit={handleSubmit}
-      className="flex max-w-xl flex-1 items-center rounded-full border border-slate-200 bg-slate-50/80 px-2 py-1 transition focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-100"
-    >
-      <button
-        type="button"
-        onClick={() => setSmartMode((prev) => !prev)}
-        aria-pressed={smartMode}
-        title="스마트 검색: 질환명·효능군까지 확장 검색"
-        className={cn(
-          "flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold transition",
-          smartMode
-            ? "bg-brand-600 text-white"
-            : "border border-slate-200 bg-white text-slate-500 hover:text-slate-700",
-        )}
-      >
-        <Sparkles className="h-3.5 w-3.5" />
-        <span className="hidden sm:inline">스마트</span>
-      </button>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="약품명, 성분명, 보험코드, 질환명 검색"
-        className="min-w-0 flex-1 bg-transparent px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
-      />
-      <button
-        type="submit"
-        aria-label="검색"
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 transition hover:bg-brand-50 hover:text-brand-600"
-      >
-        <Search className="h-4 w-4" />
-      </button>
-    </form>
-  );
-}
 
 export function TopHeader() {
   const location = useLocation();
@@ -148,8 +85,9 @@ export function TopHeader() {
         </Link>
 
         {!isHome && (
-          <HeaderSearchForm
+          <SearchAutocompleteBox
             key={`${location.pathname}|${urlQuery}|${String(urlSmart)}`}
+            variant="header"
             initialQuery={urlQuery}
             initialSmart={urlSmart}
           />

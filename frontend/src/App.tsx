@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { HomePage } from "@/pages/HomePage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
+import { SearchPage } from "@/pages/SearchPage";
 
 export function App() {
   return (
@@ -9,16 +10,7 @@ export function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
-          <Route
-            path="drugs"
-            element={
-              <PlaceholderPage
-                milestone="Milestone F2"
-                title="의약품 통합 검색"
-                description="유통 중/중지 Facet 탭, 필터, 스마트 검색 및 트레이 체크박스 화면이 구성됩니다."
-              />
-            }
-          />
+          <Route path="drugs" element={<SearchPage />} />
           <Route
             path="drugs/:itemSeq"
             element={
