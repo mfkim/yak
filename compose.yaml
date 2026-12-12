@@ -1,5 +1,11 @@
 name: yak
 
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
     image: pgvector/pgvector:pg18
@@ -7,33 +13,106 @@ services:
     restart: unless-stopped
     init: true
     shm_size: 256mb
-
+    networks:
+      - data
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-yak}
       POSTGRES_USER: ${POSTGRES_USER:-yak}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
       TZ: Asia/Seoul
       PGTZ: Asia/Seoul
-
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
-
     volumes:
       - pgdata:/var/lib/postgresql
-      # - ./db/init:/docker-entrypoint-initdb.d:ro
-
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
       start_period: 30s
+    logging: *default-logging
 
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
+  redis:
+    image: redis:8.2-alpine
+    container_name: yak-redis
+    restart: unless-stopped
+    init: true
+    networks:
+      - data
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      TZ: Asia/Seoul
+    command:
+      [
+        "sh",
+        "-c",
+        "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --maxmemory 256mb --maxmemory-policy allkeys-lru --save '' --appendonly no",
+      ]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging: *default-logging
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: yak-api:latest
+    container_name: yak-api
+    restart: unless-stopped
+    init: true
+    networks:
+      - edge
+      - data
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      API_DB_HOST: postgres
+      API_DB_PORT: 5432
+      API_DB_NAME: ${POSTGRES_DB:-yak}
+      API_DB_USER: ${API_DB_USER:-yak_api}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?API_DB_PASSWORD is required}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      TZ: Asia/Seoul
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    logging: *default-logging
+
+  nginx:
+    image: nginx:1.30-alpine
+    container_name: yak-nginx
+    restart: unless-stopped
+    init: true
+    networks:
+      - edge
+    ports:
+      - "127.0.0.1:${NGINX_PORT:-8080}:80"
+    volumes:
+      - ./docker/nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/nginx-health | grep -q ok"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    logging: *default-logging
+
+networks:
+  edge:
+    driver: bridge
+  data:
+    driver: bridge
 
 volumes:
   pgdata:
