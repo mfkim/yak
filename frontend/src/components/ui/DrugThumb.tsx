@@ -23,7 +23,7 @@ export function DrugThumb({ src, alt, size = "md", className }: DrugThumbProps) 
   return (
     <div
       className={cn(
-        "relative flex shrink-0 items-center justify-center overflow-hidden border border-slate-200/80 bg-slate-100/80",
+        "relative flex shrink-0 items-center justify-center overflow-hidden border border-slate-200/80 bg-white",
         SIZE_MAP[size],
         className,
       )}
@@ -35,7 +35,7 @@ export function DrugThumb({ src, alt, size = "md", className }: DrugThumbProps) 
           loading="lazy"
           decoding="async"
           onError={() => setFailedSrc(src ?? null)}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain p-1"
         />
       ) : (
         <div className="flex flex-col items-center justify-center gap-0.5 text-slate-400">

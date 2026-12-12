@@ -14,7 +14,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-dvh flex-col bg-surface text-slate-900">
       <TopHeader />
-      <main className="flex-1">
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
       <Footer />

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Info, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -12,6 +12,10 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CodeLookupBanner } from "@/features/search/CodeLookupBanner";
 import { DrugResultCard } from "@/features/search/DrugResultCard";
+import {
+  SEARCH_FLAG_FILTERS,
+  type SearchFlagKey,
+} from "@/features/search/searchOptions";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 
@@ -26,17 +30,6 @@ const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
   { value: "price_desc", label: "약가 높은순" },
   { value: "permit_date_desc", label: "최신 허가순" },
 ];
-
-const FLAG_FILTERS = [
-  { key: "bioeq", label: "생동성 인정" },
-  { key: "monograph", label: "FDA 모노그래프" },
-  { key: "pregnancy", label: "임부금기 DUR" },
-  { key: "recall", label: "활성 회수" },
-  { key: "rare", label: "희귀의약품" },
-  { key: "narcotic", label: "마약류" },
-] as const;
-
-type FlagKey = (typeof FLAG_FILTERS)[number]["key"];
 
 function parseStatusTab(raw: string | null): StatusTab {
   if (raw === "inactive" || raw === "all") {
@@ -68,6 +61,7 @@ export function SearchPage() {
   const sort = parseSort(searchParams.get("sort"));
   const etcOtc = searchParams.get("etc_otc") ?? "";
   const payType = searchParams.get("pay_type") ?? "";
+  const atcLvl4 = searchParams.get("atc_lvl4") ?? "";
   const page = parsePositiveInt(searchParams.get("page"), 1);
   const size = [10, 20, 50].includes(Number(searchParams.get("size")))
     ? Number(searchParams.get("size"))
@@ -80,7 +74,7 @@ export function SearchPage() {
   const isRare = searchParams.get("rare") === "1";
   const isNarcotic = searchParams.get("narcotic") === "1";
 
-  const flagValues: Record<FlagKey, boolean> = {
+  const flagValues: Record<SearchFlagKey, boolean> = {
     bioeq: isBioeq,
     monograph: hasMonograph,
     pregnancy: hasPregnancy,
@@ -94,6 +88,7 @@ export function SearchPage() {
     mode,
     etc_otc: etcOtc || undefined,
     pay_type: payType || undefined,
+    atc_lvl4: atcLvl4.trim() || undefined,
     is_active_permit:
       statusTab === "active" ? true : statusTab === "inactive" ? false : undefined,
     is_bioeq: isBioeq ? true : undefined,
@@ -166,11 +161,13 @@ export function SearchPage() {
 
   const hasActiveFilter =
     Boolean(etcOtc || payType) ||
+    Boolean(atcLvl4) ||
+    statusTab !== "active" ||
     sort !== "relevance" ||
     Object.values(flagValues).some(Boolean);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
       {/* 1. 상단 필터 바 (리뉴얼 드러그인포 스타일) */}
       <section className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs sm:p-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
@@ -225,15 +222,38 @@ export function SearchPage() {
             </select>
           </label>
 
-          <button
-            type="button"
-            onClick={resetFilters}
-            disabled={!hasActiveFilter}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            초기화
-          </button>
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span>ATC 코드</span>
+            <input
+              type="text"
+              value={atcLvl4}
+              onChange={(event) =>
+                updateParams({ atc_lvl4: event.target.value || null })
+              }
+              placeholder="N05CC"
+              aria-label="ATC 4단계 코드"
+              className="h-9 w-28 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+
+          <div className="ml-auto flex items-center gap-1">
+            <Link
+              to={`/drugs/advanced${searchParams.size ? `?${searchParams.toString()}` : ""}`}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              상세 조건 검색
+            </Link>
+            <button
+              type="button"
+              onClick={resetFilters}
+              disabled={!hasActiveFilter}
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              초기화
+            </button>
+          </div>
         </div>
 
         {/* 임상/안전 빠른 필터 칩 */}
@@ -242,7 +262,7 @@ export function SearchPage() {
             <SlidersHorizontal className="h-3 w-3" />
             임상 필터
           </span>
-          {FLAG_FILTERS.map((f) => {
+          {SEARCH_FLAG_FILTERS.map((f) => {
             const active = flagValues[f.key];
             return (
               <button
@@ -342,7 +362,7 @@ export function SearchPage() {
           })}
         </div>
 
-        <p className="pb-2.5 text-xs text-slate-400">
+        <p className="hidden pb-2.5 text-xs text-slate-400 sm:block">
           좌측 체크박스로 다제 DUR 점검함에 담을 수 있습니다
         </p>
       </div>

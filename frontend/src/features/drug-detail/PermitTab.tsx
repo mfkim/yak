@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { DrugDetail } from "@/api/types";
@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
+import { getMfdsItemDetailUrl } from "@/lib/mfds";
 
 type DocFilter = "ALL" | "EE" | "UD" | "NB" | "PN";
 
@@ -64,7 +65,11 @@ export function PermitTab({ detail }: PermitTabProps) {
       ).data,
   });
 
-  function isOpen(key: string, idx: number): boolean {
+  function isOpen(
+    key: string,
+    idx: number,
+    defaultOpen = idx < 2,
+  ): boolean {
     if (key in toggled) {
       return toggled[key];
     }
@@ -74,86 +79,67 @@ export function PermitTab({ detail }: PermitTabProps) {
     if (bulkMode === "closed") {
       return false;
     }
-    return idx < 2;
+    return defaultOpen;
   }
 
   const counts = sectionsQuery.data?.counts_by_doc_type ?? {};
   const items = sectionsQuery.data?.items ?? [];
   const fdaPopulations = organQuery.data?.fda_specific_populations ?? [];
+  const mfdsDetailUrl = getMfdsItemDetailUrl(itemSeq);
+  const groupedSections = Array.from(
+    items.reduce((groups, section) => {
+      const title =
+        section.section_title?.trim() ||
+        DOC_LABELS[section.doc_type as DocFilter] ||
+        section.doc_type;
+      const group = groups.get(title);
+      if (group) {
+        group.push(section);
+      } else {
+        groups.set(title, [section]);
+      }
+      return groups;
+    }, new Map<string, typeof items>()),
+    ([title, sections]) => ({
+      title,
+      sections,
+      populations: fdaPopulations.slice(0, 0),
+    }),
+  );
+  if (fdaPopulations.length > 0) {
+    const specialGroup = groupedSections.find(
+      (group) => group.title === "특수 대상 투여 정보",
+    );
+    if (specialGroup) {
+      specialGroup.populations = fdaPopulations;
+    } else {
+      groupedSections.push({
+        title: "특수 대상 투여 정보",
+        sections: [],
+        populations: fdaPopulations,
+      });
+    }
+  }
 
   return (
     <div className="space-y-5">
-      {/* 신장애 · 간장애 발췌 요약 */}
-      {organQuery.data &&
-        (organQuery.data.items.length > 0 || fdaPopulations.length > 0) && (
-          <Card className="border-amber-200/80 bg-amber-50/40">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2 text-sm font-bold text-amber-950">
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
-                신장애 · 간장애 투여 주의 발췌
-              </h3>
-              <div className="flex items-center gap-1.5">
-                {organQuery.data.has_renal_info && (
-                  <Badge variant="amber">신장애 언급</Badge>
-                )}
-                {organQuery.data.has_hepatic_info && (
-                  <Badge variant="amber">간장애 언급</Badge>
-                )}
-              </div>
-            </div>
-
-            {organQuery.data.items.length > 0 && (
-              <div className="mt-3 space-y-2.5">
-                {organQuery.data.items.map((item, idx) => (
-                  <div
-                    key={`${item.doc_type}-${item.section_seq ?? idx}`}
-                    className="rounded-xl border border-amber-200/60 bg-white p-3.5 text-xs leading-relaxed text-slate-700"
-                  >
-                    <p className="font-bold text-slate-900">
-                      [{item.doc_type}] {item.section_title ?? "주의사항"}
-                    </p>
-                    {item.renal_snippet && (
-                      <p className="mt-1.5 whitespace-pre-line">
-                        <span className="mr-1.5 font-bold text-amber-800">
-                          [신장애]
-                        </span>
-                        {item.renal_snippet}
-                      </p>
-                    )}
-                    {item.hepatic_snippet && (
-                      <p className="mt-1.5 whitespace-pre-line">
-                        <span className="mr-1.5 font-bold text-amber-800">
-                          [간장애]
-                        </span>
-                        {item.hepatic_snippet}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {fdaPopulations.length > 0 && (
-              <details className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-xs">
-                <summary className="cursor-pointer font-semibold text-brand-700">
-                  FDA 특수 환자군 투여 참고 ({fdaPopulations.length}건)
-                </summary>
-                <div className="mt-2.5 space-y-2 border-t border-slate-100 pt-2.5 text-slate-600">
-                  {fdaPopulations.map((ref) => (
-                    <div key={ref.monograph_key}>
-                      <p className="font-bold text-slate-800">
-                        {ref.canonical_name ?? ref.monograph_key}
-                      </p>
-                      <p className="mt-1 whitespace-pre-line leading-relaxed">
-                        {ref.use_in_specific_populations}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </details>
-            )}
-          </Card>
-        )}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
+          식약처 허가사항
+        </h2>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          <span>출처: 식약처 의약품통합정보시스템</span>
+          <a
+            href={mfdsDetailUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 font-semibold text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700"
+          >
+            식약처 상세정보
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </header>
 
       {/* 허가 문단 필터 + 전체 펼치기/접기 */}
       <Card>
@@ -235,57 +221,85 @@ export function PermitTab({ detail }: PermitTabProps) {
               description="필터를 해제하고 전체 문단을 확인해 보세요."
             />
           ) : (
-            <div className="divide-y divide-slate-100 rounded-xl border border-line">
-              {items.map((sec, idx) => {
-                const key = `${sec.doc_type}-${sec.section_seq ?? idx}`;
-                const opened = isOpen(key, idx);
+            <div className="space-y-3">
+              {groupedSections.map((group, groupIdx) => {
+                const groupKey = `group-${group.title}`;
+                const groupOpened = isOpen(groupKey, groupIdx, groupIdx === 0);
                 return (
-                  <div key={key}>
+                  <section
+                    key={group.title}
+                    className="overflow-hidden rounded-2xl border border-line bg-white shadow-2xs"
+                  >
                     <button
                       type="button"
-                      aria-expanded={opened}
+                      aria-expanded={groupOpened}
                       onClick={() =>
-                        setToggled((prev) => ({ ...prev, [key]: !opened }))
+                        setToggled((prev) => ({
+                          ...prev,
+                          [groupKey]: !groupOpened,
+                        }))
                       }
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50/80"
+                      className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-slate-50/70 sm:px-5"
                     >
-                      <div className="flex flex-wrap items-center gap-2 min-w-0">
-                        <Badge
-                          variant={
-                            sec.doc_type === "EE"
-                              ? "blue"
-                              : sec.doc_type === "UD"
-                                ? "emerald"
-                                : sec.doc_type === "NB"
-                                  ? "amber"
-                                  : "violet"
-                          }
-                        >
-                          {DOC_LABELS[sec.doc_type as DocFilter] ?? sec.doc_type}
-                        </Badge>
-                        <span className="text-sm font-bold text-slate-900">
-                          {sec.section_title ?? "상세 내용"}
-                        </span>
-                        {sec.has_renal_info && (
-                          <Badge variant="amber">신장애</Badge>
-                        )}
-                        {sec.has_hepatic_info && (
-                          <Badge variant="amber">간장애</Badge>
-                        )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-slate-900 sm:text-base">
+                            {group.title}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {group.sections.length + group.populations.length}개 항목
+                          </span>
+                        </div>
                       </div>
-                      {opened ? (
+                      {groupOpened ? (
                         <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
                       ) : (
                         <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
                       )}
                     </button>
 
-                    {opened && (
-                      <div className="border-t border-slate-100 bg-slate-50/40 px-4 py-4 text-sm leading-7 text-slate-700 whitespace-pre-line">
-                        {sec.content ?? "본문 없음"}
+                    {groupOpened && (
+                      <div className="divide-y divide-slate-100 border-t border-slate-100">
+                        {group.sections.map((sec, sectionIdx) => (
+                          <article
+                            key={`${sec.doc_type}-${sec.section_seq ?? sectionIdx}`}
+                            className="px-4 py-4 sm:px-6 sm:py-5"
+                          >
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge variant="slate">
+                                {DOC_LABELS[sec.doc_type as DocFilter] ??
+                                  sec.doc_type}
+                              </Badge>
+                              {sec.has_renal_info && (
+                                <Badge variant="amber">신장애</Badge>
+                              )}
+                              {sec.has_hepatic_info && (
+                                <Badge variant="amber">간장애</Badge>
+                              )}
+                            </div>
+                            <p className="mt-3 whitespace-pre-line break-words text-sm leading-7 text-slate-700">
+                              {sec.content ?? "본문 없음"}
+                            </p>
+                          </article>
+                        ))}
+                        {group.populations.map((population) => (
+                          <article
+                            key={population.monograph_key}
+                            className="px-4 py-4 sm:px-6 sm:py-5"
+                          >
+                            <h4 className="flex flex-wrap items-center gap-2 text-sm font-bold text-brand-700">
+                              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-600" />
+                              {population.canonical_name ??
+                                population.monograph_key}
+                            </h4>
+                            <p className="mt-2 whitespace-pre-line break-words text-sm leading-7 text-slate-700">
+                              {population.use_in_specific_populations}
+                            </p>
+                          </article>
+                        ))}
                       </div>
                     )}
-                  </div>
+                  </section>
                 );
               })}
             </div>

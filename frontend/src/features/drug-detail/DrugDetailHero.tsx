@@ -6,23 +6,24 @@ import {
   ExternalLink,
   FileText,
   GitCompareArrows,
-  Globe,
+  Maximize2,
   ShieldAlert,
-  ShieldCheck,
 } from "lucide-react";
 import type { DrugDetail } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
+import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
 import { formatDate, formatPrice } from "@/lib/format";
+import { getMfdsItemDetailUrl } from "@/lib/mfds";
 import {
   MAX_COMPARE_ITEMS,
   MAX_DUR_ITEMS,
   useTrayStore,
 } from "@/stores/useTrayStore";
 
-export type DetailTabKey =
+export type DetailSectionKey =
   | "permit"
   | "guide"
   | "ingredients"
@@ -32,12 +33,16 @@ export type DetailTabKey =
 
 interface DrugDetailHeroProps {
   detail: DrugDetail;
-  onSelectTab: (tab: DetailTabKey) => void;
+  onNavigateToSection: (section: DetailSectionKey) => void;
 }
 
-export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
+export function DrugDetailHero({
+  detail,
+  onNavigateToSection,
+}: DrugDetailHeroProps) {
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
+  const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   const inCompare = useTrayStore((s) =>
     s.compareItems.some((i) => i.item_seq === detail.item_seq),
@@ -56,10 +61,8 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
     item_image: detail.item_image,
   };
 
-  const docUrl = detail.insert_file_url ?? detail.ee_doc_url;
-  const fullImageUrl = detail.big_image_url ?? detail.item_image;
-  const totalDurCount =
-    detail.safety_brief.dur_rule_count + detail.safety_brief.dur_combo_count;
+  const mfdsDetailUrl = getMfdsItemDetailUrl(detail.item_seq);
+  const fullImageUrl = detail.big_image_url || detail.item_image;
 
   return (
     <div className="space-y-4">
@@ -107,7 +110,7 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
           </div>
           <button
             type="button"
-            onClick={() => onSelectTab("special")}
+            onClick={() => onNavigateToSection("special")}
             className="shrink-0 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
           >
             회수 이력 확인
@@ -118,28 +121,32 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
       {/* 히어로 상단 카드 */}
       <Card>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+          <div className="flex items-start gap-3 sm:gap-4">
             <div className="shrink-0">
               {fullImageUrl ? (
-                <a
-                  href={fullImageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  title="원본 이미지 새 창에서 보기"
-                  className="group relative block"
+                <button
+                  type="button"
+                  onClick={() => setImageDialogOpen(true)}
+                  aria-haspopup="dialog"
+                  aria-label={`${detail.item_name} 이미지 크게 보기`}
+                  className="group relative block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                 >
                   <DrugThumb
-                    src={detail.item_image}
+                    src={detail.item_image ?? fullImageUrl}
                     alt={detail.item_name}
                     size="lg"
-                    className="transition group-hover:ring-2 group-hover:ring-brand-300"
+                    className="h-20 w-20 transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-24 sm:w-36"
                   />
-                </a>
+                  <span className="absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/40 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <Maximize2 className="h-4 w-4 text-white" />
+                  </span>
+                </button>
               ) : (
                 <DrugThumb
                   src={detail.item_image}
                   alt={detail.item_name}
                   size="lg"
+                  className="h-20 w-20 sm:h-24 sm:w-36"
                 />
               )}
             </div>
@@ -256,18 +263,16 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
               {inDur ? "DUR 점검 담김" : "DUR 점검 담기"}
             </button>
 
-            {docUrl && (
-              <a
-                href={docUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700"
-              >
-                <FileText className="h-3.5 w-3.5" />
-                식약처 원문
-                <ExternalLink className="h-3 w-3 opacity-60" />
-              </a>
-            )}
+            <a
+              href={mfdsDetailUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              식약처 상세정보
+              <ExternalLink className="h-3 w-3 opacity-60" />
+            </a>
           </div>
         </div>
 
@@ -278,10 +283,10 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
         )}
 
         {/* 6칸 핵심 메타 그리드 */}
-        <dl className="mt-6 grid grid-cols-1 gap-x-6 gap-y-4 border-t border-slate-100 pt-5 text-xs sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-4 text-xs sm:mt-6 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4 sm:pt-5 lg:grid-cols-3">
           <div>
             <dt className="font-medium text-slate-400">대표 주성분</dt>
-            <dd className="mt-1 font-semibold text-slate-800">
+            <dd className="mt-1 break-words font-semibold text-slate-800">
               {detail.hira_ingr_summary ??
                 detail.main_ingr_eng ??
                 detail.main_ingr_kor ??
@@ -290,7 +295,7 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
           </div>
           <div>
             <dt className="font-medium text-slate-400">보험코드(EDI) · 상한가</dt>
-            <dd className="mt-1 font-semibold text-slate-800">
+            <dd className="mt-1 break-words font-semibold text-slate-800">
               <span className="font-mono">{detail.edi_code ?? "-"}</span>
               {detail.max_price && detail.max_price > 0
                 ? ` · ${formatPrice(detail.max_price)} / ${detail.hira_spec ?? "1"}${detail.hira_unit ?? ""}`
@@ -299,7 +304,7 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
           </div>
           <div>
             <dt className="font-medium text-slate-400">허가일 · 최근 변경일</dt>
-            <dd className="mt-1 font-semibold text-slate-800">
+            <dd className="mt-1 break-words font-semibold text-slate-800">
               {formatDate(detail.permit_date)}
               <span className="text-slate-400"> / </span>
               {formatDate(detail.change_date)}
@@ -307,14 +312,14 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
           </div>
           <div>
             <dt className="font-medium text-slate-400">식약처 분류 · 효능군</dt>
-            <dd className="mt-1 font-semibold text-slate-800">
+            <dd className="mt-1 break-words font-semibold text-slate-800">
               {detail.kfdc_class_no ? `[${detail.kfdc_class_no}] ` : ""}
               {detail.class_name ?? "-"}
             </dd>
           </div>
           <div>
             <dt className="font-medium text-slate-400">WHO ATC 분류</dt>
-            <dd className="mt-1 font-semibold text-slate-800">
+            <dd className="mt-1 break-words font-semibold text-slate-800">
               {detail.atc_code ? (
                 <>
                   <span className="font-mono text-brand-700">
@@ -329,7 +334,7 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
           </div>
           <div>
             <dt className="font-medium text-slate-400">제형 · 투여경로 · 저장</dt>
-            <dd className="mt-1 font-semibold text-slate-800">
+            <dd className="mt-1 break-words font-semibold text-slate-800">
               {[detail.form_name, detail.route, detail.storage_method]
                 .filter(Boolean)
                 .join(" · ") || "-"}
@@ -337,91 +342,13 @@ export function DrugDetailHero({ detail, onSelectTab }: DrugDetailHeroProps) {
           </div>
         </dl>
       </Card>
-
-      {/* 임상 안전 핵심 요약 박스 (클릭 시 해당 탭 즉시 이동) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <button
-          type="button"
-          onClick={() => onSelectTab("dur")}
-          className={cn(
-            "flex items-center justify-between rounded-2xl border p-4 text-left transition",
-            totalDurCount > 0
-              ? "border-amber-200/90 bg-amber-50/60 hover:bg-amber-50"
-              : "border-line bg-white hover:border-brand-200",
-          )}
-        >
-          <div>
-            <p className="text-[11px] font-semibold text-slate-500">
-              DUR 안전성 경고
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {totalDurCount > 0
-                ? `규칙 ${detail.safety_brief.dur_rule_count}건 · 병용금기 ${detail.safety_brief.dur_combo_count}건`
-                : "등록된 DUR 금기 없음"}
-            </p>
-            {(detail.safety_brief.dur_type_names?.length ?? 0) > 0 && (
-              <p className="mt-0.5 truncate text-xs text-amber-800">
-                {(detail.safety_brief.dur_type_names ?? []).join(" · ")}
-              </p>
-            )}
-          </div>
-          {totalDurCount > 0 ? (
-            <ShieldAlert className="h-5 w-5 shrink-0 text-amber-600" />
-          ) : (
-            <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab("permit")}
-          className="flex items-center justify-between rounded-2xl border border-line bg-white p-4 text-left transition hover:border-brand-200"
-        >
-          <div>
-            <p className="text-[11px] font-semibold text-slate-500">
-              신장애 · 간장애 투여 주의
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {detail.safety_brief.has_renal_info ||
-              detail.safety_brief.has_hepatic_info
-                ? [
-                    detail.safety_brief.has_renal_info ? "신장애 주의" : null,
-                    detail.safety_brief.has_hepatic_info ? "간장애 주의" : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")
-                : "허가 문단 내 특이 언급 없음"}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              허가사항 탭에서 발췌 문구 확인
-            </p>
-          </div>
-          <FileText className="h-5 w-5 shrink-0 text-brand-600" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectTab("ingredients")}
-          className="flex items-center justify-between rounded-2xl border border-line bg-white p-4 text-left transition hover:border-brand-200"
-        >
-          <div>
-            <p className="text-[11px] font-semibold text-slate-500">
-              해외 FDA 임상 모노그래프
-            </p>
-            <p className="mt-1 text-sm font-bold text-slate-900">
-              {detail.safety_brief.has_monograph
-                ? `FDA 성분 라벨 ${detail.tab_counts.monograph_count}종 연동`
-                : "연동된 FDA 라벨 없음"}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              {detail.safety_brief.has_monograph
-                ? "성분·FDA 탭에서 19개 임상 섹션 확인"
-                : "국내 주성분·첨가제 분량표 제공"}
-            </p>
-          </div>
-          <Globe className="h-5 w-5 shrink-0 text-sky-600" />
-        </button>
-      </div>
+      {imageDialogOpen && fullImageUrl && (
+        <DrugImageDialog
+          detail={detail}
+          imageUrl={fullImageUrl}
+          onClose={() => setImageDialogOpen(false)}
+        />
+      )}
     </div>
   );
 }

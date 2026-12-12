@@ -100,8 +100,66 @@ export function ReimbursementDiseaseTab({
           ) : !packagesQuery.data || packagesQuery.data.items.length === 0 ? (
             <EmptyState title="등록된 포장·바코드 정보가 없습니다" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-xs">
+            <>
+              <div className="space-y-3 md:hidden">
+                {packagesQuery.data.items.map((p, idx) => (
+                  <article
+                    key={`mobile-${p.kd_barcode ?? ""}-${p.edi_code ?? ""}-${idx}`}
+                    className="rounded-xl border border-line bg-surface-card p-3.5"
+                  >
+                    <p className="break-words text-sm font-semibold leading-relaxed text-slate-900">
+                      {p.std_name ?? "-"}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {p.pack_total_qty ? `포장총량 ${p.pack_total_qty}` : ""}
+                      {p.hira_spec
+                        ? ` · ${p.hira_spec}${p.hira_unit ?? ""}`
+                        : ""}
+                    </p>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-line pt-3 text-xs">
+                      <div className="min-w-0">
+                        <dt className="text-slate-500">표준바코드</dt>
+                        <dd className="mt-1 break-all font-mono font-medium text-slate-800">
+                          {p.kd_barcode ?? "-"}
+                        </dd>
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="text-slate-500">보험코드</dt>
+                        <dd className="mt-1 break-all font-mono font-semibold text-brand-700">
+                          {p.edi_code ?? "-"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">급여 · 상한가</dt>
+                        <dd className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={
+                              p.hira_pay_type_label === "급여"
+                                ? "emerald"
+                                : "slate"
+                            }
+                          >
+                            {p.hira_pay_type_label}
+                          </Badge>
+                          {p.hira_max_price && p.hira_max_price > 0 && (
+                            <span className="font-bold text-slate-900">
+                              {formatPrice(p.hira_max_price)}
+                            </span>
+                          )}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">적용일</dt>
+                        <dd className="mt-1 font-mono text-slate-700">
+                          {formatDate(p.apply_start_date)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+              <table className="min-w-[720px] w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
                     <th className="px-3.5 py-2.5 font-semibold">표준바코드</th>
@@ -155,7 +213,8 @@ export function ReimbursementDiseaseTab({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </Card>
@@ -196,8 +255,81 @@ export function ReimbursementDiseaseTab({
           ) : !priceQuery.data || priceQuery.data.items.length === 0 ? (
             <EmptyState title="심평원 약가 이력 데이터가 없습니다" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-xs">
+            <>
+              <div className="space-y-3 md:hidden">
+                {priceQuery.data.items.map((row, idx) => (
+                  <article
+                    key={`mobile-${row.edi_code ?? ""}-${row.apply_start_date ?? ""}-${idx}`}
+                    className="rounded-xl border border-line bg-surface-card p-3.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-mono text-xs font-semibold text-slate-600">
+                        {formatDate(row.apply_start_date)}
+                      </span>
+                      <Badge
+                        variant={
+                          row.pay_type_label === "급여" ? "emerald" : "slate"
+                        }
+                      >
+                        {row.pay_type_label}
+                      </Badge>
+                    </div>
+                    <p className="mt-2 break-all font-mono text-sm font-bold text-brand-700">
+                      {row.edi_code ?? "-"}
+                    </p>
+                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-line pt-3 text-xs">
+                      <div>
+                        <dt className="text-slate-500">상한가</dt>
+                        <dd className="mt-1 font-bold text-slate-900">
+                          {formatPrice(row.max_price)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">직전 대비</dt>
+                        <dd className="mt-1">
+                          {row.price_change !== null &&
+                          row.price_change !== undefined ? (
+                            <span
+                              className={cn(
+                                "font-semibold",
+                                row.price_change < 0
+                                  ? "text-emerald-700"
+                                  : row.price_change > 0
+                                    ? "text-rose-600"
+                                    : "text-slate-400",
+                              )}
+                            >
+                              {formatSignedPrice(row.price_change)}
+                              {row.price_change_pct !== null &&
+                              row.price_change_pct !== undefined
+                                ? ` (${row.price_change_pct > 0 ? "+" : ""}${row.price_change_pct}%)`
+                                : ""}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </dd>
+                      </div>
+                      <div className="col-span-2">
+                        <dt className="text-slate-500">
+                          대체조제 · 변경코드
+                        </dt>
+                        <dd className="mt-1 break-words leading-relaxed text-slate-700">
+                          {row.subst_possible_type ?? "-"}
+                          {row.prev_edi_code
+                            ? ` · 전:${row.prev_edi_code}`
+                            : ""}
+                          {row.next_edi_code
+                            ? ` · 후:${row.next_edi_code}`
+                            : ""}
+                        </dd>
+                      </div>
+                    </dl>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+              <table className="min-w-[760px] w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
                     <th className="px-3.5 py-2.5 font-semibold">적용일자</th>
@@ -261,7 +393,8 @@ export function ReimbursementDiseaseTab({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </Card>
@@ -305,8 +438,45 @@ export function ReimbursementDiseaseTab({
           ) : (diseasesQuery.data?.data.length ?? 0) === 0 ? (
             <EmptyState title="매핑된 연관 상병코드가 없습니다" />
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-xs">
+            <>
+              <div className="space-y-3 md:hidden">
+                {diseasesQuery.data?.data.map((d) => (
+                  <article
+                    key={`mobile-${d.disease_code}`}
+                    className="rounded-xl border border-line bg-surface-card p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <Link
+                        to={`/diseases?code=${encodeURIComponent(d.disease_code)}`}
+                        className="font-mono text-sm font-bold text-brand-700 hover:underline"
+                      >
+                        {d.disease_code}
+                      </Link>
+                      {d.match_score !== null &&
+                        d.match_score !== undefined && (
+                          <Badge variant="sky">{d.match_score}점</Badge>
+                        )}
+                    </div>
+                    <p className="mt-2 break-words text-sm font-semibold leading-relaxed text-slate-900">
+                      {d.disease_kor_name ?? "-"}
+                    </p>
+                    <p className="mt-1 break-words text-xs leading-relaxed text-slate-500">
+                      {d.disease_eng_name ?? "-"}
+                    </p>
+                    {d.matched_term && (
+                      <p className="mt-2 border-t border-line pt-2 text-xs leading-relaxed text-slate-600">
+                        <span className="font-medium text-slate-500">
+                          매칭어
+                        </span>
+                        {" · "}
+                        {d.matched_term}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-xl border border-line md:block">
+              <table className="min-w-[720px] w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500">
                   <tr>
                     <th className="px-3.5 py-2.5 font-semibold">상병코드</th>
@@ -347,7 +517,8 @@ export function ReimbursementDiseaseTab({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
 

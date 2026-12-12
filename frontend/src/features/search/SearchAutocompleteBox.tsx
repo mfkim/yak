@@ -117,7 +117,7 @@ export function SearchAutocompleteBox({
   return (
     <div
       ref={containerRef}
-      className={cn("relative", isHero ? "w-full" : "max-w-xl flex-1")}
+      className={cn("relative", isHero ? "w-full" : "w-full max-w-xl flex-1")}
     >
       <form
         onSubmit={handleSubmit}
@@ -133,6 +133,7 @@ export function SearchAutocompleteBox({
           type="button"
           role="switch"
           aria-checked={smartMode}
+          aria-label="스마트 검색"
           onClick={() => setSmartMode((prev) => !prev)}
           title="스마트 검색 모드: 질환명(고혈압·고지혈증·당뇨) 및 효능군까지 확장 검색"
           className={cn(
@@ -155,7 +156,9 @@ export function SearchAutocompleteBox({
           <span
             className={cn(
               "font-semibold whitespace-nowrap",
-              isHero ? "text-xs sm:text-sm" : "hidden text-xs sm:inline",
+              isHero
+                ? "hidden text-xs sm:inline sm:text-sm"
+                : "hidden text-xs sm:inline",
             )}
           >
             스마트 검색
