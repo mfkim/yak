@@ -56,14 +56,14 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
   return (
     <article
       className={cn(
-        "group flex flex-col gap-3 rounded-2xl border bg-white p-4 transition sm:flex-row sm:items-center sm:gap-4",
+        "group flex items-start gap-2.5 rounded-2xl border bg-white p-3 transition sm:items-center sm:gap-4 sm:p-4",
         inDur || inCompare
           ? "border-brand-300 bg-brand-50/20 shadow-xs"
           : "border-line hover:border-brand-200 hover:shadow-[var(--shadow-card)]",
       )}
     >
       {/* 좌측 체크박스 (다제 DUR 처방 담기) + 낱알 썸네일 */}
-      <div className="flex items-center gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         <button
           type="button"
           role="checkbox"
@@ -82,7 +82,12 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
         </button>
 
         <Link to={`/drugs/${drug.item_seq}`} className="shrink-0">
-          <DrugThumb src={drug.item_image} alt={drug.item_name} size="md" />
+          <DrugThumb
+            src={drug.item_image}
+            alt={drug.item_name}
+            size="md"
+            className="h-14 w-16 sm:h-16 sm:w-24"
+          />
         </Link>
       </div>
 
@@ -91,7 +96,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Link
             to={`/drugs/${drug.item_seq}`}
-            className="text-base font-bold text-slate-900 transition group-hover:text-brand-700"
+            className="break-words text-sm font-bold text-slate-900 transition group-hover:text-brand-700 sm:text-base"
           >
             {drug.item_name}
           </Link>
@@ -169,35 +174,41 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
       </div>
 
       {/* 우측 비교/DUR 액션 */}
-      <div className="flex shrink-0 items-center gap-1.5 self-end sm:flex-col sm:self-center">
+      <div className="flex shrink-0 flex-col items-center gap-1 self-center sm:items-stretch">
         <button
           type="button"
           onClick={handleCompareToggle}
           aria-pressed={inCompare}
+          aria-label={inCompare ? "비교함에서 제거" : "비교함에 담기"}
           className={cn(
-            "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-medium transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
             inCompare
               ? "border-brand-300 bg-brand-50 text-brand-700"
               : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
           )}
         >
           <GitCompareArrows className="h-3.5 w-3.5" />
-          {inCompare ? "비교 담김" : "비교"}
+          <span className="sr-only sm:not-sr-only">
+            {inCompare ? "비교 담김" : "비교"}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={handleDurToggle}
           aria-pressed={inDur}
+          aria-label={inDur ? "DUR 점검함에서 제거" : "DUR 점검함에 담기"}
           className={cn(
-            "inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-medium transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
             inDur
               ? "border-amber-300 bg-amber-50 text-amber-800"
               : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
           )}
         >
           <ShieldAlert className="h-3.5 w-3.5" />
-          {inDur ? "DUR 담김" : "DUR"}
+          <span className="sr-only sm:not-sr-only">
+            {inDur ? "DUR 담김" : "DUR"}
+          </span>
         </button>
       </div>
     </article>

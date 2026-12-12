@@ -12,6 +12,9 @@ export function Footer() {
               <Link to="/drugs" className="hover:text-slate-900">
                 통합 검색
               </Link>
+              <Link to="/drugs/advanced" className="hover:text-slate-900">
+                상세 검색
+              </Link>
               <Link to="/ident" className="hover:text-slate-900">
                 낱알 식별
               </Link>

@@ -4,9 +4,11 @@ import {
   AlertOctagon,
   GitCompareArrows,
   LayoutGrid,
+  Moon,
   Pill,
   ShieldAlert,
   Stethoscope,
+  Sun,
 } from "lucide-react";
 import { SearchAutocompleteBox } from "@/features/search/SearchAutocompleteBox";
 import { cn } from "@/lib/cn";
@@ -55,7 +57,21 @@ export function TopHeader() {
   const urlSmart = isSearchPage ? searchParams.get("mode") === "smart" : false;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [isDark, setIsDark] = useState(() =>
+    document.documentElement.classList.contains("dark"),
+  );
   const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", isDark);
+    window.localStorage.setItem("yak-theme", isDark ? "dark" : "light");
+    const themeColor = document.querySelector<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    );
+    if (themeColor) {
+      themeColor.content = isDark ? "#0b1220" : "#f6f8fc";
+    }
+  }, [isDark]);
 
   useEffect(() => {
     function handleOutside(event: MouseEvent) {
@@ -70,13 +86,13 @@ export function TopHeader() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 h-16 border-b transition-colors",
+        "sticky top-0 z-40 border-b transition-colors",
         isHome
-          ? "border-transparent bg-white/80 backdrop-blur-md"
-          : "border-line bg-white/95 backdrop-blur-md",
+          ? "border-transparent bg-white/85 backdrop-blur-xl"
+          : "border-line bg-white/95 backdrop-blur-xl",
       )}
     >
-      <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6 md:flex-nowrap md:py-0">
         <Link
           to="/"
           className="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-brand-600"
@@ -85,12 +101,14 @@ export function TopHeader() {
         </Link>
 
         {!isHome && (
-          <SearchAutocompleteBox
-            key={`${location.pathname}|${urlQuery}|${String(urlSmart)}`}
-            variant="header"
-            initialQuery={urlQuery}
-            initialSmart={urlSmart}
-          />
+          <div className="order-3 basis-full md:order-none md:flex-1 md:px-4">
+            <SearchAutocompleteBox
+              key={`${location.pathname}|${urlQuery}|${String(urlSmart)}`}
+              variant="header"
+              initialQuery={urlQuery}
+              initialSmart={urlSmart}
+            />
+          </div>
         )}
 
         <div className="flex items-center gap-1 sm:gap-2">
@@ -113,6 +131,16 @@ export function TopHeader() {
             ))}
           </nav>
 
+          <button
+            type="button"
+            onClick={() => setIsDark((previous) => !previous)}
+            aria-label={isDark ? "라이트 모드로 전환" : "다크 모드로 전환"}
+            aria-pressed={isDark}
+            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+
           <div className="relative" ref={menuRef}>
             <button
               type="button"
@@ -125,9 +153,9 @@ export function TopHeader() {
             </button>
 
             {menuOpen && (
-              <div className="absolute right-0 mt-2 w-72 rounded-2xl border border-line bg-white p-2 shadow-xl">
+              <div className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-2 shadow-xl">
                 <p className="px-3 py-2 text-xs font-semibold text-slate-400">
-                  yak 전문 의약품 도구
+                  의약품 도구
                 </p>
                 <div className="space-y-0.5">
                   {TOOL_LINKS.map((item) => {

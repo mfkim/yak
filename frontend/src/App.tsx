@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
+import { AdvancedDrugSearchPage } from "@/pages/AdvancedDrugSearchPage";
 import { ComparePage } from "@/pages/ComparePage";
 import { DiseaseSearchPage } from "@/pages/DiseaseSearchPage";
 import { DrugDetailPage } from "@/pages/DrugDetailPage";
@@ -16,6 +17,7 @@ export function App() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
+          <Route path="drugs/advanced" element={<AdvancedDrugSearchPage />} />
           <Route path="drugs" element={<SearchPage />} />
           <Route path="drugs/:itemSeq" element={<DrugDetailPage />} />
           <Route path="ident" element={<PillIdentPage />} />
