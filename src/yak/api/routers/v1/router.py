@@ -2,5 +2,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from yak.api.routers.v1.drugs import router as drugs_router
+from yak.api.routers.v1.meta import router as meta_router
+
 api_v1_router = APIRouter()
-# M2~M4에서 도메인 라우터(meta, drugs, ident, diseases, dur, recalls)가 등록됩니다.
+api_v1_router.include_router(meta_router)
+api_v1_router.include_router(drugs_router)

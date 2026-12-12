@@ -1,0 +1,595 @@
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.engine import Connection
+
+_MASTER_CARD_COLS = (
+    "m.item_seq, m.item_name, m.item_eng_name, m.entp_name, "
+    "m.etc_otc_name, m.cancel_status, m.is_active_permit, m.permit_date, "
+    "m.main_ingr_kor, m.main_ingr_eng, m.main_ingr_count, m.hira_ingr_summary, "
+    "m.edi_code, m.pay_type, m.max_price, m.hira_spec, m.hira_unit, "
+    "m.class_name, m.atc_code, m.atc_lvl4, m.item_image, "
+    "m.has_pill_ident, m.has_easy_guide, m.is_bioeq, m.is_comp_drug, "
+    "m.is_rare_drug, m.is_narcotic, m.has_dur_pregnancy, m.has_active_recall, "
+    "m.has_renal_info, m.has_hepatic_info, m.has_monograph, "
+    "m.dur_rule_count, m.dur_combo_count"
+)
+
+_DETAIL_COLS = (
+    "d.item_seq, d.item_name, d.item_eng_name, d.entp_name, d.entp_eng_name, "
+    "d.entp_no, d.biz_reg_no, d.permit_no, d.consign_manufacturer, "
+    "d.etc_otc_name, d.permit_kind_name, d.product_category, d.industry_type, "
+    "d.cancel_status, d.is_active_permit, d.permit_date, d.cancel_date, d.change_date, "
+    "d.is_rare_drug, d.appearance, d.total_content, d.package_unit, "
+    "d.storage_method, d.validity_period, d.change_history, "
+    "d.reexam_target, d.reexam_period, d.data_protect_start_date, d.data_protect_end_date, "
+    "d.ee_doc_url, d.ud_doc_url, d.nb_doc_url, d.insert_file_url, "
+    "d.main_ingr_kor, d.main_ingr_eng, d.main_ingr_count, "
+    "d.edi_code, d.pay_type, d.max_price, d.price_apply_date, "
+    "d.hira_spec, d.hira_unit, d.subst_possible_type, d.sell_expect_date, "
+    "d.low_price_ess_type, d.low_price_ess_add_price, d.opt_compound_type, "
+    "d.edi_count, d.barcode_count, d.ingr_code, d.ingr_base_code, "
+    "d.kfdc_class_no, d.meft_div_no, d.class_name, d.route, d.form_name, "
+    "d.hira_ingr_summary, d.atc_code, d.atc_lvl4, d.atc_name, "
+    "d.item_image, d.big_image_url, d.has_pill_ident, d.has_easy_guide, "
+    "d.is_bioeq, d.bioeq_notice_date, d.is_comp_drug, d.comp_drug_type, d.comp_notice_date, "
+    "d.new_drug_class, d.narcotic_kind, d.is_narcotic, d.is_new_drug, d.is_imported, "
+    "d.has_pn_doc, d.dur_rule_count, d.dur_type_codes, d.dur_type_names, "
+    "d.recall_count, d.has_active_recall, d.latest_recall_date, "
+    "d.has_renal_info, d.has_hepatic_info, d.parsed_main_ingr_count, "
+    "d.additive_count, d.dur_combo_count, d.disease_link_count, "
+    "d.monograph_count, d.has_monograph"
+)
+
+_ETC_OTC_ALIASES = {
+    "전문": "전문의약품",
+    "일반": "일반의약품",
+}
+
+# 일상 환자 검색어 -> KCD-8 공식 상병명/효능군 확장 사전 (mode=smart 전용)
+_SMART_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "고지혈증": ("고지혈", "고콜레스테롤혈증", "콜레스테롤", "이상지질혈증", "지질"),
+    "고지혈": ("고지혈", "고콜레스테롤혈증", "콜레스테롤", "이상지질혈증", "지질"),
+    "역류성식도염": ("역류성 식도염", "위-식도역류", "식도염"),
+    "역류성 식도염": ("역류성 식도염", "위-식도역류", "식도염"),
+    "감기": ("감기", "비인두염", "상기도감염", "급성 기관지염"),
+    "두통": ("두통", "편두통"),
+    "무좀": ("무좀", "백선"),
+    "불면증": ("불면증", "수면장애"),
+    "소화불량": ("소화불량", "위염"),
+}
+
+
+def _escape_like(raw: str) -> str:
+    return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _normalize_etc_otc(value: str | None) -> str | None:
+    if not value:
+        return None
+    stripped = value.strip()
+    if not stripped:
+        return None
+    return _ETC_OTC_ALIASES.get(stripped, stripped)
+
+
+def _expand_smart_terms(q_clean: str) -> list[str]:
+    terms: list[str] = [q_clean]
+    compact = q_clean.replace(" ", "")
+    for key in (q_clean, compact):
+        for syn in _SMART_SYNONYMS.get(key, ()):
+            if syn not in terms:
+                terms.append(syn)
+    return terms
+
+
+def _find_smart_disease_item_seqs(
+    conn: Connection, *, q_clean: str, terms: list[str]
+) -> list[str]:
+    """mode=smart 전용: v_drug_diseases에서 연관 품목 item_seq를 요청당 1회만 선조회."""
+    conds: list[str] = ["gd.disease_code ILIKE :q_prefix ESCAPE '\\'"]
+    params: dict[str, Any] = {"q_prefix": f"{_escape_like(q_clean)}%"}
+    for idx, term in enumerate(terms):
+        pname = f"sq_{idx}"
+        params[pname] = f"%{_escape_like(term)}%"
+        conds.append(
+            f"(gd.disease_kor_name ILIKE :{pname} ESCAPE '\\' "
+            f"OR gd.disease_eng_name ILIKE :{pname} ESCAPE '\\' "
+            f"OR gd.matched_term ILIKE :{pname} ESCAPE '\\')"
+        )
+    sql = (
+        "SELECT DISTINCT gd.item_seq FROM gold.v_drug_diseases gd WHERE "
+        + " OR ".join(conds)
+    )
+    return [str(r[0]) for r in conn.execute(text(sql), params).all()]
+
+
+def search_drugs(
+    conn: Connection,
+    *,
+    q: str | None,
+    mode: str,
+    etc_otc: str | None,
+    is_active_permit: bool | None,
+    pay_type: str | None,
+    has_dur_pregnancy: bool | None,
+    has_active_recall: bool | None,
+    atc_lvl4: str | None,
+    is_bioeq: bool | None,
+    is_narcotic: bool | None,
+    is_rare_drug: bool | None,
+    has_monograph: bool | None,
+    sort: str,
+    page: int,
+    size: int,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """의약품 통합 검색(standard/smart) + 유통 중/중지 Facet 집계."""
+    base_clauses: list[str] = []
+    params: dict[str, Any] = {}
+
+    q_clean = q.strip() if q else ""
+    has_q = bool(q_clean)
+    if has_q:
+        escaped = _escape_like(q_clean)
+        params["q_exact"] = q_clean
+        params["q_prefix"] = f"{escaped}%"
+        params["q_like"] = f"%{escaped}%"
+
+        # mv_drug_master의 6개 GIN(gin_trgm_ops) 인덱스 + PK/EDI B-tree 인덱스 활용
+        standard_cond = (
+            "(m.item_seq = :q_exact "
+            "OR m.edi_code = :q_exact "
+            "OR m.item_name ILIKE :q_like ESCAPE '\\' "
+            "OR m.item_eng_name ILIKE :q_like ESCAPE '\\' "
+            "OR m.main_ingr_kor ILIKE :q_like ESCAPE '\\' "
+            "OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' "
+            "OR m.hira_ingr_summary ILIKE :q_like ESCAPE '\\' "
+            "OR m.entp_name ILIKE :q_like ESCAPE '\\'"
+        )
+        if q_clean.isdigit() and len(q_clean) >= 6:
+            standard_cond += (
+                " OR EXISTS ("
+                "SELECT 1 FROM gold.v_drug_code_packages cp "
+                "WHERE cp.item_seq = m.item_seq "
+                "  AND (cp.kd_barcode = :q_exact OR cp.edi_code = :q_exact)"
+                ")"
+            )
+
+        if mode == "smart":
+            smart_terms = _expand_smart_terms(q_clean)
+            for idx, term in enumerate(smart_terms):
+                pname = f"smart_like_{idx}"
+                params[pname] = f"%{_escape_like(term)}%"
+                standard_cond += (
+                    f" OR m.class_name ILIKE :{pname} ESCAPE '\\' "
+                    f" OR m.atc_name ILIKE :{pname} ESCAPE '\\'"
+                )
+            smart_seqs = _find_smart_disease_item_seqs(
+                conn, q_clean=q_clean, terms=smart_terms
+            )
+            if smart_seqs:
+                params["smart_seqs"] = smart_seqs
+                standard_cond += " OR m.item_seq = ANY(:smart_seqs)"
+
+        standard_cond += ")"
+        base_clauses.append(standard_cond)
+
+    etc_norm = _normalize_etc_otc(etc_otc)
+    if etc_norm:
+        base_clauses.append("m.etc_otc_name = :etc_otc")
+        params["etc_otc"] = etc_norm
+
+    if pay_type and pay_type.strip():
+        pt = pay_type.strip()
+        # 실데이터 기준: 비급여 품목은 pay_type IS NULL
+        if pt == "비급여":
+            base_clauses.append("(m.pay_type IS NULL OR BTRIM(m.pay_type) = '')")
+        else:
+            base_clauses.append("m.pay_type = :pay_type")
+            params["pay_type"] = pt
+
+    if has_dur_pregnancy is not None:
+        base_clauses.append("m.has_dur_pregnancy = :has_dur_pregnancy")
+        params["has_dur_pregnancy"] = has_dur_pregnancy
+
+    if has_active_recall is not None:
+        base_clauses.append("m.has_active_recall = :has_active_recall")
+        params["has_active_recall"] = has_active_recall
+
+    if atc_lvl4 and atc_lvl4.strip():
+        base_clauses.append("m.atc_lvl4 = :atc_lvl4")
+        params["atc_lvl4"] = atc_lvl4.strip().upper()
+
+    if is_bioeq is not None:
+        base_clauses.append("m.is_bioeq = :is_bioeq")
+        params["is_bioeq"] = is_bioeq
+
+    if is_narcotic is not None:
+        base_clauses.append("m.is_narcotic = :is_narcotic")
+        params["is_narcotic"] = is_narcotic
+
+    if is_rare_drug is not None:
+        base_clauses.append("m.is_rare_drug = :is_rare_drug")
+        params["is_rare_drug"] = is_rare_drug
+
+    if has_monograph is not None:
+        base_clauses.append("m.has_monograph = :has_monograph")
+        params["has_monograph"] = has_monograph
+
+    facet_where = ("WHERE " + " AND ".join(base_clauses)) if base_clauses else ""
+
+    # 1) 유통 중 / 유통 중지 Facet 집계 (is_active_permit 탭 필터 미적용 기준)
+    facet_sql = (
+        "SELECT "
+        "  COUNT(*) FILTER (WHERE m.is_active_permit) AS active_permit, "
+        "  COUNT(*) FILTER (WHERE NOT m.is_active_permit) AS inactive_permit "
+        "FROM gold.v_drug_master m "
+        + facet_where
+    )
+    facet_row = conn.execute(text(facet_sql), params).mappings().one()
+    active_cnt = int(facet_row["active_permit"])
+    inactive_cnt = int(facet_row["inactive_permit"])
+    facets = {
+        "active_permit": active_cnt,
+        "inactive_permit": inactive_cnt,
+        "total": active_cnt + inactive_cnt,
+    }
+
+    target_total = (
+        active_cnt
+        if is_active_permit is True
+        else inactive_cnt
+        if is_active_permit is False
+        else facets["total"]
+    )
+    if target_total == 0:
+        return [], facets
+
+    # 2) 페이징 데이터 조회 (is_active_permit 필터 적용)
+    list_clauses = list(base_clauses)
+    if is_active_permit is not None:
+        list_clauses.append("m.is_active_permit = :is_active_permit")
+        params["is_active_permit"] = is_active_permit
+    list_where = ("WHERE " + " AND ".join(list_clauses)) if list_clauses else ""
+
+    if sort == "name_asc":
+        order_by = "m.item_name ASC, m.item_seq ASC"
+    elif sort == "name_desc":
+        order_by = "m.item_name DESC, m.item_seq ASC"
+    elif sort == "price_asc":
+        order_by = "m.max_price ASC NULLS LAST, m.item_name ASC"
+    elif sort == "price_desc":
+        order_by = "m.max_price DESC NULLS LAST, m.item_name ASC"
+    elif sort == "permit_date_desc":
+        order_by = "m.permit_date DESC NULLS LAST, m.item_seq DESC"
+    elif has_q:
+        order_by = (
+            "CASE "
+            "  WHEN m.item_seq = :q_exact OR m.edi_code = :q_exact THEN 0 "
+            "  WHEN m.item_name ILIKE :q_prefix ESCAPE '\\' THEN 1 "
+            "  WHEN m.item_name ILIKE :q_like ESCAPE '\\' THEN 2 "
+            "  WHEN m.main_ingr_kor ILIKE :q_prefix ESCAPE '\\' "
+            "    OR m.main_ingr_eng ILIKE :q_prefix ESCAPE '\\' THEN 3 "
+            "  WHEN m.main_ingr_kor ILIKE :q_like ESCAPE '\\' "
+            "    OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' THEN 4 "
+            "  ELSE 5 "
+            "END ASC, "
+            "m.is_active_permit DESC, m.has_pill_ident DESC, "
+            "m.item_name ASC, m.item_seq ASC"
+        )
+    else:
+        order_by = (
+            "m.is_active_permit DESC, m.has_pill_ident DESC, "
+            "m.permit_date DESC NULLS LAST, m.item_seq DESC"
+        )
+
+    params["limit"] = size
+    params["offset"] = (page - 1) * size
+    list_sql = (
+        "SELECT "
+        + _MASTER_CARD_COLS
+        + " FROM gold.v_drug_master m "
+        + list_where
+        + " ORDER BY "
+        + order_by
+        + " LIMIT :limit OFFSET :offset"
+    )
+    rows = [dict(r) for r in conn.execute(text(list_sql), params).mappings().all()]
+    return rows, facets
+
+
+def autocomplete_drugs(
+    conn: Connection,
+    *,
+    q: str,
+    limit: int,
+    active_only: bool,
+) -> list[dict[str, Any]]:
+    """검색창 자동완성 (접두사 일치 · 정상 허가 · 괄호 앞 핵심 제품명 길이 우선)."""
+    q_clean = q.strip()
+    escaped = _escape_like(q_clean)
+    active_clause = "AND m.is_active_permit " if active_only else ""
+    sql = (
+        "SELECT m.item_seq, m.item_name, m.entp_name, m.etc_otc_name, "
+        "       m.is_active_permit, m.pay_type, m.edi_code, m.item_image "
+        "FROM gold.v_drug_master m "
+        "WHERE ("
+        "    m.item_name ILIKE :q_like ESCAPE '\\' "
+        "    OR m.main_ingr_kor ILIKE :q_like ESCAPE '\\' "
+        "    OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' "
+        "    OR m.entp_name ILIKE :q_prefix ESCAPE '\\'"
+        ") "
+        + active_clause
+        + "ORDER BY "
+        "    CASE "
+        "        WHEN m.item_name ILIKE :q_prefix ESCAPE '\\' THEN 0 "
+        "        WHEN m.item_name ILIKE :q_like ESCAPE '\\' THEN 1 "
+        "        WHEN m.main_ingr_kor ILIKE :q_prefix ESCAPE '\\' "
+        "          OR m.main_ingr_eng ILIKE :q_prefix ESCAPE '\\' THEN 2 "
+        "        ELSE 3 "
+        "    END ASC, "
+        "    m.is_active_permit DESC, "
+        "    m.has_pill_ident DESC, "
+        "    LENGTH(SPLIT_PART(m.item_name, '(', 1)) ASC, "
+        "    LENGTH(m.item_name) ASC, "
+        "    m.item_name ASC "
+        "LIMIT :limit"
+    )
+    rows = conn.execute(
+        text(sql),
+        {"q_prefix": f"{escaped}%", "q_like": f"%{escaped}%", "limit": limit},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def find_drugs_by_code(
+    conn: Connection, *, code: str
+) -> tuple[str | None, list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """13자리 표준바코드(kd_barcode) · 9자리 보험코드(edi_code) · 품목코드 역조회."""
+    clean_code = code.strip()
+    pkg_rows = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT item_seq, kd_barcode, edi_code, std_name, pack_total_qty,
+                       hira_pay_type, hira_max_price, hira_spec, hira_unit,
+                       COALESCE(is_safety_otc, FALSE) AS is_safety_otc,
+                       COALESCE(is_special_drug, FALSE) AS is_special_drug
+                FROM gold.v_drug_code_packages
+                WHERE kd_barcode = :code OR edi_code = :code
+                ORDER BY item_seq, apply_start_date DESC NULLS LAST
+                LIMIT 50
+                """
+            ),
+            {"code": clean_code},
+        ).mappings().all()
+    ]
+
+    matched_by: str | None = None
+    pkg_by_seq: dict[str, list[dict[str, Any]]] = {}
+    if pkg_rows:
+        matched_by = (
+            "barcode"
+            if any(r.get("kd_barcode") == clean_code for r in pkg_rows)
+            else "edi"
+        )
+        for pkg in pkg_rows:
+            pkg_by_seq.setdefault(str(pkg["item_seq"]), []).append(pkg)
+        target_seqs = list(pkg_by_seq.keys())
+        drugs = [
+            dict(r)
+            for r in conn.execute(
+                text(
+                    "SELECT "
+                    + _MASTER_CARD_COLS
+                    + " FROM gold.v_drug_master m "
+                    + "WHERE m.item_seq = ANY(:seqs) "
+                    + "ORDER BY m.is_active_permit DESC, m.item_seq ASC"
+                ),
+                {"seqs": target_seqs},
+            ).mappings().all()
+        ]
+        if drugs:
+            return matched_by, drugs, pkg_by_seq
+
+    # 패키지 테이블에 없는 경우 master의 edi_code / item_seq 폴백
+    fallback = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                "SELECT "
+                + _MASTER_CARD_COLS
+                + " FROM gold.v_drug_master m "
+                + "WHERE m.edi_code = :code OR m.item_seq = :code "
+                + "ORDER BY m.is_active_permit DESC, m.item_seq ASC "
+                + "LIMIT 20"
+            ),
+            {"code": clean_code},
+        ).mappings().all()
+    ]
+    if not fallback:
+        return None, [], {}
+    matched_by = (
+        "edi"
+        if any(r.get("edi_code") == clean_code for r in fallback)
+        else "item_seq"
+    )
+    return matched_by, fallback, {}
+
+
+def _fetch_package_flags(
+    conn: Connection, item_seqs: list[str]
+) -> dict[str, dict[str, bool]]:
+    if not item_seqs:
+        return {}
+    rows = conn.execute(
+        text(
+            """
+            SELECT item_seq,
+                   COALESCE(BOOL_OR(is_safety_otc), FALSE) AS is_safety_otc,
+                   COALESCE(BOOL_OR(is_special_drug), FALSE) AS is_special_drug
+            FROM gold.v_drug_code_packages
+            WHERE item_seq = ANY(:seqs)
+            GROUP BY item_seq
+            """
+        ),
+        {"seqs": item_seqs},
+    ).mappings().all()
+    return {
+        str(r["item_seq"]): {
+            "is_safety_otc": bool(r["is_safety_otc"]),
+            "is_special_drug": bool(r["is_special_drug"]),
+        }
+        for r in rows
+    }
+
+
+def drug_exists(conn: Connection, item_seq: str) -> bool:
+    row = conn.execute(
+        text("SELECT 1 FROM gold.v_drug_master WHERE item_seq = :seq LIMIT 1"),
+        {"seq": item_seq},
+    ).scalar_one_or_none()
+    return row is not None
+
+
+def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        text(
+            "SELECT "
+            + _DETAIL_COLS
+            + " FROM gold.v_drug_detail d "
+            + "WHERE d.item_seq = :seq "
+            + "LIMIT 1"
+        ),
+        {"seq": item_seq},
+    ).mappings().one_or_none()
+    if row is None:
+        return None
+    rec = dict(row)
+    flags = _fetch_package_flags(conn, [item_seq]).get(item_seq, {})
+    rec["is_safety_otc"] = flags.get("is_safety_otc", False)
+    rec["is_special_drug"] = flags.get("is_special_drug", False)
+    return rec
+
+
+def get_drugs_for_compare(
+    conn: Connection, item_seqs: list[str]
+) -> dict[str, dict[str, Any]]:
+    rows = conn.execute(
+        text(
+            "SELECT "
+            + _DETAIL_COLS
+            + " FROM gold.v_drug_detail d "
+            + "WHERE d.item_seq = ANY(:seqs)"
+        ),
+        {"seqs": item_seqs},
+    ).mappings().all()
+    flags_map = _fetch_package_flags(conn, item_seqs)
+    result: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        rec = dict(row)
+        seq = str(rec["item_seq"])
+        flags = flags_map.get(seq, {})
+        rec["is_safety_otc"] = flags.get("is_safety_otc", False)
+        rec["is_special_drug"] = flags.get("is_special_drug", False)
+        result[seq] = rec
+    return result
+
+
+def get_drug_ident(conn: Connection, item_seq: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        text(
+            """
+            SELECT item_seq, appearance, image_url, print_front, print_back,
+                   drug_shape, color_front, color_back, line_front, line_back,
+                   length_long, length_short, thickness, dosage_form_name,
+                   class_no, class_name, etc_otc_name,
+                   mark_front_desc, mark_back_desc, mark_front_img_url,
+                   mark_back_img_url, mark_front_code, mark_back_code,
+                   permit_date, image_regist_date, change_date
+            FROM gold.v_drug_ident
+            WHERE item_seq = :seq
+            LIMIT 1
+            """
+        ),
+        {"seq": item_seq},
+    ).mappings().one_or_none()
+    return dict(row) if row is not None else None
+
+
+def get_drug_easy_guide(conn: Connection, item_seq: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        text(
+            """
+            SELECT item_seq, item_name, entp_name, efficacy_text, usage_text,
+                   warning_text, precaution_text, interaction_text,
+                   side_effect_text, storage_text, image_url,
+                   open_date, update_date
+            FROM gold.v_drug_easy_guide
+            WHERE item_seq = :seq
+            LIMIT 1
+            """
+        ),
+        {"seq": item_seq},
+    ).mappings().one_or_none()
+    return dict(row) if row is not None else None
+
+
+def get_drug_ingredients(
+    conn: Connection, item_seq: str
+) -> dict[str, list[dict[str, Any]]]:
+    main_ingrs = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT ingr_key, total_amount_seq, material_seq, material_code,
+                       material_name, quantity, unit_name, main_ingr_eng,
+                       active_content_note
+                FROM gold.v_drug_main_ingrs
+                WHERE item_seq = :seq
+                ORDER BY total_amount_seq NULLS LAST, material_seq NULLS LAST, ingr_key
+                """
+            ),
+            {"seq": item_seq},
+        ).mappings().all()
+    ]
+
+    parsed = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT role, raw_code, ingr_name, display_order
+                FROM gold.v_drug_ingredients
+                WHERE item_seq = :seq
+                ORDER BY role, display_order NULLS LAST, ingr_name
+                """
+            ),
+            {"seq": item_seq},
+        ).mappings().all()
+    ]
+
+    materials = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT seq_no, total_qty, ingr_name, amount, unit, standard, ingr_info
+                FROM gold.v_drug_materials
+                WHERE item_seq = :seq
+                ORDER BY seq_no NULLS LAST, ingr_name
+                """
+            ),
+            {"seq": item_seq},
+        ).mappings().all()
+    ]
+
+    return {
+        "main_ingrs": main_ingrs,
+        "parsed": parsed,
+        "materials": materials,
+    }
