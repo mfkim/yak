@@ -1,144 +1,72 @@
-import type {
-    DiseaseDrugsResponse,
-    DiseaseSearchResponse,
-    DrugAlternative,
-    DrugDetailResponse,
-    DrugDiseaseLink,
-    DrugGuide,
-    DrugMonograph,
-    DrugSearchResponse,
-    DrugSection,
-    DrugSuggestItem,
-    DurComboDrugItem,
-    DurComboItem,
-    HealthResponse,
-    OrganDosingItem,
-    PillIdentifyResponse,
-    PillOptionsResponse,
-    PriceHistoryItem,
-    SafetyCheckResponse,
-} from "../types/api";
+import createClient from "openapi-fetch";
+import type { paths } from "./schema";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(path, {
-        headers: {"Content-Type": "application/json", ...init?.headers},
-        ...init,
-    });
-    if (!res.ok) {
-        const detail = await res.text().catch(() => res.statusText);
-        throw new Error(`API ${res.status}: ${detail}`);
-    }
-    return (await res.json()) as T;
+export interface ProblemDetails {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  code?: string;
+  request_id?: string;
+  errors?: unknown;
 }
 
-function qs(params: Record<string, string | number | boolean | undefined | null>): string {
-    const sp = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) {
-        if (v !== undefined && v !== null && String(v).trim() !== "") {
-            sp.set(k, String(v));
-        }
-    }
-    const s = sp.toString();
-    return s ? `?${s}` : "";
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly title: string;
+  readonly detail: string;
+  readonly requestId?: string;
+
+  constructor(params: {
+    status: number;
+    code: string;
+    title: string;
+    detail: string;
+    requestId?: string;
+  }) {
+    super(params.detail || params.title);
+    this.name = "ApiError";
+    this.status = params.status;
+    this.code = params.code;
+    this.title = params.title;
+    this.detail = params.detail;
+    this.requestId = params.requestId;
+  }
 }
 
-export const api = {
-    health: () => request<HealthResponse>("/health"),
+export const apiClient = createClient<paths>({
+  baseUrl: "",
+  headers: {
+    Accept: "application/json",
+  },
+});
 
-    searchDrugs: (params: {
-        q?: string;
-        cancel_name?: string;
-        etc_otc?: string;
-        pay_type?: string;
-        has_monograph?: boolean;
-        exclude_additive?: string;
-        page?: number;
-        size?: number;
-    }) => request<DrugSearchResponse>(`/api/v1/drugs/search${qs(params)}`),
+/** openapi-fetch 응답을 언랩하고 실패 시 RFC 9457 ApiError를 던집니다. */
+export function unwrapApi<T>(result: {
+  data?: T;
+  error?: unknown;
+  response: Response;
+}): T {
+  if (result.data !== undefined && result.response.ok) {
+    return result.data;
+  }
 
-    suggestDrugs: (q: string, limit = 8) =>
-        request<DrugSuggestItem[]>(`/api/v1/drugs/suggest${qs({q, limit})}`),
+  const raw = (result.error ?? {}) as ProblemDetails;
+  const status = raw.status ?? result.response.status ?? 500;
+  const code = raw.code ?? (status === 404 ? "NOT_FOUND" : "API_ERROR");
+  const title = raw.title ?? "요청을 처리하지 못했습니다";
+  const detail =
+    raw.detail ??
+    (status >= 500
+      ? "일시적인 서버 오류가 발생했습니다. 잠시 후 다시 시도해 주세요."
+      : "요청 파라미터를 다시 확인해 주세요.");
 
-    getDrugDetail: (itemSeq: string) =>
-        request<DrugDetailResponse>(`/api/v1/drugs/${encodeURIComponent(itemSeq)}`),
-
-    getDrugSections: (itemSeq: string, group?: "SUMMARY" | "DETAIL") =>
-        request<{ item_seq: string; count: number; items: DrugSection[] }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/sections${qs({group})}`,
-        ),
-
-    getDrugOrganDosing: (itemSeq: string) =>
-        request<{ item_seq: string; count: number; items: OrganDosingItem[] }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/organ-dosing`,
-        ),
-
-    getDrugMonographs: (itemSeq: string) =>
-        request<{ item_seq: string; count: number; items: DrugMonograph[] }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/monographs`,
-        ),
-
-    getDrugGuide: (itemSeq: string) =>
-        request<{ item_seq: string; has_guide: boolean; guide: DrugGuide | null }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/guide`,
-        ),
-
-    getDrugAlternatives: (itemSeq: string, altType?: string, limit = 60) =>
-        request<{ item_seq: string; count: number; items: DrugAlternative[] }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/alternatives${qs({
-                alt_type: altType,
-                limit,
-            })}`,
-        ),
-
-    getDrugPriceHistory: (itemSeq: string) =>
-        request<{ item_seq: string; count: number; items: PriceHistoryItem[] }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/price-history`,
-        ),
-
-    getDrugInteractions: (itemSeq: string, drugLimit = 100) =>
-        request<{
-            item_seq: string;
-            ingredient_count: number;
-            drug_count: number;
-            combo_ingredients: DurComboItem[];
-            combo_drugs: DurComboDrugItem[];
-        }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/interactions${qs({
-                drug_limit: drugLimit,
-            })}`,
-        ),
-
-    getDrugDiseases: (itemSeq: string) =>
-        request<{ item_seq: string; count: number; items: DrugDiseaseLink[] }>(
-            `/api/v1/drugs/${encodeURIComponent(itemSeq)}/diseases`,
-        ),
-
-    getPillOptions: () => request<PillOptionsResponse>("/api/v1/pills/options"),
-
-    identifyPills: (params: {
-        shape?: string;
-        color?: string;
-        imprint?: string;
-        line?: string;
-        page?: number;
-        size?: number;
-    }) => request<PillIdentifyResponse>(`/api/v1/pills/identify${qs(params)}`),
-
-    checkSafety: (itemSeqs: string[]) =>
-        request<SafetyCheckResponse>("/api/v1/safety/check", {
-            method: "POST",
-            body: JSON.stringify({item_seqs: itemSeqs}),
-        }),
-
-    searchDiseases: (q: string, page = 1, size = 20) =>
-        request<DiseaseSearchResponse>(`/api/v1/diseases/search${qs({q, page, size})}`),
-
-    getDrugsByDisease: (sickCd: string, page = 1, size = 20, cancelName = "정상") =>
-        request<DiseaseDrugsResponse>(
-            `/api/v1/diseases/${encodeURIComponent(sickCd)}/drugs${qs({
-                page,
-                size,
-                cancel_name: cancelName,
-            })}`,
-        ),
-};
+  throw new ApiError({
+    status,
+    code,
+    title,
+    detail,
+    requestId: raw.request_id ?? result.response.headers.get("X-Request-ID") ?? undefined,
+  });
+}

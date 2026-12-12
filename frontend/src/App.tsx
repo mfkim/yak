@@ -1,26 +1,33 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { Layout } from "./components/Layout";
-import { DiseaseSearchPage } from "./pages/DiseaseSearchPage";
-import { DrugDetailPage } from "./pages/DrugDetailPage";
-import { HomePage } from "./pages/HomePage";
-import { PillIdentifyPage } from "./pages/PillIdentifyPage";
-import { SafetyCheckPage } from "./pages/SafetyCheckPage";
-import { SearchPage } from "./pages/SearchPage";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AppShell } from "@/components/layout/AppShell";
+import { ComparePage } from "@/pages/ComparePage";
+import { DiseaseSearchPage } from "@/pages/DiseaseSearchPage";
+import { DrugDetailPage } from "@/pages/DrugDetailPage";
+import { DurCheckPage } from "@/pages/DurCheckPage";
+import { HomePage } from "@/pages/HomePage";
+import { NotFoundPage } from "@/pages/NotFoundPage";
+import { PillIdentPage } from "@/pages/PillIdentPage";
+import { RecallsPage } from "@/pages/RecallsPage";
+import { SearchPage } from "@/pages/SearchPage";
 
-export default function App() {
+export function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<Layout />}>
+        <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
-          <Route path="search" element={<SearchPage />} />
+          <Route path="drugs" element={<SearchPage />} />
           <Route path="drugs/:itemSeq" element={<DrugDetailPage />} />
-          <Route path="pills" element={<PillIdentifyPage />} />
-          <Route path="safety" element={<SafetyCheckPage />} />
+          <Route path="ident" element={<PillIdentPage />} />
+          <Route path="dur" element={<DurCheckPage />} />
+          <Route path="compare" element={<ComparePage />} />
           <Route path="diseases" element={<DiseaseSearchPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="recalls" element={<RecallsPage />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
   );
 }
+
+export default App;

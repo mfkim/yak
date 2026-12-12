@@ -1,321 +1,503 @@
-import { useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckSquare, Filter, RotateCcw, Square, Star } from "lucide-react";
-import { api } from "../api/client";
-import { DrugBadges, DrugPrice, DrugThumb } from "../components/DrugBadges";
-import { PageHeading } from "../components/PageHeading";
-import { SearchBox } from "../components/SearchBox";
-import { useBasketStore } from "../store/useBasketStore";
+import { useSearchParams } from "react-router-dom";
+import { Info, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { apiClient, unwrapApi } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
+import type { DrugSearchQuery } from "@/api/types";
+import { Button } from "@/components/ui/Button";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { Pagination } from "@/components/ui/Pagination";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { CodeLookupBanner } from "@/features/search/CodeLookupBanner";
+import { DrugResultCard } from "@/features/search/DrugResultCard";
+import { cn } from "@/lib/cn";
+import { formatNumber } from "@/lib/format";
 
-const ADDITIVE_PRESETS = ["유당", "타르색소", "파라벤", "벤조산", "아스파탐"];
+type SortKey = NonNullable<DrugSearchQuery["sort"]>;
+type StatusTab = "active" | "inactive" | "all";
+
+const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
+  { value: "relevance", label: "정확도순" },
+  { value: "name_asc", label: "제품명 오름차순" },
+  { value: "name_desc", label: "제품명 내림차순" },
+  { value: "price_asc", label: "약가 낮은순" },
+  { value: "price_desc", label: "약가 높은순" },
+  { value: "permit_date_desc", label: "최신 허가순" },
+];
+
+const FLAG_FILTERS = [
+  { key: "bioeq", label: "생동성 인정" },
+  { key: "monograph", label: "FDA 모노그래프" },
+  { key: "pregnancy", label: "임부금기 DUR" },
+  { key: "recall", label: "활성 회수" },
+  { key: "rare", label: "희귀의약품" },
+  { key: "narcotic", label: "마약류" },
+] as const;
+
+type FlagKey = (typeof FLAG_FILTERS)[number]["key"];
+
+function parseStatusTab(raw: string | null): StatusTab {
+  if (raw === "inactive" || raw === "all") {
+    return raw;
+  }
+  return "active";
+}
+
+function parseSort(raw: string | null): SortKey {
+  if (SORT_OPTIONS.some((o) => o.value === raw)) {
+    return raw as SortKey;
+  }
+  return "relevance";
+}
+
+function parsePositiveInt(raw: string | null, fallback: number): number {
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 1 ? n : fallback;
+}
 
 export function SearchPage() {
-  const [sp, setSp] = useSearchParams();
-  const { toggleBasket, hasInBasket, toggleBookmark, hasBookmark } = useBasketStore();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [trayNotice, setTrayNotice] = useState<string | null>(null);
 
-  const q = sp.get("q") ?? "";
-  const cancelName = sp.get("cancel_name") ?? "정상";
-  const etcOtc = sp.get("etc_otc") ?? "";
-  const payType = sp.get("pay_type") ?? "";
-  const hasMonograph = sp.get("has_monograph") === "true" ? true : undefined;
-  const excludeAdditive = sp.get("exclude_additive") ?? "";
-  const page = Math.max(1, Number(sp.get("page") ?? "1") || 1);
+  const q = searchParams.get("q") ?? "";
+  const mode: "standard" | "smart" =
+    searchParams.get("mode") === "smart" ? "smart" : "standard";
+  const statusTab = parseStatusTab(searchParams.get("status"));
+  const sort = parseSort(searchParams.get("sort"));
+  const etcOtc = searchParams.get("etc_otc") ?? "";
+  const payType = searchParams.get("pay_type") ?? "";
+  const page = parsePositiveInt(searchParams.get("page"), 1);
+  const size = [10, 20, 50].includes(Number(searchParams.get("size")))
+    ? Number(searchParams.get("size"))
+    : 20;
 
-  const updateParam = (patch: Record<string, string | undefined>) => {
-    const next = new URLSearchParams(sp);
-    for (const [k, v] of Object.entries(patch)) {
-      if (!v) next.delete(k);
-      else next.set(k, v);
-    }
-    if (!("page" in patch)) next.delete("page");
-    setSp(next);
+  const isBioeq = searchParams.get("bioeq") === "1";
+  const hasMonograph = searchParams.get("monograph") === "1";
+  const hasPregnancy = searchParams.get("pregnancy") === "1";
+  const hasRecall = searchParams.get("recall") === "1";
+  const isRare = searchParams.get("rare") === "1";
+  const isNarcotic = searchParams.get("narcotic") === "1";
+
+  const flagValues: Record<FlagKey, boolean> = {
+    bioeq: isBioeq,
+    monograph: hasMonograph,
+    pregnancy: hasPregnancy,
+    recall: hasRecall,
+    rare: isRare,
+    narcotic: isNarcotic,
   };
 
-  const { data, isLoading, isFetching } = useQuery({
-    queryKey: ["drugs-search", q, cancelName, etcOtc, payType, hasMonograph, excludeAdditive, page],
-    queryFn: () =>
-      api.searchDrugs({
-        q: q || undefined,
-        cancel_name: cancelName,
-        etc_otc: etcOtc || undefined,
-        pay_type: payType || undefined,
-        has_monograph: hasMonograph,
-        exclude_additive: excludeAdditive || undefined,
-        page,
-        size: 20,
-      }),
-    placeholderData: (prev) => prev,
+  const apiParams: DrugSearchQuery = {
+    q: q.trim() || undefined,
+    mode,
+    etc_otc: etcOtc || undefined,
+    pay_type: payType || undefined,
+    is_active_permit:
+      statusTab === "active" ? true : statusTab === "inactive" ? false : undefined,
+    is_bioeq: isBioeq ? true : undefined,
+    has_monograph: hasMonograph ? true : undefined,
+    has_dur_pregnancy: hasPregnancy ? true : undefined,
+    has_active_recall: hasRecall ? true : undefined,
+    is_rare_drug: isRare ? true : undefined,
+    is_narcotic: isNarcotic ? true : undefined,
+    sort,
+    page,
+    size,
+  };
+
+  const metaQuery = useQuery({
+    queryKey: queryKeys.metaFilters(),
+    staleTime: 10 * 60_000,
+    queryFn: async () =>
+      unwrapApi(await apiClient.GET("/api/v1/meta/filters")).data,
   });
 
-  const pageNumbers = useMemo(() => {
-    const totalPages = data?.meta.total_pages ?? 0;
-    const start = Math.max(1, page - 2);
-    const end = Math.min(totalPages, start + 4);
-    const nums: number[] = [];
-    for (let i = start; i <= end; i += 1) nums.push(i);
-    return nums;
-  }, [data?.meta.total_pages, page]);
+  const searchQuery = useQuery({
+    queryKey: queryKeys.drugs.search(apiParams),
+    placeholderData: (prev) => prev,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs", {
+          params: { query: apiParams },
+        }),
+      ),
+  });
+
+  function updateParams(
+    updates: Record<string, string | null>,
+    { resetPage = true } = {},
+  ) {
+    const next = new URLSearchParams(searchParams);
+    for (const [k, v] of Object.entries(updates)) {
+      if (v === null || v === "") {
+        next.delete(k);
+      } else {
+        next.set(k, v);
+      }
+    }
+    if (resetPage) {
+      next.delete("page");
+    }
+    setSearchParams(next);
+  }
+
+  function resetFilters() {
+    const next = new URLSearchParams();
+    if (q.trim()) {
+      next.set("q", q.trim());
+    }
+    if (mode === "smart") {
+      next.set("mode", "smart");
+    }
+    setSearchParams(next);
+  }
+
+  const etcOptions = metaQuery.data?.options.etc_otc_names ?? [
+    "전문의약품",
+    "일반의약품",
+  ];
+  const payOptions = metaQuery.data?.options.pay_types ?? ["급여", "비급여"];
+
+  const facets = searchQuery.data?.facets;
+  const pagination = searchQuery.data?.pagination;
+  const items = searchQuery.data?.data ?? [];
+
+  const hasActiveFilter =
+    Boolean(etcOtc || payType) ||
+    sort !== "relevance" ||
+    Object.values(flagValues).some(Boolean);
 
   return (
-    <div className="page-stack">
-      <PageHeading
-        icon={Filter}
-        eyebrow="MEDICINE SEARCH"
-        title={q ? `“${q}” 검색 결과` : "의약품 통합검색"}
-        description="의약품명과 성분명으로 찾고, 허가·보험 조건을 조합해 필요한 품목을 좁혀보세요."
-      />
-      <div className="page-panel p-4 sm:p-5">
-        <SearchBox
-          initialValue={q}
-          size="sm"
-          onSubmitQuery={(val) => updateParam({ q: val || undefined })}
-        />
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+      {/* 1. 상단 필터 바 (리뉴얼 드러그인포 스타일) */}
+      <section className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs sm:p-4">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span>정렬기준</span>
+            <select
+              value={sort}
+              onChange={(e) =>
+                updateParams({
+                  sort: e.target.value === "relevance" ? null : e.target.value,
+                })
+              }
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-brand-500 focus:outline-none"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </label>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3.5">
-          <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
-            <Filter className="h-3.5 w-3.5" />
-            필터
-          </span>
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span>전문/일반</span>
+            <select
+              value={etcOtc}
+              onChange={(e) => updateParams({ etc_otc: e.target.value || null })}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-brand-500 focus:outline-none"
+            >
+              <option value="">전체</option>
+              {etcOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </label>
 
-          <select
-            value={etcOtc}
-            onChange={(e) => updateParam({ etc_otc: e.target.value || undefined })}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
-          >
-            <option value="">전문/일반 전체</option>
-            <option value="전문의약품">전문의약품</option>
-            <option value="일반의약품">일반의약품</option>
-          </select>
-
-          <select
-            value={payType}
-            onChange={(e) => updateParam({ pay_type: e.target.value || undefined })}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-blue-500"
-          >
-            <option value="">보험구분 전체</option>
-            <option value="급여">급여</option>
-            <option value="비급여">비급여</option>
-          </select>
-
-          <button
-            type="button"
-            onClick={() => updateParam({ has_monograph: hasMonograph ? undefined : "true" })}
-            className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-              hasMonograph
-                ? "border-violet-300 bg-violet-50 text-violet-700"
-                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-            }`}
-          >
-            FDA 모노그래프 보유만
-          </button>
-
-          <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs">
-            <span className="text-slate-500">첨가제 제외:</span>
-            <input
-              type="text"
-              value={excludeAdditive}
-              onChange={(e) => updateParam({ exclude_additive: e.target.value || undefined })}
-              placeholder="예: 유당"
-              className="w-20 bg-transparent text-slate-800 outline-none"
-            />
-          </div>
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
+            <span>보험구분</span>
+            <select
+              value={payType}
+              onChange={(e) => updateParams({ pay_type: e.target.value || null })}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-brand-500 focus:outline-none"
+            >
+              <option value="">전체</option>
+              {payOptions.map((opt) => (
+                <option key={opt} value={opt}>
+                  {opt}
+                </option>
+              ))}
+            </select>
+          </label>
 
           <button
             type="button"
-            onClick={() => setSp(q ? { q } : {})}
-            className="ml-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+            onClick={resetFilters}
+            disabled={!hasActiveFilter}
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             초기화
           </button>
         </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-slate-400">빠른 첨가제 제외:</span>
-          {ADDITIVE_PRESETS.map((add) => {
-            const active = excludeAdditive === add;
+        {/* 임상/안전 빠른 필터 칩 */}
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
+          <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+            <SlidersHorizontal className="h-3 w-3" />
+            임상 필터
+          </span>
+          {FLAG_FILTERS.map((f) => {
+            const active = flagValues[f.key];
             return (
               <button
-                key={add}
+                key={f.key}
                 type="button"
-                onClick={() => updateParam({ exclude_additive: active ? undefined : add })}
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                aria-pressed={active}
+                onClick={() => updateParams({ [f.key]: active ? null : "1" })}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-medium transition",
                   active
-                    ? "bg-rose-600 text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                }`}
+                    ? "border-brand-500 bg-brand-600 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-600 hover:border-brand-200 hover:bg-brand-50/60 hover:text-brand-700",
+                )}
               >
-                {active ? `✕ ${add} 제외중` : `- ${add}`}
+                {f.label}
               </button>
             );
           })}
         </div>
-      </div>
+      </section>
 
-      {/* 유통 상태 탭 & 총 건수 */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
-        <div className="flex items-center gap-1">
-          {[
-            { key: "정상", label: "유통 중 (정상)" },
-            { key: "ALL", label: "취하·취소 포함 전체" },
-          ].map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => updateParam({ cancel_name: t.key })}
-              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-                cancelName === t.key
-                  ? "bg-blue-600 text-white"
-                  : "text-slate-600 hover:bg-slate-200/70"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-        <div className="text-sm text-slate-500">
-          총{" "}
-          <span className="font-bold text-slate-900">
-            {(data?.meta.total ?? 0).toLocaleString("ko-KR")}
+      {/* 스마트 검색 활성 안내 */}
+      {mode === "smart" && q.trim() && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-4 py-2.5 text-xs text-brand-800">
+          <span className="inline-flex items-center gap-1.5 font-medium">
+            <Sparkles className="h-3.5 w-3.5 text-brand-600" />
+            <strong>&ldquo;{q.trim()}&rdquo;</strong> 스마트 검색 적용 중 — 효능군·ATC 분류·KCD-8
+            연관 상병까지 확장 조회했습니다.
           </span>
-          건 {isFetching && <span className="ml-1 text-xs text-blue-600">갱신 중...</span>}
+          <button
+            type="button"
+            onClick={() => updateParams({ mode: null })}
+            className="font-semibold underline underline-offset-2 hover:text-brand-950"
+          >
+            일반 검색으로 전환
+          </button>
         </div>
+      )}
+
+      {/* 9/13자리 코드 자동 역조회 하이라이트 */}
+      <div className="mt-5">
+        <CodeLookupBanner code={q} />
       </div>
 
-      {/* 검색 결과 리스트 */}
-      {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-          ))}
-        </div>
-      ) : !data || data.items.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white py-16 text-center">
-          <p className="text-base font-semibold text-slate-700">일치하는 의약품이 없습니다.</p>
-          <p className="mt-1 text-sm text-slate-400">
-            검색어를 줄이거나 필터 조건(첨가제 제외·허가상태)을 완화해 보세요.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {data.items.map((drug) => {
-            const inBasket = hasInBasket(drug.item_seq);
-            const bookmarked = hasBookmark(drug.item_seq);
+      {/* 2. 유통 중 / 유통 중지 Facet 탭 (리뉴얼 드러그인포 언더라인 탭) */}
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
+        <div role="tablist" aria-label="유통 상태 분류" className="flex items-center gap-5">
+          {(
+            [
+              {
+                key: "active" as const,
+                label: "유통 중",
+                count: facets?.active_permit,
+              },
+              {
+                key: "inactive" as const,
+                label: "유통 중지",
+                count: facets?.inactive_permit,
+              },
+              {
+                key: "all" as const,
+                label: "전체",
+                count: facets?.total,
+              },
+            ] as const
+          ).map((tab) => {
+            const selected = statusTab === tab.key;
             return (
-              <div
-                key={drug.item_seq}
-                className={`drug-result-card${inBasket ? " is-selected" : ""}`}
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={selected}
+                onClick={() =>
+                  updateParams({ status: tab.key === "active" ? null : tab.key })
+                }
+                className={cn(
+                  "relative -mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-semibold transition",
+                  selected
+                    ? "border-brand-600 text-brand-700"
+                    : "border-transparent text-slate-500 hover:text-slate-800",
+                )}
               >
-                <button
-                  type="button"
-                  onClick={() =>
-                    toggleBasket({
-                      item_seq: drug.item_seq,
-                      item_name: drug.item_name,
-                      entp_name: drug.entp_name,
-                      etc_otc_code: drug.etc_otc_code,
-                      item_image: drug.item_image,
-                    })
-                  }
-                  className="basket-toggle"
-                  aria-label={inBasket ? "안전성 점검함에서 제거" : "안전성 점검함에 추가"}
-                  title="다제 안전성 점검함에 담기"
-                >
-                  {inBasket ? (
-                    <CheckSquare className="h-5 w-5 text-blue-600" />
-                  ) : (
-                    <Square className="h-5 w-5" />
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-xs font-bold",
+                    selected
+                      ? "bg-brand-50 text-brand-700"
+                      : "bg-slate-100 text-slate-500",
                   )}
-                </button>
-
-                <Link
-                  to={`/drugs/${drug.item_seq}`}
-                  className="drug-result-link"
                 >
-                  <DrugThumb src={drug.item_image} alt={drug.item_name} size="md" />
-                  <div className="drug-result-copy">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="drug-result-name">
-                        {drug.item_name}
-                      </h2>
-                      <span className="drug-result-maker">{drug.entp_name}</span>
-                    </div>
-
-                    <p className="drug-result-ingredient">
-                      {drug.hira_ingr_summary || drug.main_ingr_eng || "주성분 정보 상세 확인"}
-                    </p>
-
-                    <div className="drug-result-meta">
-                      <span>품목코드 {drug.item_seq}</span>
-                      {drug.edi_code && <span>보험코드 {drug.edi_code}</span>}
-                      {drug.atc_code && <span>{drug.atc_code}</span>}
-                    </div>
-
-                    <DrugBadges drug={drug} />
-                  </div>
-                  <DrugPrice price={drug.max_price} payType={drug.pay_type} />
-                </Link>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    toggleBookmark({
-                      item_seq: drug.item_seq,
-                      item_name: drug.item_name,
-                      entp_name: drug.entp_name,
-                      etc_otc_code: drug.etc_otc_code,
-                      item_image: drug.item_image,
-                    })
-                  }
-                  className="bookmark-toggle"
-                  aria-label={bookmarked ? "즐겨찾기 해제" : "즐겨찾기에 추가"}
-                >
-                  <Star
-                    className={`h-5 w-5 ${bookmarked ? "fill-amber-400 text-amber-400" : ""}`}
-                  />
-                </button>
-              </div>
+                  {tab.count !== undefined ? formatNumber(tab.count) : "…"}
+                </span>
+              </button>
             );
           })}
         </div>
-      )}
 
-      {/* 페이지네이션 */}
-      {data && data.meta.total_pages > 1 && (
-        <div className="flex items-center justify-center gap-1.5 pt-2">
+        <p className="pb-2.5 text-xs text-slate-400">
+          좌측 체크박스로 다제 DUR 점검함에 담을 수 있습니다
+        </p>
+      </div>
+
+      {/* 트레이 한도 안내 토스트 */}
+      {trayNotice && (
+        <div className="mt-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
+          <span>{trayNotice}</span>
           <button
             type="button"
-            disabled={page <= 1}
-            onClick={() => updateParam({ page: String(page - 1) })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 disabled:opacity-40"
+            onClick={() => setTrayNotice(null)}
+            className="font-semibold underline"
           >
-            이전
-          </button>
-          {pageNumbers.map((num) => (
-            <button
-              key={num}
-              type="button"
-              onClick={() => updateParam({ page: String(num) })}
-              className={`h-8 w-8 rounded-lg text-xs font-semibold ${
-                num === page
-                  ? "bg-blue-600 text-white"
-                  : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-              }`}
-            >
-              {num}
-            </button>
-          ))}
-          <button
-            type="button"
-            disabled={page >= data.meta.total_pages}
-            onClick={() => updateParam({ page: String(page + 1) })}
-            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 disabled:opacity-40"
-          >
-            다음
+            닫기
           </button>
         </div>
       )}
+
+      {/* 3. 검색 결과 본문 */}
+      <div className="mt-4">
+        {searchQuery.isError ? (
+          <ErrorBanner
+            error={searchQuery.error}
+            onRetry={() => void searchQuery.refetch()}
+          />
+        ) : searchQuery.isPending ? (
+          <div className="space-y-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4"
+              >
+                <Skeleton className="h-5 w-5 rounded-md" />
+                <Skeleton className="h-16 w-24 rounded-xl" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-5 w-1/2" />
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-4 w-1/3" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            title={
+              q.trim()
+                ? `"${q.trim()}"에 일치하는 의약품이 없습니다`
+                : "조건에 맞는 의약품이 없습니다"
+            }
+            description={
+              statusTab === "active" && (facets?.inactive_permit ?? 0) > 0
+                ? `현재 유통 중인 품목은 없지만, 유통 중지 품목 ${formatNumber(facets?.inactive_permit)}건이 존재합니다.`
+                : "검색어 철자를 확인하거나 스마트 검색 모드(질환명·효능군 확장)를 켜서 다시 시도해 보세요."
+            }
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {statusTab === "active" && (facets?.inactive_permit ?? 0) > 0 && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => updateParams({ status: "inactive" })}
+                  >
+                    유통 중지 {formatNumber(facets?.inactive_permit)}건 보기
+                  </Button>
+                )}
+                {mode === "standard" && q.trim() && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => updateParams({ mode: "smart" })}
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-brand-600" />
+                    스마트 검색으로 확장
+                  </Button>
+                )}
+                {hasActiveFilter && (
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>
+                    필터 초기화
+                  </Button>
+                )}
+              </div>
+            }
+          />
+        ) : (
+          <div
+            className={cn(
+              "space-y-3 transition-opacity",
+              searchQuery.isFetching && "opacity-70",
+            )}
+          >
+            {items.map((drug) => (
+              <DrugResultCard
+                key={drug.item_seq}
+                drug={drug}
+                onTrayNotice={setTrayNotice}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 4. 페이지네이션 + 페이지당 건수 선택 */}
+      {pagination && pagination.total > 0 && (
+        <div className="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <p className="text-xs text-slate-500">
+            총 <strong className="text-slate-800">{formatNumber(pagination.total)}</strong>건
+            중{" "}
+            <strong>
+              {pagination.page} / {pagination.total_pages}
+            </strong>
+            페이지
+          </p>
+
+          <Pagination
+            page={pagination.page}
+            totalPages={pagination.total_pages}
+            onChange={(nextPage) =>
+              updateParams({ page: String(nextPage) }, { resetPage: false })
+            }
+          />
+
+          <select
+            aria-label="페이지당 표시 건수"
+            value={size}
+            onChange={(e) => updateParams({ size: e.target.value })}
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
+          >
+            <option value={10}>10개씩</option>
+            <option value={20}>20개씩</option>
+            <option value={50}>50개씩</option>
+          </select>
+        </div>
+      )}
+
+      {/* 5. 하단 검색 안내 박스 (리뉴얼 드러그인포 동일 스타일) */}
+      <aside className="mt-8 rounded-2xl border border-line bg-slate-50/90 p-5 text-xs leading-relaxed text-slate-500">
+        <p className="flex items-center gap-1.5 font-semibold text-slate-700">
+          <Info className="h-4 w-4 text-slate-400" />
+          검색 안내
+        </p>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>
+            약품명, 영문명, 주성분, 업체명뿐만 아니라 9자리 보험코드(EDI)와 13자리
+            표준바코드(KD)로도 바로 검색할 수 있습니다.
+          </li>
+          <li>
+            <strong>스마트 검색</strong>을 켜면 &ldquo;고지혈증&rdquo;, &ldquo;고혈압&rdquo;,
+            &ldquo;당뇨&rdquo; 등 질환명과 효능군·ATC 분류까지 함께 조회됩니다.
+          </li>
+          <li>
+            유통 여부와 급여·약가 정보는 식약처·심평원·KPIS 최신 공공데이터를 기반으로
+            제공됩니다.
+          </li>
+        </ul>
+      </aside>
     </div>
   );
 }

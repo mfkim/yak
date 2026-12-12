@@ -1,0 +1,225 @@
+import { useQuery } from "@tanstack/react-query";
+import { AlertOctagon, CheckCircle2, ShieldCheck } from "lucide-react";
+import { apiClient, unwrapApi } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
+import type { DrugDetail } from "@/api/types";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { formatDate, formatPrice } from "@/lib/format";
+
+interface SpecialRecallTabProps {
+  detail: DrugDetail;
+}
+
+export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
+  const f = detail.special_flags;
+
+  const recallsQuery = useQuery({
+    queryKey: queryKeys.drugs.recalls(detail.item_seq),
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}/recalls", {
+          params: { path: { item_seq: detail.item_seq } },
+        }),
+      ).data,
+  });
+
+  const rows: ReadonlyArray<{
+    label: string;
+    active: boolean;
+    value: string;
+    tone: "emerald" | "amber" | "rose" | "violet" | "blue";
+  }> = [
+    {
+      label: "생물학적동등성(생동성)",
+      active: f.is_bioeq,
+      value: f.is_bioeq
+        ? `인정${f.bioeq_notice_date ? ` (고시 ${formatDate(f.bioeq_notice_date)})` : ""}`
+        : "해당 없음",
+      tone: "emerald",
+    },
+    {
+      label: "대조약 지정",
+      active: f.is_comp_drug,
+      value: f.is_comp_drug
+        ? `${f.comp_drug_type ?? "대조약"}${f.comp_notice_date ? ` (${formatDate(f.comp_notice_date)})` : ""}`
+        : "해당 없음",
+      tone: "violet",
+    },
+    {
+      label: "대체조제 가능 구분",
+      active: Boolean(f.subst_possible_type),
+      value: f.subst_possible_type ?? "해당 없음",
+      tone: "blue",
+    },
+    {
+      label: "안전상비의약품",
+      active: f.is_safety_otc,
+      value: f.is_safety_otc ? "편의점 판매 가능 지정" : "해당 없음",
+      tone: "emerald",
+    },
+    {
+      label: "특수의약품 지정",
+      active: f.is_special_drug,
+      value: f.is_special_drug ? "지정 품목" : "해당 없음",
+      tone: "blue",
+    },
+    {
+      label: "희귀의약품",
+      active: f.is_rare_drug,
+      value: f.is_rare_drug ? "희귀의약품 지정" : "해당 없음",
+      tone: "amber",
+    },
+    {
+      label: "마약류 · 향정신성",
+      active: f.is_narcotic,
+      value: f.is_narcotic ? (f.narcotic_kind ?? "마약류 지정") : "해당 없음",
+      tone: "rose",
+    },
+    {
+      label: "신약 지정",
+      active: f.is_new_drug,
+      value: f.is_new_drug ? (f.new_drug_class ?? "신약") : "해당 없음",
+      tone: "violet",
+    },
+    {
+      label: "퇴장방지의약품",
+      active: Boolean(f.low_price_ess_type),
+      value: f.low_price_ess_type
+        ? `${f.low_price_ess_type}${f.low_price_ess_add_price ? ` (가산 ${formatPrice(f.low_price_ess_add_price)})` : ""}`
+        : "해당 없음",
+      tone: "blue",
+    },
+    {
+      label: "수입 의약품 여부",
+      active: f.is_imported,
+      value: f.is_imported ? "수입 품목" : "국내 제조",
+      tone: "blue",
+    },
+    {
+      label: "재심사 대상",
+      active: Boolean(f.reexam_target),
+      value: f.reexam_target
+        ? `${f.reexam_target}${f.reexam_period ? ` (${f.reexam_period})` : ""}`
+        : "해당 없음",
+      tone: "amber",
+    },
+    {
+      label: "의약품 자료보호기간",
+      active: Boolean(f.data_protect_start_date || f.data_protect_end_date),
+      value:
+        f.data_protect_start_date || f.data_protect_end_date
+          ? `${formatDate(f.data_protect_start_date)} ~ ${formatDate(f.data_protect_end_date)}`
+          : "해당 없음",
+      tone: "amber",
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* 1. 특수의약품 지정 현황 */}
+      <Card>
+        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <CheckCircle2 className="h-4 w-4 text-brand-600" />
+          특수의약품 · 허가 지정 정보
+        </h3>
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {rows.map((r) => (
+            <div
+              key={r.label}
+              className="flex flex-col justify-between rounded-xl border border-line bg-slate-50/60 p-3.5"
+            >
+              <span className="text-xs font-medium text-slate-500">
+                {r.label}
+              </span>
+              <div className="mt-2">
+                {r.active ? (
+                  <Badge variant={r.tone}>{r.value}</Badge>
+                ) : (
+                  <span className="text-xs font-medium text-slate-400">
+                    {r.value}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* 2. 위해의약품 회수·판매중지 이력 */}
+      <Card>
+        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+          <AlertOctagon className="h-4 w-4 text-rose-600" />
+          위해의약품 회수 · 판매중지 이력
+        </h3>
+
+        <div className="mt-4">
+          {recallsQuery.isError ? (
+            <ErrorBanner
+              error={recallsQuery.error}
+              onRetry={() => void recallsQuery.refetch()}
+            />
+          ) : recallsQuery.isPending ? (
+            <Skeleton className="h-28 w-full rounded-xl" />
+          ) : !recallsQuery.data || recallsQuery.data.items.length === 0 ? (
+            <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50/70 px-4 py-3.5 text-sm font-medium text-emerald-800">
+              <ShieldCheck className="h-5 w-5 text-emerald-600" />
+              등록된 회수·판매중지 이력이 없습니다.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {recallsQuery.data.items.map((rec) => (
+                <div
+                  key={rec.recall_key}
+                  className="rounded-xl border border-rose-200 bg-rose-50/40 p-4 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={rec.is_active ? "rose" : "slate"}>
+                        {rec.is_active ? "진행 중(활성)" : "공개 종료"}
+                      </Badge>
+                      <span className="font-bold text-slate-900">
+                        {rec.recall_reason ?? "회수·판매중지"}
+                      </span>
+                    </div>
+                    <span className="font-mono text-slate-500">
+                      명령일 {formatDate(rec.command_date)}
+                      {rec.open_end_date
+                        ? ` ~ ${formatDate(rec.open_end_date)}`
+                        : ""}
+                    </span>
+                  </div>
+                  <dl className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                    <div>
+                      <dt className="text-slate-400">제조번호(Lot)</dt>
+                      <dd className="mt-0.5 break-all font-mono text-slate-800">
+                        {rec.lot_no ?? "-"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">사용기한</dt>
+                      <dd className="mt-0.5 text-slate-800">
+                        {rec.shelf_life_raw ?? "-"}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-slate-400">포장단위</dt>
+                      <dd className="mt-0.5 text-slate-800">
+                        {rec.package_unit ?? "-"}
+                      </dd>
+                    </div>
+                  </dl>
+                  {rec.remark && (
+                    <p className="mt-2 text-slate-600">비고: {rec.remark}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
