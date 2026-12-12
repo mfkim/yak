@@ -47,6 +47,12 @@ EXT_TABLES: tuple[str, ...] = (
     "ext_ingr_monographs",
 )
 
+NEDRUG_TABLES: tuple[str, ...] = (
+    "nedrug_item_enrichment",
+    "nedrug_production_records",
+    "nedrug_change_history",
+)
+
 CORE_TABLES: tuple[str, ...] = (
     "drug_sections",
     "drug_ingredients",
@@ -80,6 +86,11 @@ def print_status() -> None:
             (f"src — MFDS ({len(MFDS_TABLES)}종)", "src", MFDS_TABLES),
             (f"src — HIRA / KPIS ({len(HIRA_KPIS_TABLES)}종)", "src", HIRA_KPIS_TABLES),
             (f"src — External ({len(EXT_TABLES)}종)", "src", EXT_TABLES),
+            (
+                f"src — Nedrug Enrichment ({len(NEDRUG_TABLES)}종)",
+                "src",
+                NEDRUG_TABLES,
+            ),
             (f"core — Derived ({len(CORE_TABLES)}종)", "core", CORE_TABLES),
             (f"ops — Audit & Watermark ({len(OPS_TABLES)}종)", "ops", OPS_TABLES),
             (
