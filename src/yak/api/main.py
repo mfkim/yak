@@ -1,97 +1,86 @@
 from __future__ import annotations
 
-import os
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from urllib.parse import quote_plus
 
-from fastapi import FastAPI, Request, Response, status
-from redis import Redis
-from sqlalchemy import create_engine, text
-from sqlalchemy.engine import Engine
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
-
-def _build_api_db_url() -> str:
-    host = os.getenv("API_DB_HOST", "localhost")
-    port = os.getenv("API_DB_PORT", "5432")
-    name = os.getenv("API_DB_NAME", "yak")
-    user = quote_plus(os.getenv("API_DB_USER", "yak_api"))
-    password = quote_plus(os.getenv("API_DB_PASSWORD", ""))
-    return f"postgresql+psycopg://{user}:{password}@{host}:{port}/{name}"
+from yak.api.core.cache import CacheClient
+from yak.api.core.config import ApiSettings, get_api_settings
+from yak.api.core.database import create_api_engine
+from yak.api.core.exceptions import register_exception_handlers
+from yak.api.core.middleware import RequestContextMiddleware
+from yak.api.routers.system import router as system_router
+from yak.api.routers.v1.router import api_v1_router
 
 
-def _build_redis_client() -> Redis:
-    return Redis(
-        host=os.getenv("REDIS_HOST", "localhost"),
-        port=int(os.getenv("REDIS_PORT", "6379")),
-        password=os.getenv("REDIS_PASSWORD") or None,
-        db=0,
-        decode_responses=True,
-        socket_connect_timeout=2.0,
-        socket_timeout=2.0,
-    )
+def _configure_logging() -> None:
+    root_logger = logging.getLogger("yak.api")
+    if not root_logger.handlers:
+        handler = logging.StreamHandler()
+        handler.setFormatter(
+            logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s")
+        )
+        root_logger.addHandler(handler)
+    root_logger.setLevel(logging.INFO)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine: Engine = create_engine(
-        _build_api_db_url(),
-        pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=20,
-    )
-    redis_client = _build_redis_client()
-    app.state.db_engine = engine
-    app.state.redis = redis_client
-    try:
-        yield
-    finally:
-        redis_client.close()
-        engine.dispose()
+def create_app(settings: ApiSettings | None = None) -> FastAPI:
+    """FastAPI 앱 팩토리 (테스트·운영 공용)."""
+    cfg = settings or get_api_settings()
+    _configure_logging()
 
-
-app = FastAPI(
-    title="yak v3 Drug Information API",
-    version="0.1.0",
-    lifespan=lifespan,
-)
-
-
-@app.get("/healthz", tags=["system"])
-def healthz() -> dict[str, str]:
-    """컨테이너 생존 확인 (외부 의존성 호출 없음)."""
-    return {"status": "ok"}
-
-
-@app.get("/readyz", tags=["system"])
-def readyz(request: Request, response: Response) -> dict[str, object]:
-    """PostgreSQL(yak_api · gold 읽기 전용) 및 Redis 연결 상태 확인."""
-    checks: dict[str, str] = {}
-    ok = True
-
-    try:
-        engine: Engine = request.app.state.db_engine
-        with engine.connect() as conn:
-            conn.execute(text("SELECT 1 FROM gold.v_drug_master LIMIT 1")).scalar_one()
-        checks["postgres"] = "ok"
-    except Exception as exc:  # noqa: BLE001
-        checks["postgres"] = f"error: {type(exc).__name__}"
-        ok = False
-
-    try:
-        redis_client: Redis = request.app.state.redis
-        if redis_client.ping():
-            checks["redis"] = "ok"
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if getattr(app.state, "db_engine", None) is None:
+            app.state.db_engine = create_api_engine(cfg)
+            owns_engine = True
         else:
-            checks["redis"] = "error: no pong"
-            ok = False
-    except Exception as exc:  # noqa: BLE001
-        checks["redis"] = f"error: {type(exc).__name__}"
-        ok = False
+            owns_engine = False
 
-    if not ok:
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-    return {
-        "status": "ready" if ok else "degraded",
-        "checks": checks,
-    }
+        if getattr(app.state, "cache", None) is None:
+            app.state.cache = CacheClient.from_settings(cfg)
+            owns_cache = True
+        else:
+            owns_cache = False
+
+        try:
+            yield
+        finally:
+            if owns_cache:
+                app.state.cache.close()
+            if owns_engine:
+                app.state.db_engine.dispose()
+
+    app = FastAPI(
+        title=cfg.app_name,
+        version=cfg.app_version,
+        description="yak v3 의약품 정보 플랫폼 Read-Only API (gold 18개 서빙 뷰 기반)",
+        lifespan=lifespan,
+        docs_url="/docs" if cfg.is_dev else None,
+        redoc_url="/redoc" if cfg.is_dev else None,
+        openapi_url="/openapi.json" if cfg.is_dev else None,
+    )
+    app.state.settings = cfg
+
+    # 미들웨어 순서: 바깥쪽 RequestContext -> 안쪽 CORS
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(cfg.cors_origins),
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-ID", "X-Process-Time-Ms", "X-Cache"],
+    )
+    app.add_middleware(RequestContextMiddleware)
+
+    register_exception_handlers(app, is_dev=cfg.is_dev)
+
+    app.include_router(system_router)
+    app.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
+    return app
+
+
+app = create_app()
