@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
+import { DrugDetailPage } from "@/pages/DrugDetailPage";
 import { HomePage } from "@/pages/HomePage";
 import { PlaceholderPage } from "@/pages/PlaceholderPage";
 import { SearchPage } from "@/pages/SearchPage";
@@ -11,16 +12,7 @@ export function App() {
         <Route element={<AppShell />}>
           <Route index element={<HomePage />} />
           <Route path="drugs" element={<SearchPage />} />
-          <Route
-            path="drugs/:itemSeq"
-            element={
-              <PlaceholderPage
-                milestone="Milestone F3"
-                title="의약품 상세 정보"
-                description="6개 세그먼트 탭과 하단 대체가능 의약품(2탭·절감액) 화면이 구성됩니다."
-              />
-            }
-          />
+          <Route path="drugs/:itemSeq" element={<DrugDetailPage />} />
           <Route
             path="ident"
             element={
