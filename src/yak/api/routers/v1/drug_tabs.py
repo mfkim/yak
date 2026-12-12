@@ -1,0 +1,295 @@
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Path, Query, Request, Response
+from sqlalchemy.engine import Connection
+
+from yak.api.core.cache import CacheClient, get_cache
+from yak.api.core.database import get_db_conn
+from yak.api.schemas.common import ApiResponse, ResponseMeta
+from yak.api.schemas.drug_tabs import (
+    DrugAlternativesResponse,
+    DrugDiseasesResponse,
+    DrugMonographsResponse,
+    DrugOrganDosingResponse,
+    DrugPackagesResponse,
+    DrugPriceHistoryResponse,
+    DrugSectionsResponse,
+)
+from yak.api.schemas.dur import DrugDurComboDrugsResponse, DrugDurResponse
+from yak.api.schemas.recall import DrugRecallsResponse
+from yak.api.services import drug_tabs_service, dur_service, recall_service
+
+router = APIRouter(prefix="/drugs", tags=["drugs"])
+
+
+def _build_meta(request: Request, response: Response, *, cached: bool) -> ResponseMeta:
+    if request.app.state.settings.is_dev:
+        response.headers["X-Cache"] = "HIT" if cached else "MISS"
+    return ResponseMeta(
+        request_id=str(getattr(request.state, "request_id", "unknown")),
+        cached=cached,
+    )
+
+
+@router.get(
+    "/{item_seq}/sections",
+    response_model=ApiResponse[DrugSectionsResponse],
+    summary="허가 원문 구조화 문단 조회 (EE/UD/NB/PN)",
+)
+def get_drug_sections(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    doc_type: Annotated[
+        Literal["EE", "UD", "NB", "PN"] | None,
+        Query(description="문서 유형 필터 (EE=효능, UD=용법, NB=주의, PN=전문가)"),
+    ] = None,
+    organ_only: Annotated[
+        bool, Query(description="신장애·간장애 관련 문단만 필터")
+    ] = False,
+) -> ApiResponse[DrugSectionsResponse]:
+    data, cached = drug_tabs_service.get_drug_sections(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        item_seq=item_seq,
+        doc_type=doc_type,
+        organ_only=organ_only,
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/organ-dosing",
+    response_model=ApiResponse[DrugOrganDosingResponse],
+    summary="신장애·간장애 투여 주의 발췌 (+ FDA 특수환자군 참고)",
+)
+def get_drug_organ_dosing(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+) -> ApiResponse[DrugOrganDosingResponse]:
+    data, cached = drug_tabs_service.get_drug_organ_dosing(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/packages",
+    response_model=ApiResponse[DrugPackagesResponse],
+    summary="포장별 표준바코드 · 보험코드 · 급여/약가 목록 조회",
+)
+def get_drug_packages(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+) -> ApiResponse[DrugPackagesResponse]:
+    data, cached = drug_tabs_service.get_drug_packages(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/price-history",
+    response_model=ApiResponse[DrugPriceHistoryResponse],
+    summary="보험코드별 약가·급여 SCD Type 2 변동 시계열 (+ 직전 대비 증감)",
+)
+def get_drug_price_history(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    edi_code: Annotated[
+        str | None, Query(max_length=20, description="특정 보험코드 필터")
+    ] = None,
+) -> ApiResponse[DrugPriceHistoryResponse]:
+    data, cached = drug_tabs_service.get_drug_price_history(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        item_seq=item_seq,
+        edi_code=edi_code,
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/alternatives",
+    response_model=DrugAlternativesResponse,
+    summary="대체가능 의약품 (동일성분 / 동일약효 2탭 · 절감액 · 페이징)",
+)
+def get_drug_alternatives(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    group: Annotated[
+        Literal["same_ingredient", "same_efficacy", "all"],
+        Query(description="same_ingredient=동일성분, same_efficacy=동일약효, all=전체"),
+    ] = "same_ingredient",
+    sort: Annotated[
+        Literal["default", "price_asc", "price_desc", "bioeq_first", "name_asc"],
+        Query(description="정렬 기준"),
+    ] = "default",
+    page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
+    size: Annotated[int, Query(ge=1, le=50, description="페이지당 건수 (최대 50)")] = 20,
+) -> DrugAlternativesResponse:
+    items, counts, pagination, cached = drug_tabs_service.get_drug_alternatives(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        item_seq=item_seq,
+        group=group,
+        sort=sort,
+        page=page,
+        size=size,
+    )
+    return DrugAlternativesResponse(
+        data=items,
+        counts=counts,
+        pagination=pagination,
+        meta=_build_meta(request, response, cached=cached),
+    )
+
+
+@router.get(
+    "/{item_seq}/dur",
+    response_model=ApiResponse[DrugDurResponse],
+    summary="품목 DUR 7종 상세 규칙 + 병용금기 상대 성분 요약",
+)
+def get_drug_dur(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+) -> ApiResponse[DrugDurResponse]:
+    data, cached = dur_service.get_drug_dur(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/dur/combo-drugs",
+    response_model=DrugDurComboDrugsResponse,
+    summary="병용금기 상대 성분에 해당하는 실제 국내 의약품 목록",
+)
+def get_drug_dur_combo_drugs(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    target_ingr_code: Annotated[
+        str | None, Query(max_length=20, description="병용금기 상대 성분코드 필터")
+    ] = None,
+    q: Annotated[
+        str | None, Query(max_length=80, description="결과 내 제품명·성분명·업체명 검색")
+    ] = None,
+    page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
+    size: Annotated[int, Query(ge=1, le=50, description="페이지당 건수 (최대 50)")] = 20,
+) -> DrugDurComboDrugsResponse:
+    items, pagination, cached = dur_service.get_drug_dur_combo_drugs(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        item_seq=item_seq,
+        target_ingr_code=target_ingr_code,
+        q=q,
+        page=page,
+        size=size,
+    )
+    return DrugDurComboDrugsResponse(
+        data=items,
+        pagination=pagination,
+        meta=_build_meta(request, response, cached=cached),
+    )
+
+
+@router.get(
+    "/{item_seq}/diseases",
+    response_model=DrugDiseasesResponse,
+    summary="KCD-8 연관 상병코드 (결과 내 재검색 + 페이징)",
+)
+def get_drug_diseases(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    q: Annotated[
+        str | None, Query(max_length=80, description="결과 내 재검색 (상병코드/상병명)")
+    ] = None,
+    page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
+    size: Annotated[int, Query(ge=1, le=100, description="페이지당 건수 (최대 100)")] = 20,
+) -> DrugDiseasesResponse:
+    items, pagination, cached = drug_tabs_service.get_drug_diseases(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        item_seq=item_seq,
+        q=q,
+        page=page,
+        size=size,
+    )
+    return DrugDiseasesResponse(
+        data=items,
+        pagination=pagination,
+        meta=_build_meta(request, response, cached=cached),
+    )
+
+
+@router.get(
+    "/{item_seq}/recalls",
+    response_model=ApiResponse[DrugRecallsResponse],
+    summary="품목별 위해의약품 회수·판매중지 이력 조회",
+)
+def get_drug_recalls(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+) -> ApiResponse[DrugRecallsResponse]:
+    data, cached = recall_service.get_drug_recalls(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/monographs",
+    response_model=ApiResponse[DrugMonographsResponse],
+    summary="해외 FDA 19섹션 모노그래프 + 국문 요약 + 법적 출처 고지",
+)
+def get_drug_monographs(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    summary_only: Annotated[
+        bool, Query(description="true 시 국문 요약·핵심 메타만 경량 반환")
+    ] = False,
+) -> ApiResponse[DrugMonographsResponse]:
+    data, cached = drug_tabs_service.get_drug_monographs(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        item_seq=item_seq,
+        summary_only=summary_only,
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
