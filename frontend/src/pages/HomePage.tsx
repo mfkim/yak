@@ -1,118 +1,98 @@
-import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Pill, ShieldCheck, Stethoscope } from "lucide-react";
-import { api } from "../api/client";
-import { SearchBox } from "../components/SearchBox";
-
-const SAMPLE_QUERIES = ["타이레놀", "아세트아미노펜", "이부프로펜", "아스피린"];
-
-const FEATURES = [
-  {
-    to: "/pills",
-    title: "낱알 식별",
-    desc: "모양, 색상, 각인으로 약을 찾아보세요.",
-    icon: Pill,
-  },
-  {
-    to: "/safety",
-    title: "복용 안전성 점검",
-    desc: "함께 복용하는 약의 주의 정보를 확인하세요.",
-    icon: ShieldCheck,
-  },
-  {
-    to: "/diseases",
-    title: "질환으로 의약품 찾기",
-    desc: "질환명이나 상병코드로 허가 의약품을 검색하세요.",
-    icon: Stethoscope,
-  },
-];
+import { Link } from "react-router-dom";
+import { apiClient, unwrapApi } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
+import { YakLogo } from "@/components/layout/YakLogo";
+import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { Skeleton } from "@/components/ui/Skeleton";
+import { formatDate, formatNumber } from "@/lib/format";
 
 export function HomePage() {
-  const navigate = useNavigate();
-  const { data: health } = useQuery({
-    queryKey: ["health"],
-    queryFn: api.health,
-    staleTime: 300_000,
+  const metaQuery = useQuery({
+    queryKey: queryKeys.metaFilters(),
+    queryFn: async () =>
+      unwrapApi(await apiClient.GET("/api/v1/meta/filters")).data,
   });
 
   return (
-    <div className="home-page">
-      <section className="home-hero">
-        <div className="home-hero-copy">
-          <div className="home-eyebrow">
-            <span className="status-dot" />
-            의약품 정보를 더 쉽고 정확하게
-            {health && <span className="catalog-count">{health.drugs.toLocaleString("ko-KR")}개 품목</span>}
-          </div>
-          <h1>
-            약에 대한 모든 정보,
-            <br />
-            <span>한 곳에서 정확하게.</span>
-          </h1>
-          <p className="home-intro">
-            의약품을 검색하고, 성분과 허가 정보를 확인하고,
-            <br className="desktop-break" /> 함께 복용하는 약의 안전성까지 살펴보세요.
-          </p>
+    <section className="hero-radial-bg pb-16 pt-16 sm:pt-24">
+      <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
+        <YakLogo size="lg" className="justify-center" />
+        <p className="mt-5 text-xl font-bold tracking-tight text-slate-800 sm:text-2xl">
+          의약품 검색과 임상 안전 정보를 더 빠르고 정확하게
+        </p>
 
-          <div className="home-search">
-            <SearchBox size="lg" placeholder="의약품명, 성분명으로 검색" />
-          </div>
+        <Card className="mt-8 text-left shadow-[var(--shadow-search)]">
+          {metaQuery.isPending && (
+            <div className="space-y-3">
+              <Skeleton className="h-5 w-48" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          )}
 
-          <div className="home-quick-search">
-            <span className="quick-search-label">빠른 검색</span>
-            {SAMPLE_QUERIES.map((term) => (
-              <button
-                key={term}
-                type="button"
-                onClick={() => navigate(`/search?q=${encodeURIComponent(term)}`)}
-                className="quick-search-chip"
-              >
-                {term}
-              </button>
-            ))}
-          </div>
-        </div>
+          {metaQuery.isError && (
+            <ErrorBanner
+              error={metaQuery.error}
+              onRetry={() => void metaQuery.refetch()}
+            />
+          )}
 
-      </section>
+          {metaQuery.data && (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-semibold text-slate-700">
+                  실시간 공공 의약품 DB 연동 완료
+                </p>
+                <Badge variant="blue">
+                  최신 변경일 {formatDate(metaQuery.data.latest_change_date)}
+                </Badge>
+              </div>
 
-      <section className="home-tools" aria-labelledby="features-heading">
-        <div className="section-heading">
-          <div>
-            <p className="section-eyebrow">둘러보기</p>
-            <h2 id="features-heading">필요한 도구를 바로 시작하세요</h2>
-            <p>원하는 정보에 맞는 기능을 선택해 보세요.</p>
-          </div>
-        </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs text-slate-500">전체 품목</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {formatNumber(metaQuery.data.counts.total_drugs)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-blue-50/70 p-3">
+                  <p className="text-xs text-blue-700">유통 중</p>
+                  <p className="mt-1 text-lg font-bold text-blue-800">
+                    {formatNumber(metaQuery.data.counts.active_permits)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-slate-50 p-3">
+                  <p className="text-xs text-slate-500">낱알 식별</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900">
+                    {formatNumber(metaQuery.data.counts.with_pill_ident)}
+                  </p>
+                </div>
+                <div className="rounded-xl bg-emerald-50/70 p-3">
+                  <p className="text-xs text-emerald-700">FDA 모노그래프</p>
+                  <p className="mt-1 text-lg font-bold text-emerald-800">
+                    {formatNumber(metaQuery.data.counts.with_monograph)}
+                  </p>
+                </div>
+              </div>
 
-        <div className="home-feature-grid">
-          {FEATURES.map(({ to, title, desc, icon: Icon }) => (
-            <Link
-              key={to}
-              to={to}
-              className="home-feature-card"
-            >
-              <span className="feature-icon">
-                <Icon className="h-5 w-5" strokeWidth={1.8} aria-hidden="true" />
-              </span>
-              <span className="feature-copy">
-                <strong>{title}</strong>
-                <span>{desc}</span>
-              </span>
-              <ArrowRight className="feature-arrow" aria-hidden="true" />
-            </Link>
-          ))}
-        </div>
-
-        <div className="home-extra-link">
-          <Link
-            to="/search?has_monograph=true"
-            className="inline-flex items-center gap-1.5"
-          >
-            FDA 임상약리 정보가 있는 의약품 살펴보기
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
-        </div>
-      </section>
-    </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-xs font-medium text-slate-400">예시 검색어</span>
+                {metaQuery.data.suggested_queries.map((kw) => (
+                  <Link
+                    key={kw}
+                    to={`/drugs?q=${encodeURIComponent(kw)}`}
+                    className="rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-100"
+                  >
+                    {kw}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+    </section>
   );
 }
