@@ -43,6 +43,8 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
       TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command:
       [
         "sh",

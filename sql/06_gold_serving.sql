@@ -1,11 +1,11 @@
 -- =============================================================================
--- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 4 + 서빙 뷰 18)
+-- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 5 + 서빙 뷰 18)
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+ (pg_trgm 확장 필수)
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/06_gold_serving.sql
 --
 -- ※ 일상 운영 갱신(`yak refresh`) 순서 (무중단 REFRESH CONCURRENTLY):
---    Step 1 (독립) : gold.mv_drug_master, gold.mv_drug_dur_combo
+--    Step 1 (독립) : gold.mv_drug_master, gold.mv_drug_dur_combo, gold.mv_drug_code_packages
 --    Step 2 (의존) : gold.mv_dur_ingr_drugs, gold.mv_drug_flags
 -- ※ 대용량 자기조인 뷰(`v_drug_alternatives`, `v_drug_dur_combo_drugs`)는
 --    API에서 반드시 `WHERE source_item_seq = :item_seq` + `LIMIT` 조건을 강제할 것.
@@ -26,10 +26,12 @@ DROP MATERIALIZED VIEW IF EXISTS
     gold.mv_dur_ingr_drugs__next,
     gold.mv_drug_dur_combo__next,
     gold.mv_drug_master__next,
+    gold.mv_drug_code_packages__next,
     gold.mv_drug_flags__old,
     gold.mv_dur_ingr_drugs__old,
     gold.mv_drug_dur_combo__old,
-    gold.mv_drug_master__old;
+    gold.mv_drug_master__old,
+    gold.mv_drug_code_packages__old;
 
 DROP VIEW IF EXISTS
     gold.v_drug_detail,
@@ -52,6 +54,7 @@ DROP VIEW IF EXISTS
     gold.v_drug_monographs;
 
 DROP MATERIALIZED VIEW IF EXISTS
+    gold.mv_drug_code_packages,
     gold.mv_drug_flags,
     gold.mv_dur_ingr_drugs,
     gold.mv_drug_dur_combo,
@@ -637,6 +640,10 @@ CREATE INDEX idx_gold_mv_drug_master_print_front_trgm
     ON gold.mv_drug_master USING GIN (print_front gin_trgm_ops) WHERE print_front IS NOT NULL;
 CREATE INDEX idx_gold_mv_drug_master_print_back_trgm
     ON gold.mv_drug_master USING GIN (print_back gin_trgm_ops) WHERE print_back IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_class_name_trgm
+    ON gold.mv_drug_master USING GIN (class_name gin_trgm_ops) WHERE class_name IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_atc_name_trgm
+    ON gold.mv_drug_master USING GIN (atc_name gin_trgm_ops) WHERE atc_name IS NOT NULL;
 
 ANALYZE gold.mv_drug_master;
 
@@ -1150,8 +1157,8 @@ FROM src.mfds_drug_main_ingrs mi
 JOIN src.mfds_drugs d ON d.item_seq = mi.item_seq AND NOT d.is_deleted
 WHERE NOT mi.is_deleted;
 
--- [3-6] gold.v_drug_code_packages : 포장별 표준코드 · 바코드 · 급여·약가 목록
-CREATE VIEW gold.v_drug_code_packages AS
+-- [3-6] gold.mv_drug_code_packages / v_drug_code_packages : 포장별 표준코드 · 바코드 · 급여·약가 마트/뷰
+CREATE MATERIALIZED VIEW gold.mv_drug_code_packages AS
 SELECT k.item_seq, k.kd_barcode, k.edi_code, k.std_name, k.pack_total_qty,
        k.max_price               AS kpis_max_price,
        k.pay_type_code           AS kpis_pay_type_code,
@@ -1163,6 +1170,23 @@ SELECT k.item_seq, k.kd_barcode, k.edi_code, k.std_name, k.pack_total_qty,
        k.is_safety_otc, k.is_special_drug, k.apply_start_date, k.apply_end_date
 FROM gold.v_kpis_latest_codes k
 LEFT JOIN gold.v_hira_dgamt_latest h ON k.edi_code = h.edi_code;
+
+CREATE UNIQUE INDEX idx_gold_mv_drug_code_packages_pk
+    ON gold.mv_drug_code_packages (kd_barcode);
+CREATE INDEX idx_gold_mv_drug_code_packages_item
+    ON gold.mv_drug_code_packages (item_seq, apply_start_date DESC NULLS LAST);
+CREATE INDEX idx_gold_mv_drug_code_packages_edi
+    ON gold.mv_drug_code_packages (edi_code) WHERE edi_code IS NOT NULL;
+
+ANALYZE gold.mv_drug_code_packages;
+
+CREATE VIEW gold.v_drug_code_packages AS
+SELECT item_seq, kd_barcode, edi_code, std_name, pack_total_qty,
+       kpis_max_price, kpis_pay_type_code,
+       hira_pay_type, hira_max_price, hira_spec, hira_unit,
+       subst_possible_type, sell_expect_date, low_price_ess_type,
+       is_safety_otc, is_special_drug, apply_start_date, apply_end_date
+FROM gold.mv_drug_code_packages;
 
 -- [3-7] gold.v_drug_price_history : 보험코드별 약가 · 급여 · 변경전후 코드 이력
 CREATE VIEW gold.v_drug_price_history AS

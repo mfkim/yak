@@ -26,3 +26,12 @@ class DrugRecallsResponse(BaseModel):
     has_active_recall: bool
     total: int
     items: list[DrugRecallItem]
+
+
+from yak.api.schemas.common import PaginationMeta, ResponseMeta
+
+
+class RecallListResponse(BaseModel):
+    data: list[DrugRecallItem]
+    pagination: PaginationMeta
+    meta: ResponseMeta

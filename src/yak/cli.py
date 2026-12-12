@@ -66,6 +66,7 @@ GOLD_MATVIEWS: tuple[str, ...] = (
     "mv_drug_dur_combo",
     "mv_dur_ingr_drugs",
     "mv_drug_flags",
+    "mv_drug_code_packages",
 )
 
 
@@ -140,12 +141,32 @@ def refresh_matviews(*, concurrent: bool = True) -> None:
             print(f"  - gold.{mv:<22s} [{tag:<12s}] 완료 ({elapsed:.2f}s)")
 
     print(f"[gold 마트 갱신 완료] 총 소요: {time.perf_counter() - total_start:.2f}s")
+    _bump_api_cache_version()
 
 
 def _parse_csv_set(raw: str | None) -> set[str]:
     if not raw:
         return set()
     return {s.strip() for s in raw.split(",") if s.strip()}
+
+
+def _bump_api_cache_version() -> int | None:
+    """gold 마트 갱신 후 Redis 캐시 세대 버전을 O(1) 증가 (Redis 미기동 시 Fail-Open)."""
+    try:
+        from yak.api.core.cache import CacheClient
+        from yak.api.core.config import get_api_settings
+
+        cache = CacheClient.from_settings(get_api_settings())
+        try:
+            ver = cache.bump_version()
+            if ver is not None:
+                print(f"[cache] Redis 캐시 버전 무효화 완료 -> v{ver}")
+            return ver
+        finally:
+            cache.close()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[cache] Redis 캐시 무효화 건너뜀 (fail-open): {exc}")
+        return None
 
 
 def _cmd_refresh(args: argparse.Namespace) -> None:

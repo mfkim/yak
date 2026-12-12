@@ -44,3 +44,49 @@ def get_drug_recalls(
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_recall)
     return model, False
+
+
+from yak.api.schemas.common import PaginationMeta
+
+
+def list_recalls(
+    conn: Connection,
+    *,
+    cache: CacheClient,
+    settings: ApiSettings,
+    active_only: bool,
+    q: str | None,
+    page: int,
+    size: int,
+) -> tuple[list[DrugRecallItem], PaginationMeta, bool]:
+    today = datetime.now(tz=_KST).strftime("%Y%m%d")
+    key = cache.build_key(
+        "recalls:list",
+        {
+            "today": today,
+            "active_only": active_only,
+            "q": q.strip() if q else None,
+            "page": page,
+            "size": size,
+        },
+    )
+    cached = cache.get_json(key)
+    if cached is not None:
+        items = [DrugRecallItem.model_validate(x) for x in cached["items"]]
+        pagination = PaginationMeta.model_validate(cached["pagination"])
+        return items, pagination, True
+
+    rows, total = recall_repo.list_recalls(
+        conn, active_only=active_only, q=q, page=page, size=size
+    )
+    items = [DrugRecallItem.model_validate(r) for r in rows]
+    pagination = PaginationMeta.from_total(page=page, size=size, total=total)
+    cache.set_json(
+        key,
+        {
+            "items": [i.model_dump(mode="json") for i in items],
+            "pagination": pagination.model_dump(mode="json"),
+        },
+        ttl=settings.ttl_recall,
+    )
+    return items, pagination, False

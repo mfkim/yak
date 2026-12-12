@@ -88,17 +88,29 @@ def _expand_smart_terms(q_clean: str) -> list[str]:
 def _find_smart_disease_item_seqs(
     conn: Connection, *, q_clean: str, terms: list[str]
 ) -> list[str]:
-    """mode=smart 전용: v_drug_diseases에서 연관 품목 item_seq를 요청당 1회만 선조회."""
-    conds: list[str] = ["gd.disease_code ILIKE :q_prefix ESCAPE '\\'"]
-    params: dict[str, Any] = {"q_prefix": f"{_escape_like(q_clean)}%"}
-    for idx, term in enumerate(terms):
-        pname = f"sq_{idx}"
-        params[pname] = f"%{_escape_like(term)}%"
-        conds.append(
-            f"(gd.disease_kor_name ILIKE :{pname} ESCAPE '\\' "
-            f"OR gd.disease_eng_name ILIKE :{pname} ESCAPE '\\' "
-            f"OR gd.matched_term ILIKE :{pname} ESCAPE '\\')"
-        )
+    """mode=smart 전용: hira_disease_master GIN/B-tree 인덱스를 타도록 조건 분리 선조회."""
+    conds: list[str] = []
+    params: dict[str, Any] = {}
+
+    if q_clean.isascii():
+        code_upper = q_clean.upper()
+        # B-tree 범위 조건으로 disease_code 접두사 검색 (ILIKE Seq Scan 회피)
+        if len(code_upper) >= 2 and code_upper[0].isalpha() and code_upper[1].isdigit():
+            params["code_lo"] = code_upper
+            params["code_hi"] = code_upper[:-1] + chr(ord(code_upper[-1]) + 1)
+            conds.append("(gd.disease_code >= :code_lo AND gd.disease_code < :code_hi)")
+        for idx, term in enumerate(terms):
+            pname = f"sq_en_{idx}"
+            params[pname] = f"%{_escape_like(term)}%"
+            conds.append(f"gd.disease_eng_name ILIKE :{pname} ESCAPE '\\'")
+    else:
+        for idx, term in enumerate(terms):
+            pname = f"sq_ko_{idx}"
+            params[pname] = f"%{_escape_like(term)}%"
+            conds.append(f"gd.disease_kor_name ILIKE :{pname} ESCAPE '\\'")
+
+    if not conds:
+        return []
     sql = (
         "SELECT DISTINCT gd.item_seq FROM gold.v_drug_diseases gd WHERE "
         + " OR ".join(conds)

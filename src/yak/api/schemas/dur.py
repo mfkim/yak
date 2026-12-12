@@ -72,3 +72,80 @@ class DrugDurComboDrugsResponse(BaseModel):
     data: list[DrugDurComboDrugItem]
     pagination: PaginationMeta
     meta: ResponseMeta
+
+
+class DurCheckRequest(BaseModel):
+    item_seqs: list[str] = Field(
+        ...,
+        min_length=2,
+        max_length=20,
+        description="동시 복용 점검할 품목기준코드 목록 (2~20개)",
+    )
+
+
+class DurCheckDrugBrief(BaseModel):
+    item_seq: str
+    item_name: str
+    entp_name: str | None = None
+    etc_otc_name: str | None = None
+    is_active_permit: bool
+    ingr_code: str | None = None
+    ingr_base_code: str | None = None
+    main_ingr_kor: str | None = None
+
+
+class DurCheckComboAlert(BaseModel):
+    item_seq_a: str
+    item_name_a: str
+    item_seq_b: str
+    item_name_b: str
+    base_ingr_code: str
+    base_ingr_kor_name: str | None = None
+    target_ingr_code: str
+    target_ingr_kor_name: str | None = None
+    prohibit_content: str | None = None
+    notice_date: date | None = None
+
+
+class DurCheckEfficacyDupAlert(BaseModel):
+    effect_group_name: str
+    series_name: str | None = None
+    item_seqs: list[str]
+    item_names: list[str]
+
+
+class DurCheckSameIngrAlert(BaseModel):
+    ingr_base_code: str
+    item_seqs: list[str]
+    item_names: list[str]
+
+
+class DurCheckIndividualAlert(BaseModel):
+    item_seq: str
+    item_name: str
+    dur_type: str
+    type_name: str | None = None
+    ingr_name: str | None = None
+    prohibit_content: str | None = None
+    remark: str | None = None
+
+
+class DurCheckSummary(BaseModel):
+    checked_count: int
+    combo_alert_count: int
+    efficacy_dup_count: int
+    same_ingr_count: int
+    individual_alert_count: int
+    has_critical_alert: bool = Field(
+        ..., description="병용금기 또는 임부금기 등 중대 경고 존재 여부"
+    )
+
+
+class DurCheckResponse(BaseModel):
+    summary: DurCheckSummary
+    drugs: list[DurCheckDrugBrief]
+    missing_item_seqs: list[str] = Field(default_factory=list)
+    combo_alerts: list[DurCheckComboAlert] = Field(default_factory=list)
+    efficacy_dup_alerts: list[DurCheckEfficacyDupAlert] = Field(default_factory=list)
+    same_ingr_alerts: list[DurCheckSameIngrAlert] = Field(default_factory=list)
+    individual_alerts: list[DurCheckIndividualAlert] = Field(default_factory=list)
