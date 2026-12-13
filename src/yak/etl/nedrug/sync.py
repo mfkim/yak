@@ -156,6 +156,56 @@ def _touch_last_checked(item_seqs: Sequence[str]) -> int:
     return int(result.rowcount or 0)
 
 
+def _record_error_rows(errors: Sequence[tuple[str, str, int | None]]) -> None:
+    """HTTP/타임아웃 실패 품목을 ERROR 상태로 기록 (기존 OK 콘텐츠는 덮어쓰지 않음)."""
+    if not errors:
+        return
+    deduped = {item_seq: (msg, http_status) for item_seq, msg, http_status in errors}
+    engine = get_engine()
+    now = datetime.datetime.now(datetime.UTC)
+    rows: list[dict[str, Any]] = []
+    for item_seq, (msg, http_status) in deduped.items():
+        clean_msg = msg[:500]
+        payload = {
+            "item_seq": item_seq,
+            "status": "ERROR",
+            "http_status": http_status,
+            "error_message": clean_msg,
+        }
+        rows.append(
+            {
+                "item_seq": item_seq,
+                "http_status": http_status,
+                "error_message": clean_msg,
+                "last_checked_at": now,
+                "row_hash": compute_enrichment_content_hash(payload),
+            }
+        )
+
+    sql = text(
+        """
+        INSERT INTO src.nedrug_item_enrichment (
+            item_seq, http_status, status, error_message, last_checked_at, row_hash
+        )
+        VALUES (
+            :item_seq, :http_status, 'ERROR', :error_message, :last_checked_at, :row_hash
+        )
+        ON CONFLICT (item_seq) DO UPDATE SET
+            http_status     = EXCLUDED.http_status,
+            status          = CASE
+                                  WHEN src.nedrug_item_enrichment.status = 'OK' THEN 'OK'
+                                  ELSE 'ERROR'
+                              END,
+            error_message   = EXCLUDED.error_message,
+            last_checked_at = EXCLUDED.last_checked_at,
+            is_deleted      = FALSE,
+            deleted_at      = NULL
+        """
+    )
+    with engine.begin() as conn:
+        conn.execute(sql, rows)
+
+
 def _build_not_found_row(
     item_seq: str,
     final_url: str,
@@ -233,6 +283,7 @@ def sync_nedrug_enrichment(
     prod_buf: list[dict[str, Any]] = []
     chg_buf: list[dict[str, Any]] = []
     touch_buf: list[str] = []
+    err_buf: list[tuple[str, str, int | None]] = []
     parsed_200_count = 0
 
     def _flush(ctx_stats: UpsertStats) -> None:
@@ -269,6 +320,10 @@ def sync_nedrug_enrichment(
             _touch_last_checked(touch_buf)
             touch_buf.clear()
 
+        if err_buf:
+            _record_error_rows(err_buf)
+            err_buf.clear()
+
     with (
         etl_run(
             SOURCE_NAME,
@@ -300,6 +355,12 @@ def sync_nedrug_enrichment(
                     raise
                 except httpx.HTTPError as exc:
                     summary.errors += 1
+                    err_status = (
+                        exc.response.status_code
+                        if isinstance(exc, httpx.HTTPStatusError)
+                        else None
+                    )
+                    err_buf.append((cand.item_seq, str(exc), err_status))
                     bw.write(
                         {
                             "item_seq": cand.item_seq,
@@ -370,7 +431,7 @@ def sync_nedrug_enrichment(
                         }
                     )
 
-                if len(enr_buf) + len(touch_buf) >= flush_size:
+                if len(enr_buf) + len(touch_buf) + len(err_buf) >= flush_size:
                     _check_structure_wap(parsed_200_count, summary.parse_warnings)
                     _flush(ctx.stats)
 
@@ -389,6 +450,7 @@ def sync_nedrug_enrichment(
             prod_buf.clear()
             chg_buf.clear()
             touch_buf.clear()
+            err_buf.clear()
             raise
 
     elapsed = time.perf_counter() - started

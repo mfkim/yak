@@ -45,7 +45,7 @@ class NedrugClient:
         *,
         min_interval_sec: float = 0.8,
         jitter_sec: float = 0.6,
-        timeout: float = 20.0,
+        timeout: float = 45.0,
         max_consecutive_failures: int = 5,
     ) -> None:
         self.min_interval_sec = max(0.0, min_interval_sec)
