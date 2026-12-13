@@ -331,7 +331,7 @@ def sync_nedrug_enrichment(
             run_mode=run_mode,
             watermark_to=today,
         ) as ctx,
-        BronzeWriter(SOURCE_NAME, mode="delta", run_date=today) as bw,
+        BronzeWriter(SOURCE_NAME, mode="delta", run_date=today, run_id=ctx.run_id) as bw,
         client_factory(
             min_interval_sec=min_interval_sec,
             jitter_sec=jitter_sec,

@@ -22,6 +22,8 @@ class BronzeWriter:
         *,
         mode: str = "full",
         run_date: str | None = None,
+        run_id: int | str | None = None,
+        overwrite: bool = False,
         sample_limit: int = 20,
         base_dir: Path | None = None,
     ) -> None:
@@ -30,20 +32,38 @@ class BronzeWriter:
         self.source_name = source_name
         self.mode = mode
         self.run_date = run_date or datetime.datetime.now().strftime("%Y%m%d")
+        self.run_id = run_id
+        self.overwrite = overwrite
         self.sample_limit = sample_limit
         self.base_dir = base_dir or get_settings().bronze_dir
 
         self.run_dir = self.base_dir / self.mode / self.run_date
         self.sample_dir = self.run_dir / "samples"
-        self.file_path = self.run_dir / f"{self.source_name}.jsonl.gz"
-        self.tmp_path = self.run_dir / f".{self.source_name}.jsonl.gz.tmp"
-        self.sample_path = self.sample_dir / f"{self.source_name}_sample.json"
+        stem = self._resolve_stem()
+        self.file_path = self.run_dir / f"{stem}.jsonl.gz"
+        self.tmp_path = self.run_dir / f".{stem}.jsonl.gz.tmp"
+        self.sample_path = self.sample_dir / f"{stem}_sample.json"
         self.manifest_path = self.run_dir / "manifest.json"
 
         self._gz: gzip.GzipFile | None = None
         self.record_count = 0
         self.api_total_count: int | None = None
         self._samples: list[dict[str, Any]] = []
+
+    def _resolve_stem(self) -> str:
+        base = (
+            f"{self.source_name}_run{self.run_id}"
+            if self.run_id is not None
+            else self.source_name
+        )
+        if self.overwrite:
+            return base
+        candidate = base
+        seq = 2
+        while (self.run_dir / f"{candidate}.jsonl.gz").exists():
+            candidate = f"{base}_r{seq:02d}"
+            seq += 1
+        return candidate
 
     def __enter__(self) -> Self:
         self.run_dir.mkdir(parents=True, exist_ok=True)
@@ -88,7 +108,7 @@ class BronzeWriter:
         self._update_manifest()
 
     def _write_sample(self) -> None:
-        tmp_sample = self.sample_dir / f".{self.source_name}_sample.json.tmp"
+        tmp_sample = self.sample_dir / f".{self.sample_path.name}.tmp"
         tmp_sample.write_text(
             json.dumps(self._samples, ensure_ascii=False, indent=2, default=str),
             encoding="utf-8",
@@ -108,7 +128,8 @@ class BronzeWriter:
         manifest.setdefault("mode", self.mode)
         manifest.setdefault("run_date", self.run_date)
         sources = manifest.setdefault("sources", {})
-        sources[self.source_name] = {
+
+        entry: dict[str, Any] = {
             "file": self.file_path.name,
             "sample_file": f"samples/{self.sample_path.name}",
             "record_count": self.record_count,
@@ -117,8 +138,33 @@ class BronzeWriter:
             "sha256": sha256.hexdigest(),
             "saved_at_utc": datetime.datetime.now(datetime.UTC).isoformat(),
         }
+        if self.run_id is not None:
+            entry["run_id"] = self.run_id
 
-        tmp_manifest = self.run_dir / ".manifest.json.tmp"
+        prev = sources.get(self.source_name)
+        runs: list[dict[str, Any]] = []
+        if isinstance(prev, dict):
+            if isinstance(prev.get("runs"), list):
+                runs = [r for r in prev["runs"] if isinstance(r, dict)]
+            elif "file" in prev:
+                legacy = {
+                    k: v
+                    for k, v in prev.items()
+                    if k not in {"runs", "run_count", "total_record_count"}
+                }
+                runs = [legacy]
+
+        runs = [r for r in runs if r.get("file") != entry["file"]]
+        runs.append(entry)
+
+        sources[self.source_name] = {
+            **entry,
+            "run_count": len(runs),
+            "total_record_count": sum(int(r.get("record_count", 0)) for r in runs),
+            "runs": runs,
+        }
+
+        tmp_manifest = self.run_dir / f".manifest.{os.getpid()}.json.tmp"
         tmp_manifest.write_text(
             json.dumps(manifest, ensure_ascii=False, indent=2),
             encoding="utf-8",
