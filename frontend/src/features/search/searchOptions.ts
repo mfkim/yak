@@ -5,6 +5,7 @@ export const SEARCH_FLAG_FILTERS = [
   { key: "recall", label: "활성 회수" },
   { key: "rare", label: "희귀의약품" },
   { key: "narcotic", label: "마약류" },
+  { key: "rmp", label: "RMP 대상" },
 ] as const;
 
 export type SearchFlagKey = (typeof SEARCH_FLAG_FILTERS)[number]["key"];

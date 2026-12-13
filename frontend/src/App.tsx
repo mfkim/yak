@@ -1,31 +1,142 @@
+import { Suspense, lazy, type ReactNode } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
-import { AdvancedDrugSearchPage } from "@/pages/AdvancedDrugSearchPage";
-import { ComparePage } from "@/pages/ComparePage";
-import { DiseaseSearchPage } from "@/pages/DiseaseSearchPage";
-import { DrugDetailPage } from "@/pages/DrugDetailPage";
-import { DurCheckPage } from "@/pages/DurCheckPage";
-import { HomePage } from "@/pages/HomePage";
-import { NotFoundPage } from "@/pages/NotFoundPage";
-import { PillIdentPage } from "@/pages/PillIdentPage";
-import { RecallsPage } from "@/pages/RecallsPage";
-import { SearchPage } from "@/pages/SearchPage";
+import { Skeleton } from "@/components/ui/Skeleton";
+
+const HomePage = lazy(() =>
+  import("@/pages/HomePage").then((m) => ({ default: m.HomePage })),
+);
+const SearchPage = lazy(() =>
+  import("@/pages/SearchPage").then((m) => ({ default: m.SearchPage })),
+);
+const AdvancedDrugSearchPage = lazy(() =>
+  import("@/pages/AdvancedDrugSearchPage").then((m) => ({
+    default: m.AdvancedDrugSearchPage,
+  })),
+);
+const DrugDetailPage = lazy(() =>
+  import("@/pages/DrugDetailPage").then((m) => ({ default: m.DrugDetailPage })),
+);
+const PillIdentPage = lazy(() =>
+  import("@/pages/PillIdentPage").then((m) => ({ default: m.PillIdentPage })),
+);
+const DurCheckPage = lazy(() =>
+  import("@/pages/DurCheckPage").then((m) => ({ default: m.DurCheckPage })),
+);
+const ComparePage = lazy(() =>
+  import("@/pages/ComparePage").then((m) => ({ default: m.ComparePage })),
+);
+const DiseaseSearchPage = lazy(() =>
+  import("@/pages/DiseaseSearchPage").then((m) => ({
+    default: m.DiseaseSearchPage,
+  })),
+);
+const RecallsPage = lazy(() =>
+  import("@/pages/RecallsPage").then((m) => ({ default: m.RecallsPage })),
+);
+const NotFoundPage = lazy(() =>
+  import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="mx-auto max-w-6xl space-y-4 px-3 py-6 sm:px-6">
+      <Skeleton className="h-10 w-56 rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-2xl" />
+      <Skeleton className="h-64 w-full rounded-2xl" />
+    </div>
+  );
+}
+
+function LazyPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<RouteFallback />}>{children}</Suspense>;
+}
 
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<AppShell />}>
-          <Route index element={<HomePage />} />
-          <Route path="drugs/advanced" element={<AdvancedDrugSearchPage />} />
-          <Route path="drugs" element={<SearchPage />} />
-          <Route path="drugs/:itemSeq" element={<DrugDetailPage />} />
-          <Route path="ident" element={<PillIdentPage />} />
-          <Route path="dur" element={<DurCheckPage />} />
-          <Route path="compare" element={<ComparePage />} />
-          <Route path="diseases" element={<DiseaseSearchPage />} />
-          <Route path="recalls" element={<RecallsPage />} />
-          <Route path="*" element={<NotFoundPage />} />
+          <Route
+            index
+            element={
+              <LazyPage>
+                <HomePage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="drugs/advanced"
+            element={
+              <LazyPage>
+                <AdvancedDrugSearchPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="drugs"
+            element={
+              <LazyPage>
+                <SearchPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="drugs/:itemSeq"
+            element={
+              <LazyPage>
+                <DrugDetailPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="ident"
+            element={
+              <LazyPage>
+                <PillIdentPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="dur"
+            element={
+              <LazyPage>
+                <DurCheckPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="compare"
+            element={
+              <LazyPage>
+                <ComparePage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="diseases"
+            element={
+              <LazyPage>
+                <DiseaseSearchPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="recalls"
+            element={
+              <LazyPage>
+                <RecallsPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="*"
+            element={
+              <LazyPage>
+                <NotFoundPage />
+              </LazyPage>
+            }
+          />
         </Route>
       </Routes>
     </BrowserRouter>

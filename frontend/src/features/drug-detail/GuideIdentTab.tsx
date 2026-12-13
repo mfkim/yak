@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Pill } from "lucide-react";
+import { BookOpen, ExternalLink, Pill, PlayCircle } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
@@ -12,9 +12,13 @@ import { formatDate } from "@/lib/format";
 
 interface GuideIdentTabProps {
   itemSeq: string;
+  eguideVideoUrl?: string | null;
 }
 
-export function GuideIdentTab({ itemSeq }: GuideIdentTabProps) {
+export function GuideIdentTab({
+  itemSeq,
+  eguideVideoUrl,
+}: GuideIdentTabProps) {
   const guideQuery = useQuery({
     queryKey: queryKeys.drugs.easyGuide(itemSeq),
     queryFn: async () =>
@@ -59,11 +63,25 @@ export function GuideIdentTab({ itemSeq }: GuideIdentTabProps) {
             <BookOpen className="h-4 w-4 text-brand-600" />
             e약은요 쉬운 복약안내
           </h3>
-          {guide?.update_date && (
-            <span className="text-xs text-slate-400">
-              갱신일 {formatDate(guide.update_date)}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {eguideVideoUrl && (
+              <a
+                href={eguideVideoUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 transition hover:bg-brand-100"
+              >
+                <PlayCircle className="h-3.5 w-3.5" />
+                복약안내 동영상
+                <ExternalLink className="h-3 w-3 opacity-70" />
+              </a>
+            )}
+            {guide?.update_date && (
+              <span className="text-xs text-slate-400">
+                갱신일 {formatDate(guide.update_date)}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="mt-4">

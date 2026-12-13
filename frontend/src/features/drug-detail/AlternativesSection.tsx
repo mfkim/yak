@@ -12,7 +12,12 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import { formatNumber, formatPrice, formatSignedPrice } from "@/lib/format";
+import {
+  formatNumber,
+  formatPrice,
+  formatProductionAmount,
+  formatSignedPrice,
+} from "@/lib/format";
 
 type AltGroup = "same_ingredient" | "same_efficacy";
 type AltSort = NonNullable<DrugAlternativesQuery["sort"]>;
@@ -79,6 +84,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
           className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
         >
           <option value="default">추천순 (동일성분·생동 우선)</option>
+          <option value="prod_desc">생산실적 높은순</option>
           <option value="price_asc">약가 낮은순 (절감액 최대)</option>
           <option value="price_desc">약가 높은순</option>
           <option value="bioeq_first">대조약·생동성 우선</option>
@@ -229,6 +235,17 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
                         {alt.alt_is_bioeq && (
                           <Badge variant="emerald">생동성</Badge>
                         )}
+                        {alt.alt_latest_prod_year !== null &&
+                          alt.alt_latest_prod_year !== undefined &&
+                          alt.alt_latest_prod_amount !== null &&
+                          alt.alt_latest_prod_amount !== undefined && (
+                            <Badge variant="slate">
+                              {alt.alt_latest_prod_year} 생산{" "}
+                              {formatProductionAmount(
+                                alt.alt_latest_prod_amount,
+                              )}
+                            </Badge>
+                          )}
                       </div>
                     </div>
                   </div>

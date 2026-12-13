@@ -367,6 +367,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drugs/{item_seq}/nedrug-docs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 의약품안전나라 살균 허가원문 HTML(표 보존) 및 보강 메타 조회 */
+        get: operations["get_drug_nedrug_docs_api_v1_drugs__item_seq__nedrug_docs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/production": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 연도별 완제의약품 생산실적 시계열 (단위: 천원 · 전년 대비 증감률) */
+        get: operations["get_drug_production_api_v1_drugs__item_seq__production_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/change-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 의약품안전나라 품목별·문서별 허가 변경이력 타임라인 */
+        get: operations["get_drug_change_history_api_v1_drugs__item_seq__change_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ident/search": {
         parameters: {
             query?: never;
@@ -501,6 +552,11 @@ export interface components {
             data: components["schemas"]["DrugPriceHistoryResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[DrugProductionResponse] */
+        ApiResponse_DrugProductionResponse_: {
+            data: components["schemas"]["DrugProductionResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugRecallsResponse] */
         ApiResponse_DrugRecallsResponse_: {
             data: components["schemas"]["DrugRecallsResponse"];
@@ -529,6 +585,11 @@ export interface components {
         /** ApiResponse[Union[DrugIdentResponse, NoneType]] */
         ApiResponse_Union_DrugIdentResponse__NoneType__: {
             data: components["schemas"]["DrugIdentResponse"] | null;
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[Union[DrugNedrugDocsResponse, NoneType]] */
+        ApiResponse_Union_DrugNedrugDocsResponse__NoneType__: {
+            data: components["schemas"]["DrugNedrugDocsResponse"] | null;
             meta: components["schemas"]["ResponseMeta"];
         };
         /** ApiResponse[list[DrugAutocompleteItem]] */
@@ -689,6 +750,10 @@ export interface components {
             alt_is_comp_drug: boolean;
             /** Alt Hira Ingr Summary */
             alt_hira_ingr_summary?: string | null;
+            /** Alt Latest Prod Year */
+            alt_latest_prod_year?: number | null;
+            /** Alt Latest Prod Amount */
+            alt_latest_prod_amount?: number | null;
             /** Source Max Price */
             source_max_price?: number | null;
             /** Price Diff */
@@ -784,6 +849,34 @@ export interface components {
             matched_by: "barcode" | "edi" | "item_seq";
             /** Items */
             items: components["schemas"]["DrugByCodeMatch"][];
+        };
+        /** DrugChangeHistoryItem */
+        DrugChangeHistoryItem: {
+            /** Change Key */
+            change_key: string;
+            /** Doc Scope */
+            doc_scope: string;
+            /** Change Date */
+            change_date?: string | null;
+            /** Change Date Raw */
+            change_date_raw?: string | null;
+            /** Change Type */
+            change_type?: string | null;
+            /** Change Summary */
+            change_summary?: string | null;
+            /** Detail Url */
+            detail_url?: string | null;
+        };
+        /** DrugChangeHistoryResponse */
+        DrugChangeHistoryResponse: {
+            /** Data */
+            data: components["schemas"]["DrugChangeHistoryItem"][];
+            /** Counts By Scope */
+            counts_by_scope?: {
+                [key: string]: number;
+            };
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** DrugCompareItem */
         DrugCompareItem: {
@@ -966,6 +1059,32 @@ export interface components {
             nb_doc_url?: string | null;
             /** Insert File Url */
             insert_file_url?: string | null;
+            /** Insert Pdf Url */
+            insert_pdf_url?: string | null;
+            /** Eguide Video Url */
+            eguide_video_url?: string | null;
+            /** Unit Weight Text */
+            unit_weight_text?: string | null;
+            /** Pack Detail Text */
+            pack_detail_text?: string | null;
+            /** Latest Prod Year */
+            latest_prod_year?: number | null;
+            /** Latest Prod Amount */
+            latest_prod_amount?: number | null;
+            /** Avg 3Y Prod Amount */
+            avg_3y_prod_amount?: number | null;
+            /**
+             * Has Nedrug Html Table
+             * @default false
+             */
+            has_nedrug_html_table: boolean;
+            /**
+             * Has Nedrug Enrichment
+             * @default false
+             */
+            has_nedrug_enrichment: boolean;
+            /** Latest Nedrug Change Date */
+            latest_nedrug_change_date?: string | null;
             special_flags: components["schemas"]["DrugSpecialFlags"];
             safety_brief: components["schemas"]["DrugSafetyBrief"];
             tab_counts: components["schemas"]["DrugTabCounts"];
@@ -1277,6 +1396,34 @@ export interface components {
             items: components["schemas"]["DrugMonographItem"][];
             attribution: components["schemas"]["MonographAttribution"];
         };
+        /** DrugNedrugDocsResponse */
+        DrugNedrugDocsResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Ee Html */
+            ee_html?: string | null;
+            /** Ud Html */
+            ud_html?: string | null;
+            /** Nb Html */
+            nb_html?: string | null;
+            /**
+             * Has Html Table
+             * @default false
+             */
+            has_html_table: boolean;
+            /** Unit Weight Text */
+            unit_weight_text?: string | null;
+            /** Pack Detail Text */
+            pack_detail_text?: string | null;
+            /** Eguide Video Url */
+            eguide_video_url?: string | null;
+            /** Insert Pdf Url */
+            insert_pdf_url?: string | null;
+            /** Source Url */
+            source_url?: string | null;
+            /** Last Checked At */
+            last_checked_at?: string | null;
+        };
         /** DrugOrganDosingResponse */
         DrugOrganDosingResponse: {
             /** Item Seq */
@@ -1397,6 +1544,38 @@ export interface components {
             total: number;
             /** Items */
             items: components["schemas"]["DrugPriceHistoryItem"][];
+        };
+        /** DrugProductionItem */
+        DrugProductionItem: {
+            /** Prod Year */
+            prod_year: number;
+            /**
+             * Prod Amount Thousand
+             * @description 생산실적 (단위: 천원)
+             */
+            prod_amount_thousand: number;
+            /**
+             * Yoy Change Pct
+             * @description 전년 대비 증감률(%)
+             */
+            yoy_change_pct?: number | null;
+            /** Source Channel */
+            source_channel: string;
+        };
+        /** DrugProductionResponse */
+        DrugProductionResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Latest Prod Year */
+            latest_prod_year?: number | null;
+            /** Latest Prod Amount */
+            latest_prod_amount?: number | null;
+            /** Avg 3Y Prod Amount */
+            avg_3y_prod_amount?: number | null;
+            /** Total */
+            total: number;
+            /** Items */
+            items?: components["schemas"]["DrugProductionItem"][];
         };
         /** DrugRecallItem */
         DrugRecallItem: {
@@ -1620,6 +1799,18 @@ export interface components {
              * @default 0
              */
             dur_combo_count: number;
+            /** Latest Prod Year */
+            latest_prod_year?: number | null;
+            /**
+             * Latest Prod Amount
+             * @description 최근 연도 생산실적 (단위: 천원)
+             */
+            latest_prod_amount?: number | null;
+            /**
+             * Is Rmp Target
+             * @default false
+             */
+            is_rmp_target: boolean;
         };
         /** DrugSearchResponse */
         DrugSearchResponse: {
@@ -1747,6 +1938,14 @@ export interface components {
             data_protect_start_date?: string | null;
             /** Data Protect End Date */
             data_protect_end_date?: string | null;
+            /**
+             * Is Rmp Target
+             * @description RMP(위해성관리계획) 대상 여부
+             * @default false
+             */
+            is_rmp_target: boolean;
+            /** Rmp Summary */
+            rmp_summary?: string | null;
         };
         /** DrugTabCounts */
         DrugTabCounts: {
@@ -1800,6 +1999,16 @@ export interface components {
              * @default 0
              */
             monograph_count: number;
+            /**
+             * Prod Year Count
+             * @default 0
+             */
+            prod_year_count: number;
+            /**
+             * Nedrug Change Count
+             * @default 0
+             */
+            nedrug_change_count: number;
         };
         /** DurCheckComboAlert */
         DurCheckComboAlert: {
@@ -2367,8 +2576,10 @@ export interface operations {
                 is_rare_drug?: boolean | null;
                 /** @description 해외 FDA 모노그래프 보유 여부 */
                 has_monograph?: boolean | null;
+                /** @description RMP(위해성관리계획) 대상 여부 */
+                is_rmp_target?: boolean | null;
                 /** @description 정렬 기준 */
-                sort?: "relevance" | "name_asc" | "name_desc" | "price_asc" | "price_desc" | "permit_date_desc";
+                sort?: "relevance" | "name_asc" | "name_desc" | "price_asc" | "price_desc" | "permit_date_desc" | "prod_desc";
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 100) */
@@ -2771,7 +2982,7 @@ export interface operations {
                 /** @description same_ingredient=동일성분, same_efficacy=동일약효, all=전체 */
                 group?: "same_ingredient" | "same_efficacy" | "all";
                 /** @description 정렬 기준 */
-                sort?: "default" | "price_asc" | "price_desc" | "bioeq_first" | "name_asc";
+                sort?: "default" | "price_asc" | "price_desc" | "bioeq_first" | "name_asc" | "prod_desc";
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 50) */
@@ -2972,6 +3183,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_DrugMonographsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_nedrug_docs_api_v1_drugs__item_seq__nedrug_docs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_Union_DrugNedrugDocsResponse__NoneType__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_production_api_v1_drugs__item_seq__production_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugProductionResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_change_history_api_v1_drugs__item_seq__change_history_get: {
+        parameters: {
+            query?: {
+                /** @description 문서 구분 필터 (ALL/EE/UD/NB) */
+                doc_scope?: ("ALL" | "EE" | "UD" | "NB") | null;
+                /** @description 페이지 번호 */
+                page?: number;
+                /** @description 페이지당 건수 (최대 100) */
+                size?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DrugChangeHistoryResponse"];
                 };
             };
             /** @description Validation Error */

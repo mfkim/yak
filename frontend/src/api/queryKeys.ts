@@ -1,5 +1,6 @@
 import type {
   DrugAlternativesQuery,
+  DrugChangeHistoryQuery,
   DrugDurComboDrugsQuery,
   DrugSearchQuery,
   PillIdentSearchQuery,
@@ -39,6 +40,12 @@ export const queryKeys = {
     recalls: (itemSeq: string) => ["drugs", "detail", itemSeq, "recalls"] as const,
     monographs: (itemSeq: string, summaryOnly = false) =>
       ["drugs", "detail", itemSeq, "monographs", { summaryOnly }] as const,
+    nedrugDocs: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "nedrug-docs"] as const,
+    production: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "production"] as const,
+    changeHistory: (itemSeq: string, params: DrugChangeHistoryQuery = {}) =>
+      ["drugs", "detail", itemSeq, "change-history", params] as const,
   },
 
   ident: {
