@@ -267,3 +267,86 @@ def test_link_drug_diseases_blocks_generic_ulcer_and_pathogen_false_positives() 
         )
     }
     assert {"J101", "J111", "J189"} <= flu_codes
+def test_link_drug_diseases_blocks_comma_modifiers_and_matches_dyslipidemia() -> None:
+    trie = build_disease_trie(
+        [
+            {
+                "disease_code": "E002",
+                "disease_kor_name": "선천성 요오드결핍증후군, 혼합형",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "F252",
+                "disease_kor_name": "조현정동장애, 혼합형",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "A319",
+                "disease_kor_name": "상세불명의 마이코박테리아감염",
+                "synonyms_kor": "비정형마이코박테륨증, 가족형, X연관",
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "N951",
+                "disease_kor_name": "폐경 및 여성의 갱년기 상태",
+                "synonyms_kor": "폐경과 관련된, 홍조, 불면, 두통, 집중력 부족 등과 같은 증상",
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "L6382",
+                "disease_kor_name": "기타 원형 탈모증, 중증의",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "T120",
+                "disease_kor_name": "다리의 상세불명 부위의 골절, 폐쇄성",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "E780",
+                "disease_kor_name": "순수 고콜레스테롤혈증",
+                "synonyms_kor": None,
+                "complete_flag": "N",
+            },
+            {
+                "disease_code": "E7800",
+                "disease_kor_name": "가족성 고콜레스테롤혈증",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "E782",
+                "disease_kor_name": "혼합성 고지질혈증",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "E785",
+                "disease_kor_name": "상세불명의 고지질혈증",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "I64",
+                "disease_kor_name": "출혈 또는 경색증으로 명시되지 않은 뇌졸중",
+                "synonyms_kor": "뇌혈관사고 NOS",
+                "complete_flag": "Y",
+            },
+        ]
+    )
+
+    lipitor_ee = (
+        "1. 심근경색증 및 뇌졸중에 대한 위험성 감소. "
+        "2. 고지혈증: 원발성 고콜레스테롤혈증(이형접합 가족형 및 비가족형) 및 "
+        "혼합형 이상지질혈증, 동형접합 가족형 고콜레스테롤혈증, 중증의 만성 폐쇄성 폐질환 및 두통"
+    )
+    matched = {
+        r["disease_code"]
+        for r in match_diseases_in_text("__UNIT_LIPITOR", lipitor_ee, trie)
+    }
+    assert {"E780", "E7800", "E782", "E785", "I64"} <= matched
+    assert matched.isdisjoint({"E002", "F252", "A319", "N951", "L6382", "T120"})

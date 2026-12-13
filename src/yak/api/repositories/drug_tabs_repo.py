@@ -252,10 +252,15 @@ def get_drug_alternatives(
         )
     elif sort == "name_asc":
         order_by = "alt_item_name ASC, alt_item_seq ASC"
+    elif sort == "prod_desc":
+        order_by = (
+            "alt_latest_prod_amount DESC NULLS LAST, "
+            "alt_is_comp_drug DESC, alt_is_bioeq DESC, alt_item_name ASC"
+        )
     else:
         order_by = (
             f"{tier_expr} ASC, alt_is_comp_drug DESC, alt_is_bioeq DESC, "
-            "alt_max_price ASC NULLS LAST, alt_item_name ASC"
+            "alt_prod_rank_score DESC, alt_max_price ASC NULLS LAST, alt_item_name ASC"
         )
 
     where_sql = "WHERE " + " AND ".join(clauses)
@@ -265,7 +270,8 @@ def get_drug_alternatives(
         "       alt_ingr_code, alt_atc_code, alt_item_image, "
         "       COALESCE(alt_is_bioeq, FALSE) AS alt_is_bioeq, "
         "       COALESCE(alt_is_comp_drug, FALSE) AS alt_is_comp_drug, "
-        "       source_max_price, price_diff, alt_hira_ingr_summary "
+        "       source_max_price, price_diff, alt_hira_ingr_summary, "
+        "       alt_latest_prod_year, alt_latest_prod_amount "
         "FROM gold.v_drug_alternatives "
         f"{where_sql} "
         f"ORDER BY {order_by} "
@@ -339,3 +345,87 @@ def get_drug_monographs(
     )
     rows = conn.execute(text(sql), {"seq": item_seq}).mappings().all()
     return [dict(r) for r in rows]
+
+
+def get_drug_nedrug_docs(conn: Connection, item_seq: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        text(
+            """
+            SELECT item_seq, ee_html, ud_html, nb_html,
+                   COALESCE(has_html_table, FALSE) AS has_html_table,
+                   unit_weight_text, pack_detail_text, eguide_video_url,
+                   insert_pdf_url, source_url, last_checked_at
+            FROM gold.v_drug_nedrug_docs
+            WHERE item_seq = :seq
+            LIMIT 1
+            """
+        ),
+        {"seq": item_seq},
+    ).mappings().one_or_none()
+    return dict(row) if row is not None else None
+
+
+def get_drug_production(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        text(
+            """
+            SELECT prod_year, prod_amount_thousand, source_channel
+            FROM gold.v_drug_production
+            WHERE item_seq = :seq
+            ORDER BY prod_year ASC
+            """
+        ),
+        {"seq": item_seq},
+    ).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def get_drug_change_history(
+    conn: Connection,
+    *,
+    item_seq: str,
+    doc_scope: str | None,
+    page: int,
+    size: int,
+) -> tuple[list[dict[str, Any]], dict[str, int], int]:
+    scope_rows = conn.execute(
+        text(
+            """
+            SELECT doc_scope, COUNT(*) AS cnt
+            FROM gold.v_drug_change_history
+            WHERE item_seq = :seq
+            GROUP BY doc_scope
+            """
+        ),
+        {"seq": item_seq},
+    ).all()
+    counts_by_scope = {str(r[0]): int(r[1]) for r in scope_rows}
+    total = (
+        counts_by_scope.get(doc_scope, 0)
+        if doc_scope
+        else sum(counts_by_scope.values())
+    )
+    if total == 0:
+        return [], counts_by_scope, 0
+
+    clauses = ["item_seq = :seq"]
+    params: dict[str, Any] = {
+        "seq": item_seq,
+        "limit": size,
+        "offset": (page - 1) * size,
+    }
+    if doc_scope:
+        clauses.append("doc_scope = :doc_scope")
+        params["doc_scope"] = doc_scope
+
+    where_sql = "WHERE " + " AND ".join(clauses)
+    sql = (
+        "SELECT change_key, doc_scope, change_date, change_date_raw, "
+        "       change_type, change_summary, detail_url "
+        "FROM gold.v_drug_change_history "
+        f"{where_sql} "
+        "ORDER BY change_date DESC NULLS LAST, change_key ASC "
+        "LIMIT :limit OFFSET :offset"
+    )
+    rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
+    return rows, counts_by_scope, total

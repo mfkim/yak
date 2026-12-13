@@ -15,7 +15,7 @@ import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatPrice, formatProductionAmount } from "@/lib/format";
 import { getMfdsItemDetailUrl } from "@/lib/mfds";
 import {
   MAX_COMPARE_ITEMS,
@@ -191,6 +191,18 @@ export function DrugDetailHero({
                     {detail.special_flags.narcotic_kind ?? "마약류"}
                   </Badge>
                 )}
+                {detail.special_flags.is_rmp_target && (
+                  <Badge variant="amber">RMP 대상</Badge>
+                )}
+                {detail.latest_prod_year !== null &&
+                  detail.latest_prod_year !== undefined &&
+                  detail.latest_prod_amount !== null &&
+                  detail.latest_prod_amount !== undefined && (
+                    <Badge variant="slate">
+                      {detail.latest_prod_year} 생산실적{" "}
+                      {formatProductionAmount(detail.latest_prod_amount)}
+                    </Badge>
+                  )}
               </div>
 
               <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">

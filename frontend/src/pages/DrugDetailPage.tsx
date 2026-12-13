@@ -210,7 +210,11 @@ export function DrugDetailPage() {
           <PermitTab key={detail.item_seq} detail={detail} />
         )}
         {activeSection === "guide" && (
-          <GuideIdentTab key={detail.item_seq} itemSeq={detail.item_seq} />
+          <GuideIdentTab
+            key={detail.item_seq}
+            itemSeq={detail.item_seq}
+            eguideVideoUrl={detail.eguide_video_url}
+          />
         )}
         {activeSection === "ingredients" && (
           <IngredientsFdaTab key={detail.item_seq} itemSeq={detail.item_seq} />

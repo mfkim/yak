@@ -9,7 +9,7 @@ import type { DrugSearchItem } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { cn } from "@/lib/cn";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, formatProductionAmount } from "@/lib/format";
 import {
   MAX_COMPARE_ITEMS,
   MAX_DUR_ITEMS,
@@ -148,6 +148,19 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
                 : ""}
             </span>
           </span>
+          {drug.latest_prod_year !== null &&
+            drug.latest_prod_year !== undefined &&
+            drug.latest_prod_amount !== null &&
+            drug.latest_prod_amount !== undefined && (
+              <span>
+                <span className="text-slate-400">
+                  {drug.latest_prod_year} 생산{" "}
+                </span>
+                <span className="font-semibold text-slate-700">
+                  {formatProductionAmount(drug.latest_prod_amount)}
+                </span>
+              </span>
+            )}
         </div>
 
         {/* 3행: 임상/안전 핵심 배지 */}
@@ -162,6 +175,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
           {drug.is_bioeq && <Badge variant="emerald">생동성 인정</Badge>}
           {drug.is_rare_drug && <Badge variant="amber">희귀의약품</Badge>}
           {drug.is_narcotic && <Badge variant="rose">마약류</Badge>}
+          {drug.is_rmp_target && <Badge variant="amber">RMP 대상</Badge>}
           {drug.has_dur_pregnancy && <Badge variant="amber">임부금기</Badge>}
           {drug.dur_rule_count + drug.dur_combo_count > 0 && (
             <Badge variant="slate">

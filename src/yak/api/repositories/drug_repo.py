@@ -14,7 +14,9 @@ _MASTER_CARD_COLS = (
     "m.has_pill_ident, m.has_easy_guide, m.is_bioeq, m.is_comp_drug, "
     "m.is_rare_drug, m.is_narcotic, m.has_dur_pregnancy, m.has_active_recall, "
     "m.has_renal_info, m.has_hepatic_info, m.has_monograph, "
-    "m.dur_rule_count, m.dur_combo_count"
+    "m.dur_rule_count, m.dur_combo_count, "
+    "m.latest_prod_year, m.latest_prod_amount, "
+    "m.prod_rank_score, m.is_rmp_target"
 )
 
 _DETAIL_COLS = (
@@ -40,7 +42,13 @@ _DETAIL_COLS = (
     "d.recall_count, d.has_active_recall, d.latest_recall_date, "
     "d.has_renal_info, d.has_hepatic_info, d.parsed_main_ingr_count, "
     "d.additive_count, d.dur_combo_count, d.disease_link_count, "
-    "d.monograph_count, d.has_monograph"
+    "d.monograph_count, d.has_monograph, "
+    "d.latest_prod_year, d.latest_prod_amount, d.avg_3y_prod_amount, "
+    "d.prod_year_count, d.prod_rank_score, "
+    "d.is_rmp_target, d.has_nedrug_html_table, d.has_nedrug_enrichment, "
+    "d.nedrug_change_count, d.latest_nedrug_change_date, "
+    "d.rmp_summary, d.unit_weight_text, d.pack_detail_text, "
+    "d.eguide_video_url, d.insert_pdf_url"
 )
 
 _ETC_OTC_ALIASES = {
@@ -133,6 +141,7 @@ def search_drugs(
     is_narcotic: bool | None,
     is_rare_drug: bool | None,
     has_monograph: bool | None,
+    is_rmp_target: bool | None = None,
     sort: str,
     page: int,
     size: int,
@@ -230,6 +239,10 @@ def search_drugs(
         base_clauses.append("m.has_monograph = :has_monograph")
         params["has_monograph"] = has_monograph
 
+    if is_rmp_target is not None:
+        base_clauses.append("m.is_rmp_target = :is_rmp_target")
+        params["is_rmp_target"] = is_rmp_target
+
     facet_where = ("WHERE " + " AND ".join(base_clauses)) if base_clauses else ""
 
     # 1) 유통 중 / 유통 중지 Facet 집계 (is_active_permit 탭 필터 미적용 기준)
@@ -276,6 +289,11 @@ def search_drugs(
         order_by = "m.max_price DESC NULLS LAST, m.item_name ASC"
     elif sort == "permit_date_desc":
         order_by = "m.permit_date DESC NULLS LAST, m.item_seq DESC"
+    elif sort == "prod_desc":
+        order_by = (
+            "m.latest_prod_amount DESC NULLS LAST, "
+            "m.is_active_permit DESC, m.item_name ASC, m.item_seq ASC"
+        )
     elif has_q:
         order_by = (
             "CASE "
@@ -288,13 +306,13 @@ def search_drugs(
             "    OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' THEN 4 "
             "  ELSE 5 "
             "END ASC, "
-            "m.is_active_permit DESC, m.has_pill_ident DESC, "
-            "m.item_name ASC, m.item_seq ASC"
+            "m.is_active_permit DESC, m.prod_rank_score DESC, "
+            "m.has_pill_ident DESC, m.item_name ASC, m.item_seq ASC"
         )
     else:
         order_by = (
-            "m.is_active_permit DESC, m.has_pill_ident DESC, "
-            "m.permit_date DESC NULLS LAST, m.item_seq DESC"
+            "m.is_active_permit DESC, m.prod_rank_score DESC, "
+            "m.has_pill_ident DESC, m.permit_date DESC NULLS LAST, m.item_seq DESC"
         )
 
     params["limit"] = size
@@ -345,6 +363,7 @@ def autocomplete_drugs(
         "    m.is_active_permit DESC, "
         "    m.has_pill_ident DESC, "
         "    LENGTH(SPLIT_PART(m.item_name, '(', 1)) ASC, "
+        "    m.prod_rank_score DESC, "
         "    LENGTH(m.item_name) ASC, "
         "    m.item_name ASC "
         "LIMIT :limit"

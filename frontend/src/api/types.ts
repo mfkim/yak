@@ -87,6 +87,22 @@ export type DrugMonographsPayload = Json200<
   "/api/v1/drugs/{item_seq}/monographs",
   "get"
 >["data"];
+export type DrugNedrugDocs = Json200<
+  "/api/v1/drugs/{item_seq}/nedrug-docs",
+  "get"
+>["data"];
+export type DrugProductionPayload = Json200<
+  "/api/v1/drugs/{item_seq}/production",
+  "get"
+>["data"];
+export type DrugChangeHistoryQuery = QueryOf<
+  "/api/v1/drugs/{item_seq}/change-history",
+  "get"
+>;
+export type DrugChangeHistoryResponse = Json200<
+  "/api/v1/drugs/{item_seq}/change-history",
+  "get"
+>;
 
 export type PillIdentSearchQuery = QueryOf<"/api/v1/ident/search", "get">;
 export type PillIdentSearchResponse = Json200<"/api/v1/ident/search", "get">;

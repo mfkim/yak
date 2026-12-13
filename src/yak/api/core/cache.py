@@ -52,7 +52,6 @@ class CacheClient:
             decode_responses=True,
             socket_connect_timeout=settings.redis_socket_timeout,
             socket_timeout=settings.redis_socket_timeout,
-            retry_on_timeout=False,
         )
         return cls(
             client,

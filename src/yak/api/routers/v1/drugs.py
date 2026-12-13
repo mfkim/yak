@@ -30,6 +30,7 @@ SortOption = Literal[
     "price_asc",
     "price_desc",
     "permit_date_desc",
+    "prod_desc",
 ]
 
 
@@ -83,6 +84,9 @@ def search_drugs(
     has_monograph: Annotated[
         bool | None, Query(description="해외 FDA 모노그래프 보유 여부")
     ] = None,
+    is_rmp_target: Annotated[
+        bool | None, Query(description="RMP(위해성관리계획) 대상 여부")
+    ] = None,
     sort: Annotated[SortOption, Query(description="정렬 기준")] = "relevance",
     page: Annotated[int, Query(ge=1, le=500, description="페이지 번호")] = 1,
     size: Annotated[int, Query(ge=1, le=100, description="페이지당 건수 (최대 100)")] = 20,
@@ -103,6 +107,7 @@ def search_drugs(
         is_narcotic=is_narcotic,
         is_rare_drug=is_rare_drug,
         has_monograph=has_monograph,
+        is_rmp_target=is_rmp_target,
         sort=sort,
         page=page,
         size=size,

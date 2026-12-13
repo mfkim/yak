@@ -40,6 +40,7 @@ const EMPTY_FIELDS: SearchFields = {
     recall: false,
     rare: false,
     narcotic: false,
+    rmp: false,
   },
 };
 
@@ -105,6 +106,7 @@ function createInitialFields(searchParams: URLSearchParams): SearchFields {
       recall: searchParams.get("recall") === "1",
       rare: searchParams.get("rare") === "1",
       narcotic: searchParams.get("narcotic") === "1",
+      rmp: searchParams.get("rmp") === "1",
     },
   };
 }

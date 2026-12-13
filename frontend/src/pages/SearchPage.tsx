@@ -24,6 +24,7 @@ type StatusTab = "active" | "inactive" | "all";
 
 const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
   { value: "relevance", label: "정확도순" },
+  { value: "prod_desc", label: "생산실적순" },
   { value: "name_asc", label: "제품명 오름차순" },
   { value: "name_desc", label: "제품명 내림차순" },
   { value: "price_asc", label: "약가 낮은순" },
@@ -73,6 +74,7 @@ export function SearchPage() {
   const hasRecall = searchParams.get("recall") === "1";
   const isRare = searchParams.get("rare") === "1";
   const isNarcotic = searchParams.get("narcotic") === "1";
+  const isRmp = searchParams.get("rmp") === "1";
 
   const flagValues: Record<SearchFlagKey, boolean> = {
     bioeq: isBioeq,
@@ -81,6 +83,7 @@ export function SearchPage() {
     recall: hasRecall,
     rare: isRare,
     narcotic: isNarcotic,
+    rmp: isRmp,
   };
 
   const apiParams: DrugSearchQuery = {
@@ -97,6 +100,7 @@ export function SearchPage() {
     has_active_recall: hasRecall ? true : undefined,
     is_rare_drug: isRare ? true : undefined,
     is_narcotic: isNarcotic ? true : undefined,
+    is_rmp_target: isRmp ? true : undefined,
     sort,
     page,
     size,
