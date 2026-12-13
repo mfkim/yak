@@ -17,3 +17,5 @@ data/bronze/
 
 
 .DS_Store
+
+/logs/

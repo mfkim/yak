@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -139,6 +139,8 @@ class DrugAlternativeItem(BaseModel):
     alt_is_bioeq: bool = False
     alt_is_comp_drug: bool = False
     alt_hira_ingr_summary: str | None = None
+    alt_latest_prod_year: int | None = None
+    alt_latest_prod_amount: int | None = None
     source_max_price: int | None = None
     price_diff: int | None = None
     price_diff_pct: float | None = Field(
@@ -225,3 +227,52 @@ class DrugMonographsResponse(BaseModel):
     summary_only: bool
     items: list[DrugMonographItem]
     attribution: MonographAttribution
+
+
+class DrugNedrugDocsResponse(BaseModel):
+    item_seq: str
+    ee_html: str | None = None
+    ud_html: str | None = None
+    nb_html: str | None = None
+    has_html_table: bool = False
+    unit_weight_text: str | None = None
+    pack_detail_text: str | None = None
+    eguide_video_url: str | None = None
+    insert_pdf_url: str | None = None
+    source_url: str | None = None
+    last_checked_at: datetime | None = None
+
+
+class DrugProductionItem(BaseModel):
+    prod_year: int
+    prod_amount_thousand: int = Field(..., ge=0, description="생산실적 (단위: 천원)")
+    yoy_change_pct: float | None = Field(
+        None, description="전년 대비 증감률(%)"
+    )
+    source_channel: str
+
+
+class DrugProductionResponse(BaseModel):
+    item_seq: str
+    latest_prod_year: int | None = None
+    latest_prod_amount: int | None = None
+    avg_3y_prod_amount: int | None = None
+    total: int
+    items: list[DrugProductionItem] = Field(default_factory=list)
+
+
+class DrugChangeHistoryItem(BaseModel):
+    change_key: str
+    doc_scope: str
+    change_date: date | None = None
+    change_date_raw: str | None = None
+    change_type: str | None = None
+    change_summary: str | None = None
+    detail_url: str | None = None
+
+
+class DrugChangeHistoryResponse(BaseModel):
+    data: list[DrugChangeHistoryItem]
+    counts_by_scope: dict[str, int] = Field(default_factory=dict)
+    pagination: PaginationMeta
+    meta: ResponseMeta

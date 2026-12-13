@@ -52,6 +52,11 @@ class DrugSearchItem(BaseModel):
     has_monograph: bool = False
     dur_rule_count: int = 0
     dur_combo_count: int = 0
+    latest_prod_year: int | None = None
+    latest_prod_amount: int | None = Field(
+        None, description="최근 연도 생산실적 (단위: 천원)"
+    )
+    is_rmp_target: bool = False
 
 
 class DrugSearchResponse(BaseModel):
@@ -127,6 +132,8 @@ class DrugSpecialFlags(BaseModel):
     reexam_period: str | None = None
     data_protect_start_date: date | None = None
     data_protect_end_date: date | None = None
+    is_rmp_target: bool = Field(False, description="RMP(위해성관리계획) 대상 여부")
+    rmp_summary: str | None = None
 
 
 class DrugSafetyBrief(BaseModel):
@@ -153,6 +160,8 @@ class DrugTabCounts(BaseModel):
     disease_link_count: int = 0
     recall_count: int = 0
     monograph_count: int = 0
+    prod_year_count: int = 0
+    nedrug_change_count: int = 0
 
 
 class DrugDetailResponse(BaseModel):
@@ -211,6 +220,16 @@ class DrugDetailResponse(BaseModel):
     ud_doc_url: str | None = None
     nb_doc_url: str | None = None
     insert_file_url: str | None = None
+    insert_pdf_url: str | None = None
+    eguide_video_url: str | None = None
+    unit_weight_text: str | None = None
+    pack_detail_text: str | None = None
+    latest_prod_year: int | None = None
+    latest_prod_amount: int | None = None
+    avg_3y_prod_amount: int | None = None
+    has_nedrug_html_table: bool = False
+    has_nedrug_enrichment: bool = False
+    latest_nedrug_change_date: date | None = None
     special_flags: DrugSpecialFlags
     safety_brief: DrugSafetyBrief
     tab_counts: DrugTabCounts
