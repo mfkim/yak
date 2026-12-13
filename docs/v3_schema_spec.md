@@ -1,6 +1,6 @@
 # yak v3 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-13 14:07:02 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **생성 기준:** 2026-12-13 22:00:19 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
 > **구성:** `ops` (2) · `src` (26) · `core` (6) · `gold` (보조 4 + 마트 5 + 서빙 21 = 30) — **총 64개 오브젝트**
 > **샘플 기준:** 품목 기반 오브젝트는 대표 품목 **리피토정10밀리그램(`200410090`)** 또는 **게보린정(`197900277`)** 실제 적재 데이터를 우선 표시합니다.
 
@@ -20,7 +20,7 @@ flowchart LR
 
 | 스키마 | 오브젝트명 | 유형 | 컬럼 수 | 적재 건수 | 용량 | 역할 요약 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| `ops` | `etl_run_logs` | Table | 18 | 85 | 128 kB | 모든 ETL 배치의 실행 시각·성공 여부·처리 건수·브론즈 경로·오류 기록 |
+| `ops` | `etl_run_logs` | Table | 18 | 103 | 128 kB | 모든 ETL 배치의 실행 시각·성공 여부·처리 건수·브론즈 경로·오류 기록 |
 | `ops` | `etl_watermarks` | Table | 7 | 25 | 72 kB | 원천별 마지막 성공 실행 ID·증분 기준일·직전 건수(WAP 급감 가드 기준) |
 | `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1568 kB | 국내 영문 주성분 → RxNorm(rxcui)/FDA(unii) 매핑 캐시 및 실패 상태 |
 | `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 31 MB | OpenFDA 공식 의약품 라벨 19개 임상 섹션 원문 |
@@ -45,10 +45,10 @@ flowchart LR
 | `src` | `mfds_dur_ingr_combo` | Table | 25 | 1,838 | 1544 kB | DUR 병용금기 성분 쌍(Dxxxxxx ↔ Dxxxxxx, 단일/복합 조건 포함) |
 | `src` | `mfds_dur_pregnancy` | Table | 27 | 15,789 | 13 MB | DUR 임부 금기 1·2등급 (품목 단위) |
 | `src` | `mfds_dur_split` | Table | 22 | 2,193 | 1352 kB | DUR 분할 투여 주의 (품목 단위) |
-| `src` | `nedrug_change_history` | Table | 13 | 190,028 | 80 MB | 의약품안전나라 품목별·문서별(ALL/EE/UD/NB) 허가 변경이력 타임라인 |
-| `src` | `nedrug_item_enrichment` | Table | 22 | 24,119 | 355 MB | 의약품안전나라(nedrug) 품목별 살균 허가원문 HTML(표 보존)·RMP·단위총중량·동영상/PDF 메타 |
-| `src` | `nedrug_production_records` | Table | 9 | 101,333 | 29 MB | 의약품안전나라 연도별 완제의약품 생산실적 시계열 (단위: 천원) |
-| `core` | `drug_disease_links` | Table | 8 | 195,751 | 47 MB | 효능효과 원문 기반 KCD-8 연관 상병코드 최장일치 Trie 매핑 |
+| `src` | `nedrug_change_history` | Table | 13 | 259,377 | 109 MB | 의약품안전나라 품목별·문서별(ALL/EE/UD/NB) 허가 변경이력 타임라인 |
+| `src` | `nedrug_item_enrichment` | Table | 22 | 41,153 | 495 MB | 의약품안전나라(nedrug) 품목별 살균 허가원문 HTML(표 보존)·RMP·단위총중량·동영상/PDF 메타 |
+| `src` | `nedrug_production_records` | Table | 9 | 148,441 | 42 MB | 의약품안전나라 연도별 완제의약품 생산실적 시계열 (단위: 천원) |
+| `core` | `drug_disease_links` | Table | 8 | 170,661 | 51 MB | 효능효과 원문 기반 KCD-8 연관 상병코드 최장일치 Trie 매핑 |
 | `core` | `drug_ingredients` | Table | 8 | 391,660 | 142 MB | 주성분(MAIN)·첨가제(ADDITIVE) 정규화 목록 |
 | `core` | `drug_materials` | Table | 11 | 94,088 | 24 MB | 원료약품 및 분량 반정형 문자열의 행 단위 표 분해 |
 | `core` | `drug_monograph_links` | Table | 7 | 46,941 | 13 MB | 국내 품목(item_seq) ↔ 해외 FDA 모노그래프(monograph_key) 1:N 연결 |
@@ -56,8 +56,8 @@ flowchart LR
 | `core` | `ingr_monograph_summaries` | Table | 6 | 0 | 16 kB | OpenFDA 영문 모노그래프의 LLM 국문 JSON 요약 캐시 (선택적) |
 | `gold` | `mv_drug_code_packages` | Materialized View | 18 | 330,813 | 73 MB | [마트 Step 1] 포장단위별 표준코드(바코드)·EDI·급여·약가 사전 조인 마트 |
 | `gold` | `mv_drug_dur_combo` | Materialized View | 12 | 280,832 | 113 MB | [마트 Step 1] 품목별 DUR 병용금기(단일/복합 교차오염 차단 완료) |
-| `gold` | `mv_drug_flags` | Materialized View | 17 | 42,687 | 6152 kB | [마트 Step 2] 품목별 1:N 건수·배지 및 안전나라 RMP·HTML표·변경이력 사전 집계 |
-| `gold` | `mv_drug_master` | Materialized View | 79 | 42,687 | 75 MB | [마트 Step 1] 품목 통합 마스터(허가+약가+성분+ATC+낱알+DUR+생산실적 랭킹, 인덱스 21개) |
+| `gold` | `mv_drug_flags` | Materialized View | 17 | 42,687 | 10 MB | [마트 Step 2] 품목별 1:N 건수·배지 및 안전나라 RMP·HTML표·변경이력 사전 집계 |
+| `gold` | `mv_drug_master` | Materialized View | 79 | 42,687 | 126 MB | [마트 Step 1] 품목 통합 마스터(허가+약가+성분+ATC+낱알+DUR+생산실적 랭킹, 인덱스 21개) |
 | `gold` | `mv_dur_ingr_drugs` | Materialized View | 2 | 15,676 | 2112 kB | [마트 Step 2] DUR 성분코드(Dxxxxxx) → 국내 품목 역매핑 인덱스 |
 | `gold` | `v_drug_alternatives` | View | 21 | - | - | [서빙 뷰] 4단계 상호배타 대체약 (WHERE source_item_seq + LIMIT 필수) |
 | `gold` | `v_drug_change_history` | View | 8 | - | - | [서빙 뷰] 품목별·문서별 허가 변경이력 타임라인 |
@@ -92,7 +92,7 @@ flowchart LR
 ### `ops.etl_run_logs`
 
 > **설명:** 모든 ETL 배치의 실행 시각·성공 여부·처리 건수·브론즈 경로·오류 기록
-> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 85 · **용량:** 128 kB · **PK:** `run_id` · **갱신:** 매 배치
+> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 103 · **용량:** 128 kB · **PK:** `run_id` · **갱신:** 매 배치
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1301,7 +1301,7 @@ flowchart LR
 ### `src.nedrug_change_history`
 
 > **설명:** 의약품안전나라 품목별·문서별(ALL/EE/UD/NB) 허가 변경이력 타임라인
-> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 190,028 · **용량:** 80 MB · **PK:** `change_key` · **갱신:** 백필 + 일간 변경분 증분
+> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 259,377 · **용량:** 109 MB · **PK:** `change_key` · **갱신:** 백필 + 일간 변경분 증분
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1337,7 +1337,7 @@ flowchart LR
 ### `src.nedrug_item_enrichment`
 
 > **설명:** 의약품안전나라(nedrug) 품목별 살균 허가원문 HTML(표 보존)·RMP·단위총중량·동영상/PDF 메타
-> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 24,119 · **용량:** 355 MB · **PK:** `item_seq` · **갱신:** 백필 + 일간 변경분 증분 (cache updateTs 스킵)
+> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 41,153 · **용량:** 495 MB · **PK:** `item_seq` · **갱신:** 백필 + 일간 변경분 증분 (cache updateTs 스킵)
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1384,7 +1384,7 @@ flowchart LR
 ### `src.nedrug_production_records`
 
 > **설명:** 의약품안전나라 연도별 완제의약품 생산실적 시계열 (단위: 천원)
-> **유형:** Table · **컬럼 수:** 9 · **적재 건수:** 101,333 · **용량:** 29 MB · **PK:** `item_seq`, `prod_year` · **갱신:** 백필 + 연간/변경분 증분
+> **유형:** Table · **컬럼 수:** 9 · **적재 건수:** 148,441 · **용량:** 42 MB · **PK:** `item_seq`, `prod_year` · **갱신:** 백필 + 연간/변경분 증분
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1421,7 +1421,7 @@ flowchart LR
 ### `core.drug_disease_links`
 
 > **설명:** 효능효과 원문 기반 KCD-8 연관 상병코드 최장일치 Trie 매핑
-> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 195,751 · **용량:** 47 MB · **PK:** `item_seq`, `disease_code` · **갱신:** 일간/주간 부분 + 월간 전량
+> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 170,661 · **용량:** 51 MB · **PK:** `item_seq`, `disease_code` · **갱신:** 일간/주간 부분 + 월간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1686,7 +1686,7 @@ flowchart LR
 ### `gold.mv_drug_flags`
 
 > **설명:** [마트 Step 2] 품목별 1:N 건수·배지 및 안전나라 RMP·HTML표·변경이력 사전 집계
-> **유형:** Materialized View · **컬럼 수:** 17 · **적재 건수:** 42,687 · **용량:** 6152 kB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
+> **유형:** Materialized View · **컬럼 수:** 17 · **적재 건수:** 42,687 · **용량:** 10 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
 > **의존 원천 (`pg_depend`):** `core.drug_disease_links`, `core.drug_ingredients`, `core.drug_monograph_links`, `core.drug_sections`, `gold.mv_drug_dur_combo`, `src.mfds_drug_recalls`, `src.mfds_drugs`, `src.nedrug_change_history`, `src.nedrug_item_enrichment`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
@@ -1721,7 +1721,7 @@ flowchart LR
 ### `gold.mv_drug_master`
 
 > **설명:** [마트 Step 1] 품목 통합 마스터(허가+약가+성분+ATC+낱알+DUR+생산실적 랭킹, 인덱스 21개)
-> **유형:** Materialized View · **컬럼 수:** 79 · **적재 건수:** 42,687 · **용량:** 75 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
+> **유형:** Materialized View · **컬럼 수:** 79 · **적재 건수:** 42,687 · **용량:** 126 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
 > **의존 원천 (`pg_depend`):** `gold.v_dur_rules_all`, `gold.v_hira_dgamt_latest`, `src.hira_atc_master`, `src.hira_ingr_master`, `src.kpis_standard_codes`, `src.mfds_drug_bioeq`, `src.mfds_drug_comp`, `src.mfds_drug_guides`, `src.mfds_drug_idents`, `src.mfds_drug_prmsn_list`, `src.mfds_drugs`, `src.nedrug_production_records`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |

@@ -112,7 +112,7 @@ flowchart TD
 
 | 테이블명 (`ops.*`) | 적재 건수 | PK | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
-| `etl_run_logs` | 85 | `run_id` | 모든 배치 실행 이력. 시작/종료 시각, 성공 여부, API 전체 건수, `ins/upd/unchg/del` 건수, 브론즈 파일 경로, 에러 메시지 기록 |
+| `etl_run_logs` | 103 | `run_id` | 모든 배치 실행 이력. 시작/종료 시각, 성공 여부, API 전체 건수, `ins/upd/unchg/del` 건수, 브론즈 파일 경로, 에러 메시지 기록 |
 | `etl_watermarks` | 25 | `source_name` | 원천별 마지막 성공 실행 ID, 증분 기준일(`last_watermark`), 직전 건수(`last_api_total`) 저장. WAP 급감 가드 비교 기준 |
 
 ---
@@ -138,9 +138,9 @@ flowchart TD
 
 | 테이블명 (`src.*`) | 적재 건수 | PK / 조인 키 | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
-| `nedrug_item_enrichment` | 24,194 | `item_seq` | 품목별 `nh3` 살균 허가원문 HTML(`ee_html`·`ud_html`·`nb_html`, 표 보존), RMP 대상/요약, 단위총중량·세부포장, e약은요 동영상/첨부문서 PDF URL, `cache_update_ts` 증분 스킵 키 |
-| `nedrug_production_records` | 101,716 | `(item_seq, prod_year)` | 연도별 완제의약품 생산실적 금액(단위: 천원). 검색 정확도(`relevance`)·대체약 랭킹 가중치(`prod_rank_score`) 및 연도별 추이 차트 원천 |
-| `nedrug_change_history` | 190,461 | `change_key` / `item_seq` | 품목별·문서구분(`ALL`/`EE`/`UD`/`NB`) 허가 변경일자·유형·요약·원문 링크 타임라인 |
+| `nedrug_item_enrichment` | 41,153 | `item_seq` | 품목별 `nh3` 살균 허가원문 HTML(`ee_html`·`ud_html`·`nb_html`, 표 보존), RMP 대상/요약, 단위총중량·세부포장, e약은요 동영상/첨부문서 PDF URL, `cache_update_ts` 증분 스킵 키 |
+| `nedrug_production_records` | 148,441 | `(item_seq, prod_year)` | 연도별 완제의약품 생산실적 금액(단위: 천원). 검색 정확도(`relevance`)·대체약 랭킹 가중치(`prod_rank_score`) 및 연도별 추이 차트 원천 |
+| `nedrug_change_history` | 259,377 | `change_key` / `item_seq` | 품목별·문서구분(`ALL`/`EE`/`UD`/`NB`) 허가 변경일자·유형·요약·원문 링크 타임라인 |
 
 #### ③ 식약처 DUR 안전성 (8개 테이블)
 
@@ -183,7 +183,7 @@ flowchart TD
 | `drug_sections` | 458,970 | `mfds_drugs`의 `ee/ud/nb/pn` 텍스트를 문단 단위로 분해 + 신장애·간장애 키워드 및 발췌문 추출 | 상세 페이지 효능·용법·주의 탭, [+α] 신·간장애 투여 주의 발췌 |
 | `drug_ingredients` | 391,660 | `main_ingr_kor`·`additives_raw`를 분해해 역할(`MAIN`/`ADDITIVE`)·원료코드·순서 정규화 | 주성분/첨가제 칩 UI, 특정 첨가제(유당·타르색소 등) 제외 검색 |
 | `drug_materials` | 94,088 | `material_raw`의 `총량 / 성분명 / 분량 / 단위 / 규격` 반정형 문자열을 행 단위 표로 분해 | 상세 페이지 원료약품 및 분량 테이블 |
-| `drug_disease_links` | 195,751 | `hira_disease_master` 최장일치 Trie로 효능(`ee_doc_text`) 스캔 (세균명·범용 궤양 오매칭 차단 적용) | [+α] 질환명·KCD 코드로 치료약 역검색 |
+| `drug_disease_links` | 170,661 | `hira_disease_master` 최장일치 Trie로 효능(`ee_doc_text`) 스캔 (세균명·범용 궤양 오매칭 차단 적용) | [+α] 질환명·KCD 코드로 치료약 역검색 |
 | `drug_monograph_links` | 46,941 | 국내 품목의 영문 주성분을 `ext_ingr_global_map` 경유로 `ext_ingr_monographs`에 1:N 연결 | [+α] 품목별 해외 FDA 전문 모노그래프 조회 |
 | `ingr_monograph_summaries` | 0 | `ext_ingr_monographs`를 추후 LLM으로 국문 JSON 요약(`summary_kor`) 캐싱 | 해외 모노그래프 한국어 요약 카드 (0건이어도 `LEFT JOIN`으로 정상 동작) |
 
