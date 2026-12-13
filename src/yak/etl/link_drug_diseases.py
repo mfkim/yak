@@ -18,7 +18,8 @@ from yak.utils import clean_str
 _SPACE_RE = re.compile(r"\s+")
 _PAREN_RE = re.compile(r"\([^)]*\)")
 _BRACKET_RE = re.compile(r"\[([^\]]+)\]")
-_SPLIT_INNER_RE = re.compile(r"[,;/·]+")
+_SPLIT_SEMI_RE = re.compile(r";+")
+_VIRUS_CLAUSE_PREFIX_RE = re.compile(r"(?:바이러스가\s*)?확인(?:된|되지\s*않은)$")
 _TRAILING_NOISE_RE = re.compile(r"\s*(NOS|NEC|등)$", re.IGNORECASE)
 _UNSPECIFIED_PREFIX_RE = re.compile(r"^상세불명의\s+")
 _GENERIC_PREFIX_RE = re.compile(r"^(기타|상세불명|달리\s*분류|특정|일반|명시되지)")
@@ -135,8 +136,46 @@ _STOP_TERMS = frozenset(
         "쇼크",
         "과민증",
         "알레르기",
+        "혼합형",
+        "혼합성",
+        "가족형",
+        "가족성",
+        "복합형",
+        "폐쇄성",
+        "개방성",
+        "특발성",
+        "선천성",
+        "후천성",
+        "중증의",
+        "경증의",
+        "중등도의",
+        "양쪽",
+        "한쪽",
+        "부분",
     }
 )
+
+# 식약처 허가 효능 용어와 심평원 KCD-8 공식 상병명 간 대표 표기 차이 보완 사전
+# (사전에 해당 disease_code가 실제로 존재할 때만 자동 활성화)
+_CLINICAL_ALIAS_MAP: dict[str, tuple[str, ...]] = {
+    "E780": ("원발성 고콜레스테롤혈증", "고콜레스테롤혈증"),
+    "E7800": (
+        "동형접합 가족형 고콜레스테롤혈증",
+        "이형접합 가족형 고콜레스테롤혈증",
+        "가족형 고콜레스테롤혈증",
+    ),
+    "E781": ("고트리글리세라이드혈증", "고중성지방혈증"),
+    "E782": (
+        "혼합형 이상지질혈증",
+        "혼합형 고지혈증",
+        "복합형 고지혈증",
+        "복합형 이상지질혈증",
+        "원발성 이상베타리포프로테인혈증",
+        "이상베타리포프로테인혈증",
+    ),
+    "E785": ("고지혈증", "이상지질혈증"),
+    "I64": ("뇌졸중",),
+}
 
 
 @dataclass(frozen=True)
@@ -163,8 +202,8 @@ def _is_valid_norm_term(norm: str) -> bool:
         return False
     if compact.isdigit():
         return False
-    # 단독 병원균명(예: 인플루엔자균, 폐렴간균, 연쇄알균)은 상병명이 아니므로 제외
-    if compact.endswith("균"):
+    # 단독 병원균명(예: 인플루엔자균, 폐렴간균, 연쇄알균) 및 관형 수식어("~의") 제외
+    if compact.endswith(("균", "의")):
         return False
     if len(compact) < 2:
         return False
@@ -186,16 +225,30 @@ def _has_valid_match_boundary(norm_text: str, start: int, end: int) -> bool:
 
 def _extract_candidate_terms(raw: str) -> list[str]:
     candidates: list[str] = []
+
+    def _add(term: str) -> None:
+        if term and term not in candidates and _is_valid_norm_term(term):
+            candidates.append(term)
+
     full = normalize_term(raw)
-    if _is_valid_norm_term(full):
-        candidates.append(full)
+    _add(full)
     stripped = _UNSPECIFIED_PREFIX_RE.sub("", full).strip()
-    if stripped != full and _is_valid_norm_term(stripped):
-        candidates.append(stripped)
-    for part in _SPLIT_INNER_RE.split(raw):
-        p = normalize_term(part)
-        if p and p not in candidates and _is_valid_norm_term(p):
-            candidates.append(p)
+    if stripped != full:
+        _add(stripped)
+
+    # 세미콜론으로 구분된 독립 용어는 허용하되,
+    # 쉼표(,)는 아형·부위·수식어("혼합형", "가족형", "폐쇄성", "어깨부분") 및 나열 문장 오매칭을 막기 위해
+    # "바이러스가 확인된, 인플루엔자" 형태의 2분절 한정 구문에서만 주질환(우측)을 추출한다.
+    for seg in _SPLIT_SEMI_RE.split(raw):
+        seg_norm = normalize_term(seg)
+        _add(seg_norm)
+        comma_parts = [part.strip() for part in seg.split(",") if part.strip()]
+        if len(comma_parts) == 2:
+            left_norm = normalize_term(comma_parts[0])
+            right_norm = normalize_term(comma_parts[1])
+            if _VIRUS_CLAUSE_PREFIX_RE.search(left_norm):
+                _add(right_norm)
+
     return candidates
 
 
@@ -241,6 +294,19 @@ def build_disease_trie(
                             base_score=score,
                         )
                     )
+
+        for alias in _CLINICAL_ALIAS_MAP.get(code, ()):
+            norm_alias = normalize_term(alias)
+            if _is_valid_norm_term(norm_alias):
+                score = min(len(norm_alias.replace(" ", "")) * 10 + complete_bonus, 30000)
+                term_map[norm_alias].append(
+                    DiseaseTerm(
+                        disease_code=code,
+                        display_term=alias,
+                        match_source="SYNONYM",
+                        base_score=score,
+                    )
+                )
 
     trie: dict[str, Any] = {}
     for norm_term, entries in term_map.items():
