@@ -276,7 +276,7 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
 
                     {/* Boxed Warning (최상단 강조) */}
                     {mono.boxed_warning && (
-                      <div className="rounded-xl border-2 border-rose-300 bg-rose-50 p-4 text-xs leading-relaxed text-rose-950">
+                      <div className="fda-boxed-warning rounded-xl border-2 border-rose-300 bg-rose-50 p-4 text-xs leading-relaxed text-rose-950">
                         <p className="flex items-center gap-1.5 font-extrabold text-rose-700">
                           <AlertOctagon className="h-4 w-4" />
                           FDA BOXED WARNING (블랙박스 경고)

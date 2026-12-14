@@ -5,6 +5,7 @@ import time
 from collections.abc import Callable
 
 from yak.config import get_settings
+from yak.etl.ext_atc import sync_ext_atc_classes
 from yak.etl.ext_monographs import rebuild_drug_monograph_links, run_monograph_etl
 from yak.etl.hira_odcloud import sync_hira_atc, sync_hira_disease
 from yak.etl.hira_xml import sync_hira_dgamt, sync_hira_ingr
@@ -243,6 +244,7 @@ def run_external_pipeline(
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    sync_ext_atc_classes(run_date=today, run_mode="full")
     run_monograph_etl(
         run_date=today,
         run_mode="full",

@@ -1,7 +1,7 @@
 # yak 전체 데이터베이스 테이블 명세서
 
 > **생성 기준:** 2026-12-14 14:02:31 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
-> **구성:** `ops` (2) · `src` (26) · `core` (6) · `gold` (보조 4 + 마트 5 + 서빙 21 = 30) — **총 64개 오브젝트**
+> **구성:** `ops` (2) · `src` (27) · `core` (6) · `gold` (보조 4 + 마트 5 + 서빙 22 = 31) — **총 66개 오브젝트**
 > **샘플 기준:** 품목 기반 오브젝트는 대표 품목 **리피토정10밀리그램(`200410090`)** 또는 **게보린정(`197900277`)** 실제 적재 데이터를 우선 표시합니다.
 
 ---
@@ -10,13 +10,13 @@
 
 ```mermaid
 flowchart LR
-    OPS["ops (2)<br/>감사 · 워터마크"] -.-> SRC["src (26)<br/>원천 정형 적재"]
+    OPS["ops (2)<br/>감사 · 워터마크"] -.-> SRC["src (27)<br/>원천 정형 적재"]
     OPS -.-> CORE["core (6)<br/>원문 파싱 · 매핑"]
-    SRC --> CORE --> GOLD["gold (30)<br/>보조 4 → 마트 5 → 서빙 21"]
+    SRC --> CORE --> GOLD["gold (31)<br/>보조 4 → 마트 5 → 서빙 22"]
     SRC --> GOLD --> API["FastAPI 서비스 (27 v1 APIs)"]
 ```
 
-## 2. 전체 오브젝트 인덱스 (64개)
+## 2. 전체 오브젝트 인덱스 (66개)
 
 | 스키마 | 오브젝트명 | 유형 | 컬럼 수 | 적재 건수 | 용량 | 역할 요약 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
@@ -24,6 +24,7 @@ flowchart LR
 | `ops` | `etl_watermarks` | Table | 7 | 26 | 40 kB | 원천별 마지막 성공 실행 ID·증분 기준일·직전 건수(WAP 급감 가드 기준) |
 | `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1328 kB | 국내 영문 주성분 → RxNorm(rxcui)/FDA(unii) 매핑 캐시 및 실패 상태 |
 | `src` | `ext_ingr_monographs` | Table | 42 | 1,248 | 31 MB | OpenFDA 공식 의약품 라벨 19개 임상 섹션 원문 |
+| `src` | `ext_atc_classes` | Table | 11 | 5,330 | 1264 kB | WHO ATC 계층 분류 사전 (Level 1~4: NLM RxClass, Level 5 보강: Wikidata CC0 1.0) |
 | `src` | `hira_atc_master` | Table | 16 | 21,967 | 7776 kB | 보험코드별 WHO ATC 7자리 분류 코드 및 약효군명 |
 | `src` | `hira_dgamt` | Table | 24 | 94,433 | 30 MB | 심평원 약가기준정보 SCD Type 2 이력(급여·상한가·주성분코드·변경전후 EDI) |
 | `src` | `hira_disease_master` | Table | 19 | 44,846 | 34 MB | KCD-8 한국표준질병사인분류 사전(한글/영문명·완전코드·감염병 구분) |
@@ -61,6 +62,7 @@ flowchart LR
 | `gold` | `mv_dur_ingr_drugs` | Materialized View | 2 | 15,674 | 2112 kB | [마트 Step 2] DUR 성분코드(Dxxxxxx) → 국내 품목 역매핑 인덱스 |
 | `gold` | `v_drug_alternatives` | View | 21 | - | - | [서빙 뷰] 4단계 상호배타 대체약 (WHERE source_item_seq + LIMIT 필수) |
 | `gold` | `v_drug_change_history` | View | 8 | - | - | [서빙 뷰] 품목별·문서별 허가 변경이력 타임라인 |
+| `gold` | `v_atc_hierarchy` | View | 6 | - | - | [서빙 뷰] WHO ATC 1~5단계 통합 계층 조회 (RxClass L1~4 + HIRA 우선 / Wikidata CC0 폴백) |
 | `gold` | `v_drug_code_packages` | View | 18 | - | - | [서빙 뷰] 포장별 표준코드(바코드)·EDI·급여·약가 목록 |
 | `gold` | `v_drug_detail` | View | 104 | - | - | [서빙 뷰] 상세 페이지 1:1 종합(LATERAL LIMIT 1 팬아웃 차단) |
 | `gold` | `v_drug_diseases` | View | 11 | - | - | [서빙 뷰] 허가 효능 기반 KCD-8 연관 상병코드 |
@@ -276,6 +278,51 @@ flowchart LR
 | `idx_ext_mono_name_trgm` | INDEX | GIN | `(canonical_name gin_trgm_ops)` |
 | `idx_ext_mono_rxcui` | INDEX | BTREE | `(rxcui) WHERE (rxcui IS NOT NULL)` |
 | `idx_ext_mono_unii` | INDEX | BTREE | `(unii) WHERE (unii IS NOT NULL)` |
+
+
+### `src.ext_atc_classes`
+
+> **유형:** Table · **컬럼:** 11개 · **적재 건수:** 5,330건 · **용량:** 1264 kB
+> **설명:** WHO ATC 계층 분류 사전 (Level 1~4: NIH NLM RxClass, Level 5 보강: Wikidata CC0 1.0)
+
+| 컬럼명 | 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `atc_code` | `character varying(10)` | NO | `-` | ATC 분류 코드 (1/3/4/5/7자리) |
+| `atc_level` | `smallint` | NO | `-` | ATC 계층 단계 (1: 해부학적 주군, 2: 치료학적 부군, 3: 약리학적 소군, 4: 화학적 소군, 5: 화학물질명) |
+| `parent_code` | `character varying(10)` | YES | `-` | 직계 상위 ATC 코드 (Level 1은 NULL) |
+| `atc_name_en` | `text` | NO | `-` | 영문 분류명 |
+| `atc_name_ko` | `text` | YES | `-` | 국문 분류명 (향후 확장용) |
+| `source_system` | `character varying(30)` | NO | `'NLM_RXCLASS'::character varying` | 수집 원천 식별자 (NLM_RXCLASS | WIKIDATA) |
+| `row_hash` | `character varying(64)` | NO | `-` | - |
+| `first_seen_at` | `timestamp with time zone` | NO | `now()` | - |
+| `updated_at` | `timestamp with time zone` | NO | `now()` | - |
+| `is_deleted` | `boolean` | NO | `false` | - |
+| `deleted_at` | `timestamp with time zone` | YES | `-` | - |
+
+**제약조건**
+
+| 제약명 | 유형 | 정의 |
+|---|---|---|
+| `ck_ext_atc_classes_level` | CHECK | `CHECK (((atc_level >= 1) AND (atc_level <= 5)))` |
+| `ck_ext_atc_classes_row_hash` | CHECK | `CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))` |
+| `ck_ext_atc_classes_soft_del` | CHECK | `CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))` |
+| `ext_atc_classes_atc_code_not_null` | n | `NOT NULL atc_code` |
+| `ext_atc_classes_atc_level_not_null` | n | `NOT NULL atc_level` |
+| `ext_atc_classes_atc_name_en_not_null` | n | `NOT NULL atc_name_en` |
+| `ext_atc_classes_first_seen_at_not_null` | n | `NOT NULL first_seen_at` |
+| `ext_atc_classes_is_deleted_not_null` | n | `NOT NULL is_deleted` |
+| `ext_atc_classes_row_hash_not_null` | n | `NOT NULL row_hash` |
+| `ext_atc_classes_source_system_not_null` | n | `NOT NULL source_system` |
+| `ext_atc_classes_updated_at_not_null` | n | `NOT NULL updated_at` |
+| `ext_atc_classes_pkey` | PRIMARY KEY | `PRIMARY KEY (atc_code)` |
+
+**인덱스**
+
+| 인덱스명 | 정의 |
+|---|---|
+| `ext_atc_classes_pkey` | `CREATE UNIQUE INDEX ext_atc_classes_pkey ON src.ext_atc_classes USING btree (atc_code)` |
+| `idx_ext_atc_level` | `CREATE INDEX idx_ext_atc_level ON src.ext_atc_classes USING btree (atc_level) WHERE (NOT is_deleted)` |
+| `idx_ext_atc_parent` | `CREATE INDEX idx_ext_atc_parent ON src.ext_atc_classes USING btree (parent_code) WHERE ((parent_code IS NOT NULL) AND (NOT is_deleted))` |
 
 ### `src.hira_atc_master`
 
@@ -2613,3 +2660,18 @@ flowchart LR
 | 16 | `serial_excl_code` | `character varying(2)` | NULL | 일련번호 제외 코드 | 0 |
 | 17 | `serial_excl_reason_code` | `character varying(4)` | NULL | 일련번호 제외 사유 코드 | - |
 | 18 | `reader_type_code` | `character varying(2)` | NULL | 바코드 리더 구분 코드 | 0 |
+
+### `gold.v_atc_hierarchy`
+
+> **유형:** View · **컬럼:** 6개
+> **의존 원천 (`pg_depend`):** `src.ext_atc_classes`, `src.hira_atc_master`
+> **설명:** WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 NLM RxClass + 5단계 HIRA 우선 / Wikidata CC0 1.0 폴백)
+
+| 컬럼명 | 타입 | NULL | 기본값 | 설명 |
+|---|---|---|---|---|
+| `atc_code` | `character varying(20)` | YES | `-` | - |
+| `atc_level` | `smallint` | YES | `-` | - |
+| `parent_code` | `character varying(20)` | YES | `-` | - |
+| `atc_name_en` | `text` | YES | `-` | - |
+| `atc_name_ko` | `text` | YES | `-` | - |
+| `source_system` | `character varying(30)` | YES | `-` | - |

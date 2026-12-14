@@ -6,6 +6,7 @@ import {
   ExternalLink,
   FileText,
   GitCompareArrows,
+  Layers,
   Maximize2,
   ShieldAlert,
 } from "lucide-react";
@@ -13,6 +14,7 @@ import type { DrugDetail } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
+import { AtcHierarchyDialog } from "@/features/drug-detail/AtcHierarchyDialog";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
 import { formatDate, formatPrice, formatProductionAmount } from "@/lib/format";
@@ -29,6 +31,7 @@ export type DetailSectionKey =
   | "ingredients"
   | "dur"
   | "reimbursement"
+  | "production"
   | "special";
 
 interface DrugDetailHeroProps {
@@ -43,6 +46,7 @@ export function DrugDetailHero({
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
+  const [atcDialogOpen, setAtcDialogOpen] = useState(false);
 
   const inCompare = useTrayStore((s) =>
     s.compareItems.some((i) => i.item_seq === detail.item_seq),
@@ -333,12 +337,22 @@ export function DrugDetailHero({
             <dt className="font-medium text-slate-400">WHO ATC 분류</dt>
             <dd className="mt-1 break-words font-semibold text-slate-800">
               {detail.atc_code ? (
-                <>
-                  <span className="font-mono text-brand-700">
+                <button
+                  type="button"
+                  onClick={() => setAtcDialogOpen(true)}
+                  className="group -mx-1.5 -my-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-1.5 py-1 text-left transition hover:bg-brand-50/80"
+                >
+                  <span className="font-mono text-brand-700 underline decoration-brand-300 underline-offset-4 group-hover:text-brand-800">
                     {detail.atc_code}
                   </span>
-                  {detail.atc_name ? ` · ${detail.atc_name}` : ""}
-                </>
+                  {detail.atc_name && (
+                    <span className="text-slate-800">· {detail.atc_name}</span>
+                  )}
+                  <span className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 group-hover:border-brand-300 group-hover:bg-brand-100">
+                    <Layers className="h-3 w-3" />
+                    계층 보기
+                  </span>
+                </button>
               ) : (
                 "-"
               )}
@@ -359,6 +373,18 @@ export function DrugDetailHero({
           detail={detail}
           imageUrl={fullImageUrl}
           onClose={() => setImageDialogOpen(false)}
+        />
+      )}
+      {atcDialogOpen && detail.atc_code && (
+        <AtcHierarchyDialog
+          atcCode={detail.atc_code}
+          atcName={detail.atc_name}
+          ingredientSummary={
+            detail.hira_ingr_summary ??
+            detail.main_ingr_kor ??
+            detail.main_ingr_eng
+          }
+          onClose={() => setAtcDialogOpen(false)}
         />
       )}
     </div>

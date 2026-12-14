@@ -16,6 +16,7 @@ import { DurTab } from "@/features/drug-detail/DurTab";
 import { GuideIdentTab } from "@/features/drug-detail/GuideIdentTab";
 import { IngredientsFdaTab } from "@/features/drug-detail/IngredientsFdaTab";
 import { PermitTab } from "@/features/drug-detail/PermitTab";
+import { ProductionTab } from "@/features/drug-detail/ProductionTab";
 import { ReimbursementDiseaseTab } from "@/features/drug-detail/ReimbursementDiseaseTab";
 import { SpecialRecallTab } from "@/features/drug-detail/SpecialRecallTab";
 
@@ -106,6 +107,7 @@ export function DrugDetailPage() {
       label: "급여·포장·상병",
       badge: detail.tab_counts.disease_link_count || undefined,
     },
+    { key: "production", label: "생산실적" },
     {
       key: "special",
       label: "특수의약품·회수",
@@ -227,6 +229,9 @@ export function DrugDetailPage() {
             key={detail.item_seq}
             itemSeq={detail.item_seq}
           />
+        )}
+        {activeSection === "production" && (
+          <ProductionTab key={detail.item_seq} itemSeq={detail.item_seq} />
         )}
         {activeSection === "special" && (
           <SpecialRecallTab key={detail.item_seq} detail={detail} />
