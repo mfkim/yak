@@ -125,7 +125,7 @@ export function SearchAutocompleteBox({
           "flex items-center border transition",
           isHero
             ? "h-14 rounded-full border-slate-200 bg-white px-2.5 shadow-xs focus-within:border-brand-500 focus-within:ring-4 focus-within:ring-brand-100/80 sm:h-15 sm:px-3"
-            : "h-10 rounded-full border-slate-200 bg-slate-50/80 px-1.5 focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-100",
+            : "h-10 rounded-full border-slate-200 bg-slate-50/80 px-1.5 focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-100 dark:border-line dark:bg-surface-card dark:focus-within:bg-surface-card",
         )}
       >
         {/* 리뉴얼 드러그인포 AI/스마트 검색 모드 pill 스위치 */}
@@ -210,7 +210,7 @@ export function SearchAutocompleteBox({
               : "약품명, 성분명, 보험코드(9자리), 표준바코드(13자리)를 입력하세요."
           }
           className={cn(
-            "min-w-0 flex-1 bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none",
+            "min-w-0 flex-1 appearance-none bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none dark:bg-transparent dark:text-slate-900 dark:placeholder:text-slate-400",
             isHero ? "px-1 text-sm sm:text-base" : "px-2 text-sm",
           )}
         />
