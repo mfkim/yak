@@ -503,10 +503,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/atc/{atc_code}/hierarchy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** WHO ATC 코드 1~5단계 계층 구조 조회 */
+        get: operations["get_atc_hierarchy_api_v1_atc__atc_code__hierarchy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApiResponse[AtcHierarchyResponse] */
+        ApiResponse_AtcHierarchyResponse_: {
+            data: components["schemas"]["AtcHierarchyResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugByCodeResponse] */
         ApiResponse_DrugByCodeResponse_: {
             data: components["schemas"]["DrugByCodeResponse"];
@@ -597,6 +619,77 @@ export interface components {
             /** Data */
             data: components["schemas"]["DrugAutocompleteItem"][];
             meta: components["schemas"]["ResponseMeta"];
+        };
+        /** AtcHierarchyResponse */
+        AtcHierarchyResponse: {
+            /**
+             * Atc Code
+             * @description 정규화된 요청 ATC 코드
+             */
+            atc_code: string;
+            /**
+             * Atc Name En
+             * @description 요청 코드의 영문 분류명
+             */
+            atc_name_en?: string | null;
+            /**
+             * Atc Lvl4
+             * @description 동일 화학적 소군(Level 4, 5자리) 검색용 코드
+             */
+            atc_lvl4?: string | null;
+            /**
+             * Exact Match
+             * @description 요청 코드 자체가 사전에 존재하는지 여부
+             */
+            exact_match: boolean;
+            /**
+             * Levels
+             * @description Level 1부터 순차 정렬된 계층 목록
+             */
+            levels?: components["schemas"]["AtcLevelNode"][];
+        };
+        /** AtcLevelNode */
+        AtcLevelNode: {
+            /**
+             * Level
+             * @description ATC 계층 단계 (1~5)
+             */
+            level: number;
+            /**
+             * Level Label
+             * @description 단계 국문 설명
+             */
+            level_label: string;
+            /**
+             * Atc Code
+             * @description ATC 코드
+             */
+            atc_code: string;
+            /**
+             * Parent Code
+             * @description 직계 상위 ATC 코드
+             */
+            parent_code?: string | null;
+            /**
+             * Atc Name En
+             * @description WHO/HIRA 영문 분류명
+             */
+            atc_name_en?: string | null;
+            /**
+             * Atc Name Ko
+             * @description 국문 분류명
+             */
+            atc_name_ko?: string | null;
+            /**
+             * Source System
+             * @description 데이터 출처 (NLM_RXCLASS | HIRA_ATC)
+             */
+            source_system: string;
+            /**
+             * Is Current
+             * @description 요청한 ATC 코드와 일치 여부
+             */
+            is_current: boolean;
         };
         /** DiseaseDrugItem */
         DiseaseDrugItem: {
@@ -3470,6 +3563,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecallListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_atc_hierarchy_api_v1_atc__atc_code__hierarchy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                atc_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AtcHierarchyResponse_"];
                 };
             };
             /** @description Validation Error */

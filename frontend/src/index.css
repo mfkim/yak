@@ -138,6 +138,10 @@
   border-color: var(--color-line);
 }
 
+.dark .fda-boxed-warning {
+  color: #f1f5f9;
+}
+
 .hero-radial-bg {
   background:
     radial-gradient(62% 52% at 50% 0%, rgba(219, 234, 254, 0.72) 0%, rgba(246, 248, 252, 0) 100%),

@@ -6,6 +6,7 @@ import time
 from sqlalchemy import text
 
 from yak.db import get_engine
+from yak.etl.ext_atc import sync_ext_atc_classes
 from yak.etl.nedrug.sync import sync_nedrug_enrichment
 from yak.etl.sync import (
     run_core_pipeline,
@@ -46,6 +47,7 @@ HIRA_KPIS_TABLES: tuple[str, ...] = (
 EXT_TABLES: tuple[str, ...] = (
     "ext_ingr_global_map",
     "ext_ingr_monographs",
+    "ext_atc_classes",
 )
 
 NEDRUG_TABLES: tuple[str, ...] = (
@@ -212,6 +214,8 @@ def _cmd_sync(args: argparse.Namespace) -> None:
             retry_errors=args.retry_errors,
             refresh_gold=not args.no_refresh,
         )
+    elif args.sync_cmd == "atc":
+        sync_ext_atc_classes(run_date=args.run_date, run_mode="full")
     elif args.sync_cmd == "nedrug":
         item_seqs = (
             [s.strip() for s in args.item_seqs.split(",") if s.strip()]
@@ -298,6 +302,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ext.add_argument("--no-refresh", action="store_true")
     p_ext.set_defaults(func=_cmd_sync)
+
+    p_atc = sync_sub.add_parser(
+        "atc", help="WHO ATC 계층 분류 사전 수집 (NLM RxClass L1~4 + Wikidata CC0 L5)"
+    )
+    p_atc.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
+    p_atc.set_defaults(func=_cmd_sync)
 
     p_nedrug = sync_sub.add_parser(
         "nedrug",

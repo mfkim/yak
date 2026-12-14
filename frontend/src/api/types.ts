@@ -118,3 +118,9 @@ export type DurCheckPayload = Json200<"/api/v1/dur/check", "post">["data"];
 
 export type RecallListQuery = QueryOf<"/api/v1/recalls", "get">;
 export type RecallListResponse = Json200<"/api/v1/recalls", "get">;
+
+export type AtcHierarchyPayload = Json200<
+  "/api/v1/atc/{atc_code}/hierarchy",
+  "get"
+>["data"];
+export type AtcLevelNode = NonNullable<AtcHierarchyPayload["levels"]>[number];

@@ -1,7 +1,7 @@
 # yak 데이터베이스 테이블 구조 완벽 가이드
 
 > **최종 동기화:** 2026-12-14 14:02:31 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
-> **한 줄 요약:** PostgreSQL 18 기반, **4개 스키마(`ops` · `src` · `core` · `gold`)** 아래 **물리 테이블 34개 · Materialized View 5개 · 일반 뷰 25개(보조 4 + 서빙 21) — 총 64개 오브젝트**로 구성됩니다.
+> **한 줄 요약:** PostgreSQL 18 기반, **4개 스키마(`ops` · `src` · `core` · `gold`)** 아래 **물리 테이블 35개 · Materialized View 5개 · 일반 뷰 26개(보조 4 + 서빙 22) — 총 66개 오브젝트**로 구성됩니다.
 > **설계 원칙:** 식당에 비유하면 `ops`는 **운영 일지**, `src`는 **식재료 창고**, `core`는 **손질된 재료**, `gold`는 **손님(FastAPI)에게 바로 나가는 완성 요리**입니다. 백엔드 API(`yak_api`)는 오직 `gold` 스키마의 서빙 뷰 21개만 읽기 전용으로 조회합니다.
 
 ---
@@ -17,14 +17,14 @@ flowchart LR
         A4["해외 RxNorm · OpenFDA (2종)<br/>임상 모노그래프 19섹션"]
     end
 
-    subgraph DB["PostgreSQL 18 (yak · 64개 오브젝트)"]
+    subgraph DB["PostgreSQL 18 (yak · 66개 오브젝트)"]
         OPS["ops (2종)<br/>실행 로그 · 워터마크<br/>오삭제 방지 가드"]
         SRC["src (26종)<br/>원천 정형 적재<br/>row_hash · Soft Delete"]
         CORE["core (6종)<br/>원문 파싱 · 상병/FDA 매핑<br/>Stale Pruning"]
         GOLD["gold (30종)<br/>보조 뷰 4 → 마트(MV) 5<br/>→ 서빙 뷰 21"]
     end
 
-    API["FastAPI 백엔드 (yak_api)<br/>gold.v_* 21개 뷰 · 27개 v1 API"]
+    API["FastAPI 백엔드 (yak_api)<br/>gold.v_* 22개 뷰 · 28개 v1 API"]
 
     A1 & A2 & A3 & A4 --> SRC
     OPS -. "감사 · 증분 기준일" .-> SRC
@@ -40,7 +40,7 @@ flowchart LR
 | `ops` | 테이블 2 | 파이프라인 제어 · 감사 | 모든 배치의 실행 이력, 증분 기준일(워터마크), WAP 급감 가드 관리 |
 | `src` | 테이블 26 | 원천 데이터 정형 보관 | `row_hash`(SHA-256)로 바뀐 행만 수정, 사라진 행은 물리 삭제 대신 `is_deleted=TRUE` 처리 |
 | `core` | 테이블 6 | 비정형 텍스트 분해 · 외부 매핑 | 긴 허가 원문을 문단·성분·분량 표로 쪼개고, KCD 상병·FDA 모노그래프와 연결 |
-| `gold` | 보조 4 + 마트 5 + 서빙 21 | FastAPI 전용 고속 서빙 | 무거운 조인·검색·생산실적 랭킹을 마트 5개에 사전 계산해 두고, 화면별 서빙 뷰 21개로 제공 |
+| `gold` | 보조 4 + 마트 5 + 서빙 22 | FastAPI 전용 고속 서빙 | 무거운 조인·검색·생산실적 랭킹을 마트 5개에 사전 계산해 두고, 화면별 서빙 뷰 22개로 제공 |
 
 ---
 
@@ -86,7 +86,7 @@ flowchart TD
     C3["core.drug_monograph_links<br/>FDA 모노그래프 1건 연결"]
 
     G1["gold.mv_drug_master + mv_drug_flags<br/>품목 1행으로 사전 합체<br/>(약가 · 생산실적 랭킹 · DUR 2+6건 · RMP)"]
-    G2["gold.v_drug_detail / v_drug_nedrug_docs / v_drug_production / v_drug_change_history<br/>FastAPI 27개 v1 엔드포인트에서 밀리초 단위 응답"]
+    G2["gold.v_drug_detail / v_drug_nedrug_docs / v_drug_production / v_drug_change_history<br/>FastAPI 28개 v1 엔드포인트에서 밀리초 단위 응답"]
 
     M --> KP --> DG --> IG
     KP --> ATC
@@ -106,7 +106,7 @@ flowchart TD
 
 ---
 
-## 4. 전체 테이블 · 뷰 상세 사전 (총 64개 오브젝트)
+## 4. 전체 테이블 · 뷰 상세 사전 (총 66개 오브젝트)
 
 ### 4-1. `ops` 스키마 — 파이프라인 감사 · 제어 (2개 테이블)
 
@@ -171,6 +171,7 @@ flowchart TD
 | --- | ---: | --- | --- |
 | `ext_ingr_global_map` | 3,872 | `raw_ingr_norm` | 국내 영문 주성분 → RxNorm(`rxcui`) / FDA(`unii`) 매핑 캐시 및 실패 상태. 재실행 시 기처리 성분 API 중복 호출 방지 |
 | `ext_ingr_monographs` | 1,248 | `monograph_key` | OpenFDA 공식 라벨 원문 19개 임상 섹션(블랙박스 경고·작용기전·약동학·약력학·임상시험·특수집단 등) |
+| `ext_atc_classes` | 5,330 | `atc_code` | WHO ATC 계층 분류 사전 (Level 1~4: NIH NLM RxClass, Level 5 보강: Wikidata CC0 1.0) |
 
 ---
 
@@ -189,7 +190,7 @@ flowchart TD
 
 ---
 
-### 4-4. `gold` 스키마 — 고속 서빙 계층 (보조 4 + 마트 5 + 서빙 21 = 30개)
+### 4-4. `gold` 스키마 — 고속 서빙 계층 (보조 4 + 마트 5 + 서빙 22 = 31개)
 
 ```mermaid
 flowchart LR
@@ -269,6 +270,7 @@ flowchart LR
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_price_history` | 보험코드별 약가·급여 변동 시계열 (SCD Type 2 이력) |
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_production` | **[신규]** 연도별 완제의약품 생산실적 시계열 (`prod_amount_thousand`) |
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_change_history` | **[신규]** 품목별·문서별(`ALL`/`EE`/`UD`/`NB`) 허가 변경이력 타임라인 |
+| 코드 · 계층 탐색 (1) | `v_atc_hierarchy` | **[신규]** WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 RxClass + 5단계 HIRA 우선 / Wikidata CC0 폴백) |
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_alternatives` | 4단계 상호배타 대체약(심평원 9자리 → 4자리 → ATC 7자리 → 5자리 + 생산실적 랭킹). ※ API에서 `WHERE source_item_seq = :seq` + `LIMIT` 필수 |
 | DUR 안전성 (3) | `v_drug_dur_details` | 품목 단위 DUR 7종 상세 규칙 |
 | DUR 안전성 (3) | `v_drug_dur_combo` | 품목별 병용금기 상대 성분 목록 |
@@ -278,7 +280,7 @@ flowchart LR
 
 ---
 
-## 5. `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 72개 리니지 엣지)
+## 5. `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 74개 리니지 엣지)
 
 PostgreSQL 18 `pg_depend` 시스템 카탈로그에서 직접 추출한 `gold` 30개 오브젝트의 실제 참조 원천입니다.
 
@@ -291,6 +293,7 @@ PostgreSQL 18 `pg_depend` 시스템 카탈로그에서 직접 추출한 `gold` 3
 | `gold.mv_dur_ingr_drugs` | MATVIEW | `gold.mv_drug_dur_combo` |
 | `gold.v_drug_alternatives` | VIEW | `gold.mv_drug_master` |
 | `gold.v_drug_change_history` | VIEW | `src.nedrug_change_history` |
+| `gold.v_atc_hierarchy` | VIEW | `src.ext_atc_classes`, `src.hira_atc_master` |
 | `gold.v_drug_code_packages` | VIEW | `gold.mv_drug_code_packages` |
 | `gold.v_drug_detail` | VIEW | `gold.v_drug_master`, `gold.v_hira_dgamt_latest`, `src.mfds_drug_bioeq`, `src.mfds_drug_comp`, `src.mfds_drug_prmsn_list`, `src.mfds_drugs`, `src.nedrug_item_enrichment` |
 | `gold.v_drug_diseases` | VIEW | `core.drug_disease_links`, `src.hira_disease_master` |

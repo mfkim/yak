@@ -63,6 +63,11 @@ export const queryKeys = {
     check: (itemSeqs: string[]) => ["dur", "check", itemSeqs] as const,
   },
 
+  atc: {
+    hierarchy: (atcCode: string) =>
+      ["atc", "hierarchy", atcCode.trim().toUpperCase()] as const,
+  },
+
   recalls: {
     list: (params: RecallListQuery) => ["recalls", "list", params] as const,
   },
