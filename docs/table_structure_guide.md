@@ -1,6 +1,6 @@
-# yak v3 데이터베이스 테이블 구조 완벽 가이드
+# yak 데이터베이스 테이블 구조 완벽 가이드
 
-> **최종 동기화:** 2026-12-13 14:08:57 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
+> **최종 동기화:** 2026-12-14 14:02:31 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
 > **한 줄 요약:** PostgreSQL 18 기반, **4개 스키마(`ops` · `src` · `core` · `gold`)** 아래 **물리 테이블 34개 · Materialized View 5개 · 일반 뷰 25개(보조 4 + 서빙 21) — 총 64개 오브젝트**로 구성됩니다.
 > **설계 원칙:** 식당에 비유하면 `ops`는 **운영 일지**, `src`는 **식재료 창고**, `core`는 **손질된 재료**, `gold`는 **손님(FastAPI)에게 바로 나가는 완성 요리**입니다. 백엔드 API(`yak_api`)는 오직 `gold` 스키마의 서빙 뷰 21개만 읽기 전용으로 조회합니다.
 
@@ -17,7 +17,7 @@ flowchart LR
         A4["해외 RxNorm · OpenFDA (2종)<br/>임상 모노그래프 19섹션"]
     end
 
-    subgraph DB["PostgreSQL 18 (yak v3 · 64개 오브젝트)"]
+    subgraph DB["PostgreSQL 18 (yak · 64개 오브젝트)"]
         OPS["ops (2종)<br/>실행 로그 · 워터마크<br/>오삭제 방지 가드"]
         SRC["src (26종)<br/>원천 정형 적재<br/>row_hash · Soft Delete"]
         CORE["core (6종)<br/>원문 파싱 · 상병/FDA 매핑<br/>Stale Pruning"]
@@ -112,8 +112,8 @@ flowchart TD
 
 | 테이블명 (`ops.*`) | 적재 건수 | PK | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
-| `etl_run_logs` | 103 | `run_id` | 모든 배치 실행 이력. 시작/종료 시각, 성공 여부, API 전체 건수, `ins/upd/unchg/del` 건수, 브론즈 파일 경로, 에러 메시지 기록 |
-| `etl_watermarks` | 25 | `source_name` | 원천별 마지막 성공 실행 ID, 증분 기준일(`last_watermark`), 직전 건수(`last_api_total`) 저장. WAP 급감 가드 비교 기준 |
+| `etl_run_logs` | 129 | `run_id` | 모든 배치 실행 이력. 시작/종료 시각, 성공 여부, API 전체 건수, `ins/upd/unchg/del` 건수, 브론즈 파일 경로, 에러 메시지 기록 |
+| `etl_watermarks` | 26 | `source_name` | 원천별 마지막 성공 실행 ID, 증분 기준일(`last_watermark`), 직전 건수(`last_api_total`) 저장. WAP 급감 가드 비교 기준 |
 
 ---
 
@@ -125,20 +125,20 @@ flowchart TD
 
 | 테이블명 (`src.*`) | 적재 건수 | PK / 조인 키 | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
-| `mfds_drugs` | 42,687 | `item_seq` | 전체 DB의 중심 허브. 품목명·업체·허가/취소일·성상·저장·유효기간·마약/신약 구분·효능(`ee`)/용법(`ud`)/주의(`nb`)/전문가(`pn`) 원문 및 문서 URL |
-| `mfds_drug_prmsn_list` | 42,677 | `item_seq` | 경량 허가 목록. 전문/일반 구분(`etc_otc_name`), 약효분류(`product_type`), 큰 이미지 URL, 취소상태. 주간 `List-Diff` 대조 기준표 |
+| `mfds_drugs` | 42,670 | `item_seq` | 전체 DB의 중심 허브. 품목명·업체·허가/취소일·성상·저장·유효기간·마약/신약 구분·효능(`ee`)/용법(`ud`)/주의(`nb`)/전문가(`pn`) 원문 및 문서 URL |
+| `mfds_drug_prmsn_list` | 42,670 | `item_seq` | 경량 허가 목록. 전문/일반 구분(`etc_otc_name`), 약효분류(`product_type`), 큰 이미지 URL, 취소상태. 주간 `List-Diff` 대조 기준표 |
 | `mfds_drug_main_ingrs` | 125,189 | `ingr_key` / `item_seq` | 식약처 공식 1:N 주성분 상세. 원료코드(`material_code`, `Mxxxxxx`), 성분명, 함량, 단위, 영문 주성분 |
-| `mfds_drug_idents` | 25,521 | `item_seq` | 낱알식별 정보. 정제 이미지 URL, 모양, 앞/뒤 색상·각인·분할선, 장축·단축·두께, 마크 |
-| `mfds_drug_guides` | 4,740 | `item_seq` | e약은요. 일반 환자용 쉬운 복약안내 7개 항목(효능·용법·경고·주의·상호작용·부작용·보관) |
+| `mfds_drug_idents` | 25,534 | `item_seq` | 낱알식별 정보. 정제 이미지 URL, 모양, 앞/뒤 색상·각인·분할선, 장축·단축·두께, 마크 |
+| `mfds_drug_guides` | 4,739 | `item_seq` | e약은요. 일반 환자용 쉬운 복약안내 7개 항목(효능·용법·경고·주의·상호작용·부작용·보관) |
 | `mfds_drug_bioeq` | 12,053 | `item_seq` / `item_seq` | 생물학적동등성(생동성) 인정 품목 및 공고일 (`is_bioeq` 배지 원천) |
 | `mfds_drug_comp` | 3,345 | `item_seq` / `item_seq` | 식약처 지정 대조약 구분 및 공고일 (`is_comp_drug` 배지 원천) |
-| `mfds_drug_recalls` | 960 | `recall_key` / `item_seq` | 위해의약품 회수·판매중지 명령 이력, 제조번호(`lot_no`), 사유, 명령일/공개종료일 |
+| `mfds_drug_recalls` | 954 | `recall_key` / `item_seq` | 위해의약품 회수·판매중지 명령 이력, 제조번호(`lot_no`), 사유, 명령일/공개종료일 |
 
 #### ② 의약품안전나라(`nedrug`) 보강 · 생산실적 · 변경이력 (3개 테이블)
 
 | 테이블명 (`src.*`) | 적재 건수 | PK / 조인 키 | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
-| `nedrug_item_enrichment` | 41,153 | `item_seq` | 품목별 `nh3` 살균 허가원문 HTML(`ee_html`·`ud_html`·`nb_html`, 표 보존), RMP 대상/요약, 단위총중량·세부포장, e약은요 동영상/첨부문서 PDF URL, `cache_update_ts` 증분 스킵 키 |
+| `nedrug_item_enrichment` | 41,155 | `item_seq` | 품목별 `nh3` 살균 허가원문 HTML(`ee_html`·`ud_html`·`nb_html`, 표 보존), RMP 대상/요약, 단위총중량·세부포장, e약은요 동영상/첨부문서 PDF URL, `cache_update_ts` 증분 스킵 키 |
 | `nedrug_production_records` | 148,441 | `(item_seq, prod_year)` | 연도별 완제의약품 생산실적 금액(단위: 천원). 검색 정확도(`relevance`)·대체약 랭킹 가중치(`prod_rank_score`) 및 연도별 추이 차트 원천 |
 | `nedrug_change_history` | 259,377 | `change_key` / `item_seq` | 품목별·문서구분(`ALL`/`EE`/`UD`/`NB`) 허가 변경일자·유형·요약·원문 링크 타임라인 |
 
@@ -146,10 +146,10 @@ flowchart TD
 
 | 테이블명 (`src.*`) | 적재 건수 | 매핑 단위 | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
-| `mfds_dur_age` | 2,767 | `item_seq` | 특정연령대 금기 (소아 등) |
-| `mfds_dur_pregnancy` | 15,789 | `item_seq` | 임부 금기 (1등급/2등급) |
+| `mfds_dur_age` | 2,769 | `item_seq` | 특정연령대 금기 (소아 등) |
+| `mfds_dur_pregnancy` | 15,787 | `item_seq` | 임부 금기 (1등급/2등급) |
 | `mfds_dur_elderly` | 2,299 | `item_seq` | 노인 주의 |
-| `mfds_dur_dosage` | 6,396 | `item_seq` | 1일 최대 용량 주의 |
+| `mfds_dur_dosage` | 6,394 | `item_seq` | 1일 최대 용량 주의 |
 | `mfds_dur_duration` | 461 | `item_seq` | 최대 투여기간 주의 |
 | `mfds_dur_efficacy_dup` | 7,092 | `item_seq` | 효능군 중복 주의 (`effect_group_name`, `series_name` 포함) |
 | `mfds_dur_split` | 2,193 | `item_seq` | 분할 투여 주의 (서방정·장용정 등 쪼개 먹으면 안 되는 약) |
@@ -170,7 +170,7 @@ flowchart TD
 | 테이블명 (`src.*`) | 적재 건수 | PK / 조인 키 | 담는 내용 및 역할 |
 | --- | ---: | --- | --- |
 | `ext_ingr_global_map` | 3,872 | `raw_ingr_norm` | 국내 영문 주성분 → RxNorm(`rxcui`) / FDA(`unii`) 매핑 캐시 및 실패 상태. 재실행 시 기처리 성분 API 중복 호출 방지 |
-| `ext_ingr_monographs` | 1,249 | `monograph_key` | OpenFDA 공식 라벨 원문 19개 임상 섹션(블랙박스 경고·작용기전·약동학·약력학·임상시험·특수집단 등) |
+| `ext_ingr_monographs` | 1,248 | `monograph_key` | OpenFDA 공식 라벨 원문 19개 임상 섹션(블랙박스 경고·작용기전·약동학·약력학·임상시험·특수집단 등) |
 
 ---
 
@@ -180,11 +180,11 @@ flowchart TD
 
 | 테이블명 (`core.*`) | 적재 건수 | 원천 → 가공 방식 | 서비스 활용처 |
 | --- | ---: | --- | --- |
-| `drug_sections` | 458,970 | `mfds_drugs`의 `ee/ud/nb/pn` 텍스트를 문단 단위로 분해 + 신장애·간장애 키워드 및 발췌문 추출 | 상세 페이지 효능·용법·주의 탭, [+α] 신·간장애 투여 주의 발췌 |
-| `drug_ingredients` | 391,660 | `main_ingr_kor`·`additives_raw`를 분해해 역할(`MAIN`/`ADDITIVE`)·원료코드·순서 정규화 | 주성분/첨가제 칩 UI, 특정 첨가제(유당·타르색소 등) 제외 검색 |
-| `drug_materials` | 94,088 | `material_raw`의 `총량 / 성분명 / 분량 / 단위 / 규격` 반정형 문자열을 행 단위 표로 분해 | 상세 페이지 원료약품 및 분량 테이블 |
-| `drug_disease_links` | 170,661 | `hira_disease_master` 최장일치 Trie로 효능(`ee_doc_text`) 스캔 (세균명·범용 궤양 오매칭 차단 적용) | [+α] 질환명·KCD 코드로 치료약 역검색 |
-| `drug_monograph_links` | 46,941 | 국내 품목의 영문 주성분을 `ext_ingr_global_map` 경유로 `ext_ingr_monographs`에 1:N 연결 | [+α] 품목별 해외 FDA 전문 모노그래프 조회 |
+| `drug_sections` | 458,787 | `mfds_drugs`의 `ee/ud/nb/pn` 텍스트를 문단 단위로 분해 + 신장애·간장애 키워드 및 발췌문 추출 | 상세 페이지 효능·용법·주의 탭, [+α] 신·간장애 투여 주의 발췌 |
+| `drug_ingredients` | 391,539 | `main_ingr_kor`·`additives_raw`를 분해해 역할(`MAIN`/`ADDITIVE`)·원료코드·순서 정규화 | 주성분/첨가제 칩 UI, 특정 첨가제(유당·타르색소 등) 제외 검색 |
+| `drug_materials` | 94,069 | `material_raw`의 `총량 / 성분명 / 분량 / 단위 / 규격` 반정형 문자열을 행 단위 표로 분해 | 상세 페이지 원료약품 및 분량 테이블 |
+| `drug_disease_links` | 170,592 | `hira_disease_master` 최장일치 Trie로 효능(`ee_doc_text`) 스캔 (세균명·범용 궤양 오매칭 차단 적용) | [+α] 질환명·KCD 코드로 치료약 역검색 |
+| `drug_monograph_links` | 46,926 | 국내 품목의 영문 주성분을 `ext_ingr_global_map` 경유로 `ext_ingr_monographs`에 1:N 연결 | [+α] 품목별 해외 FDA 전문 모노그래프 조회 |
 | `ingr_monograph_summaries` | 0 | `ext_ingr_monographs`를 추후 LLM으로 국문 JSON 요약(`summary_kor`) 캐싱 | 해외 모노그래프 한국어 요약 카드 (0건이어도 `LEFT JOIN`으로 정상 동작) |
 
 ---
@@ -201,14 +201,14 @@ flowchart LR
     end
 
     subgraph MV1["② 마트 Step 1 (독립 갱신)"]
-        M1["mv_drug_master (42,687)<br/>허가·약가·DUR·생산실적 랭킹<br/>인덱스 21개"]
-        M2["mv_drug_dur_combo (280,832)<br/>병용금기 교차오염 차단"]
+        M1["mv_drug_master (42,670)<br/>허가·약가·DUR·생산실적 랭킹<br/>인덱스 21개"]
+        M2["mv_drug_dur_combo (280,827)<br/>병용금기 교차오염 차단"]
         M5["mv_drug_code_packages (330,813)<br/>포장 바코드·EDI·약가 사전 조인"]
     end
 
     subgraph MV2["③ 마트 Step 2 (의존 갱신)"]
-        M3["mv_dur_ingr_drugs (15,676)<br/>성분→품목 역인덱스"]
-        M4["mv_drug_flags (42,687)<br/>배지·카운트·RMP·안전나라 집계"]
+        M3["mv_dur_ingr_drugs (15,674)<br/>성분→품목 역인덱스"]
+        M4["mv_drug_flags (42,670)<br/>배지·카운트·RMP·안전나라 집계"]
     end
 
     subgraph SV["④ FastAPI 서빙 뷰 (21종)"]
@@ -244,11 +244,11 @@ flowchart LR
 
 | 갱신 순서 | 마트명 (`gold.*`) | 적재 건수 | 1행의 단위 | 담는 내용 및 성능 포인트 |
 | --- | --- | ---: | --- | --- |
-| Step 1 | `mv_drug_master` | 42,687 | 1품목 | 허가 + 대표 EDI/약가 + 심평원 성분 + ATC + 3단 이미지 폴백 + 낱알 + DUR 7종 요약 + **생산실적 랭킹(`prod_rank_score`)**. 인덱스 총 21개 (BTREE 11개 + GIN 10개) |
-| Step 1 | `mv_drug_dur_combo` | 280,832 | 1품목 × 1규칙 | `[Mxxxxxx]` 매핑 + 단일/복합제 교차오염 차단 + `TEXT[]` 포함 연산(`<@`)으로 품목별 병용금기 사전 확정 |
+| Step 1 | `mv_drug_master` | 42,670 | 1품목 | 허가 + 대표 EDI/약가 + 심평원 성분 + ATC + 3단 이미지 폴백 + 낱알 + DUR 7종 요약 + **생산실적 랭킹(`prod_rank_score`)**. 인덱스 총 21개 (BTREE 11개 + GIN 10개) |
+| Step 1 | `mv_drug_dur_combo` | 280,827 | 1품목 × 1규칙 | `[Mxxxxxx]` 매핑 + 단일/복합제 교차오염 차단 + `TEXT[]` 포함 연산(`<@`)으로 품목별 병용금기 사전 확정 |
 | Step 1 | `mv_drug_code_packages` | 330,813 | 1바코드 | `v_kpis_latest_codes` × `v_hira_dgamt_latest` 사전 조인. 13자리 바코드/9자리 EDI 역조회 및 포장 탭 고속화 |
-| Step 2 | `mv_dur_ingr_drugs` | 15,676 | DUR성분 × 품목 | 병용금기 상대 성분(`Dxxxxxx`)이 들어 있는 국내 의약품 목록을 즉시 찾기 위한 역인덱스 |
-| Step 2 | `mv_drug_flags` | 42,687 | 1품목 | 1:N 테이블 건수·배지 불린값(회수·신/간장애·성분/첨가제·병용금기·상병·모노그래프) + **안전나라 RMP·HTML표·변경이력 집계** |
+| Step 2 | `mv_dur_ingr_drugs` | 15,674 | DUR성분 × 품목 | 병용금기 상대 성분(`Dxxxxxx`)이 들어 있는 국내 의약품 목록을 즉시 찾기 위한 역인덱스 |
+| Step 2 | `mv_drug_flags` | 42,670 | 1품목 | 1:N 테이블 건수·배지 불린값(회수·신/간장애·성분/첨가제·병용금기·상병·모노그래프) + **안전나라 RMP·HTML표·변경이력 집계** |
 
 #### ③ FastAPI 서빙 뷰 (21종 — 화면별 1:1 API 계약)
 

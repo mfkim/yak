@@ -65,7 +65,7 @@ def iter_kpis_csv_records(
     data_csv: Path,
     title_csv: Path,
 ) -> Iterator[dict[str, Any]]:
-    """KPIS 표준코드 CSV를 스트리밍으로 정제하여 v3 스키마 레코드로 반환."""
+    """KPIS 표준코드 CSV를 스트리밍으로 정제하여 표준 스키마 레코드로 반환."""
     columns = read_header_columns(title_csv)
     idx = {name: i for i, name in enumerate(columns)}
     date_cache: dict[str, datetime.date | None] = {}

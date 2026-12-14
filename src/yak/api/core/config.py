@@ -90,7 +90,7 @@ def get_api_settings() -> ApiSettings:
     load_dotenv(override=False)
     redis_pw = os.getenv("REDIS_PASSWORD")
     return ApiSettings(
-        app_name=os.getenv("APP_NAME", "yak v3 Drug Information API"),
+        app_name=os.getenv("APP_NAME", "yak Drug Information API"),
         app_version=os.getenv("APP_VERSION", "0.1.0"),
         app_env=os.getenv("APP_ENV", "production"),
         api_v1_prefix="/api/v1",

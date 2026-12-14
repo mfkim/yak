@@ -1,6 +1,6 @@
-# yak v3 백엔드 API 명세서 (Backend · Frontend 공용 계약서)
+# yak 백엔드 API 명세서 (Backend · Frontend 공용 계약서)
 
-> **최종 동기화:** 2026-12-13 15:12:01 KST · FastAPI `app.openapi()` 1:1 교차 검증 완료
+> **최종 동기화:** 2026-12-14 14:02:31 KST · FastAPI `app.openapi()` 1:1 교차 검증 완료
 > **기준 스택:** FastAPI (Python 3.14) · SQLAlchemy Core (psycopg 3) · PostgreSQL 18 (`yak_api` 읽기 전용) · Redis 8.2 (`allkeys-lru` Fail-Open) · Nginx 1.30
 > **데이터 범위:** `gold` 스키마 21개 서빙 뷰 100% 매핑 — **총 29개 엔드포인트 (시스템 2 + `/api/v1/*` 27개)**
 > **설계 원칙:** ORM 미사용(실행계획 직접 통제) · `SELECT *` 금지 · 탭 단위 지연 로딩 · RFC 9457 표준 에러 · O(1) 세대(`yak:cache:ver`) 캐시 무효화

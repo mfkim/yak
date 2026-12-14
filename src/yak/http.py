@@ -32,7 +32,7 @@ def create_http_client(timeout: float | None = None) -> httpx.Client:
     return httpx.Client(
         timeout=httpx.Timeout(timeout or settings.http_timeout),
         follow_redirects=True,
-        headers={"User-Agent": "yak-v3-etl/3.0"},
+        headers={"User-Agent": "yak-etl/1.0"},
     )
 
 

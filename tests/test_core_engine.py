@@ -20,19 +20,19 @@ def cleanup_test_rows():
     engine = get_engine()
     with engine.begin() as conn:
         conn.execute(
-            text("DELETE FROM src.mfds_drugs WHERE item_seq LIKE '__TEST_V3_%'")
+            text("DELETE FROM src.mfds_drugs WHERE item_seq LIKE '__TEST_%'")
         )
         conn.execute(
             text("DELETE FROM src.hira_ingr_master WHERE ingr_code LIKE '__TEST%'")
         )
         conn.execute(
-            text("DELETE FROM core.drug_sections WHERE item_seq LIKE '__TEST_V3_%'")
+            text("DELETE FROM core.drug_sections WHERE item_seq LIKE '__TEST_%'")
         )
         conn.execute(
-            text("DELETE FROM ops.etl_watermarks WHERE source_name LIKE '__test_v3_%'")
+            text("DELETE FROM ops.etl_watermarks WHERE source_name LIKE '__test_%'")
         )
         conn.execute(
-            text("DELETE FROM ops.etl_run_logs WHERE source_name LIKE '__test_v3_%'")
+            text("DELETE FROM ops.etl_run_logs WHERE source_name LIKE '__test_%'")
         )
 
 
@@ -82,7 +82,7 @@ def test_bronze_writer_atomic_sample_and_manifest(tmp_path: Path) -> None:
 
 
 def test_src_upsert_diff_soft_delete_and_restore() -> None:
-    tbl = "__test_v3_diff_table"
+    tbl = "__test_diff_table"
     engine = get_engine()
     with engine.begin() as conn:
         conn.execute(text(f"DROP TABLE IF EXISTS src.{tbl}"))
@@ -102,14 +102,14 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         )
 
     rec1 = {
-        "item_seq": "__TEST_V3_001",
+        "item_seq": "__TEST_001",
         "item_name": "테스트약 500mg",
         "cancel_status": "정상",
         "is_rare_drug": False,
         "permit_date": datetime.date(2026, 12, 9),
     }
     rec2 = {
-        "item_seq": "__TEST_V3_002",
+        "item_seq": "__TEST_002",
         "item_name": "테스트약 1000mg",
         "cancel_status": "정상",
         "is_rare_drug": True,
@@ -124,7 +124,7 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         with engine.connect() as conn:
             t1 = conn.execute(
                 text(
-                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_V3_001'"
+                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'"
                 )
             ).scalar_one()
 
@@ -135,7 +135,7 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         with engine.connect() as conn:
             t2 = conn.execute(
                 text(
-                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_V3_001'"
+                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'"
                 )
             ).scalar_one()
         assert t1 == t2
@@ -147,19 +147,19 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         with engine.connect() as conn:
             t3 = conn.execute(
                 text(
-                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_V3_001'"
+                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'"
                 )
             ).scalar_one()
         assert t3 > t2
 
-        # 4) Soft Delete (__TEST_V3_002 누락)
-        deleted = soft_delete_missing("src", tbl, ["item_seq"], [("__TEST_V3_001",)])
+        # 4) Soft Delete (__TEST_002 누락)
+        deleted = soft_delete_missing("src", tbl, ["item_seq"], [("__TEST_001",)])
         assert deleted == 1
         with engine.connect() as conn:
             row = conn.execute(
                 text(
                     f"SELECT is_deleted, deleted_at FROM src.{tbl} "
-                    "WHERE item_seq = '__TEST_V3_002'"
+                    "WHERE item_seq = '__TEST_002'"
                 )
             ).one()
         assert row[0] is True and row[1] is not None
@@ -171,7 +171,7 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
             row = conn.execute(
                 text(
                     f"SELECT is_deleted, deleted_at FROM src.{tbl} "
-                    "WHERE item_seq = '__TEST_V3_002'"
+                    "WHERE item_seq = '__TEST_002'"
                 )
             ).one()
         assert row[0] is False and row[1] is None
@@ -209,7 +209,7 @@ def test_generated_columns_table_upsert_and_trigger() -> None:
 
 def test_core_table_upsert() -> None:
     sec = {
-        "item_seq": "__TEST_V3_001",
+        "item_seq": "__TEST_001",
         "doc_type": "NB",
         "section_seq": 1,
         "section_code": "RENAL",
@@ -231,7 +231,7 @@ def test_core_table_upsert() -> None:
 
 
 def test_ops_etl_run_and_wap_guard() -> None:
-    src = "__test_v3_drugs"
+    src = "__test_drugs"
     with etl_run(src, run_mode="full", watermark_to="20261209") as ctx:
         ctx.api_total_count = 1000
         ctx.stats.fetched = 1000

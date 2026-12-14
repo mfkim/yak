@@ -1,6 +1,6 @@
-# yak v3 운영 데이터 갱신계획서 (Refresh Plan)
+# yak 운영 데이터 갱신계획서 (Refresh Plan)
 
-> **최종 동기화:** 2026-12-13 15:19:15 KST · `src/yak/cli.py` 및 PostgreSQL 18 실DB(물리 테이블 34 + 마트 5 = 39종) 검증 완료
+> **최종 동기화:** 2026-12-14 14:02:31 KST · `src/yak/cli.py` 및 PostgreSQL 18 실DB(물리 테이블 34 + 마트 5 = 39종) 검증 완료
 > **한 줄 요약:** 국내 공공 원천 21종 · 의약품안전나라(`nedrug`) 보강 3종 · 해외 모노그래프 2종 · 파생 `core` 6종 · `gold` 마트 5종을 **일간(증분) · 주간(정합성 대조) · 월간(약가/마스터) · 해외(모노그래프) · 안전나라(독립 증분)** 5계층 주기로 무중단 갱신합니다.
 > **설계 원칙:** 매일 4.2만 건 전체를 긁지 않고 **바뀐 데이터만 차등 적재(`row_hash` Zero-WAL · `cache_update_ts` 스킵)**하며, API 등록 시차와 장애 오삭제를 이중 가드로 차단합니다.
 
@@ -210,7 +210,7 @@ UV=/usr/local/bin/uv
 0 2 1-7 * 6 cd "$YAK_DIR" && mkdir -p logs/cron && flock -n /tmp/yak_sync.lock "$UV" run yak sync external --workers 4 >> logs/cron/external_$(date +\%Y\%m).log 2>&1
 
 # 6) 주간 DB 백업 (pg_dump 압축): 매주 월요일 02:00 (최근 30일 보관)
-0 2 * * 1 cd "$YAK_DIR" && mkdir -p backups && docker compose exec -T postgres pg_dump -U yak -d yak -Fc -Z 6 > "backups/yak_v3_$(date +\%Y\%m\%d).dump" && find backups -name "yak_v3_*.dump" -mtime +30 -delete
+0 2 * * 1 cd "$YAK_DIR" && mkdir -p backups && docker compose exec -T postgres pg_dump -U yak -d yak -Fc -Z 6 > "backups/yak_$(date +\%Y\%m\%d).dump" && find backups -name "yak_*.dump" -mtime +30 -delete
 ```
 
 ---
@@ -281,5 +281,5 @@ WHERE NOT d.is_deleted
 
 ```bash
 docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U yak -d yak   -c "DROP SCHEMA IF EXISTS gold, core, src, ops CASCADE;"
-docker compose exec -T postgres pg_restore -U yak -d yak --no-owner --no-privileges   < backups/yak_v3_YYYYMMDD.dump
+docker compose exec -T postgres pg_restore -U yak -d yak --no-owner --no-privileges   < backups/yak_YYYYMMDD.dump
 ```

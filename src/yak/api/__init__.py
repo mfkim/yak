@@ -1,1 +1,1 @@
-"""yak v3 FastAPI serving layer."""
+"""yak FastAPI serving layer."""

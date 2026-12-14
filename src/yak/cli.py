@@ -80,7 +80,7 @@ GOLD_MATVIEWS: tuple[str, ...] = (
 def print_status() -> None:
     engine = get_engine()
     print("\n================================================================")
-    print("yak v3 PostgreSQL 18 데이터 현황 (ops / src / core / gold)")
+    print("yak PostgreSQL 18 데이터 현황 (ops / src / core / gold)")
     print("================================================================")
     with engine.connect() as conn:
         sections: list[tuple[str, str, tuple[str, ...]]] = [
@@ -231,7 +231,7 @@ def _cmd_sync(args: argparse.Namespace) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="yak", description="yak v3 의약품 데이터 파이프라인 CLI"
+        prog="yak", description="yak 의약품 데이터 파이프라인 CLI"
     )
     sub = parser.add_subparsers(dest="command", required=True)
 

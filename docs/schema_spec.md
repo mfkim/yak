@@ -1,6 +1,6 @@
-# yak v3 전체 데이터베이스 테이블 명세서
+# yak 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-13 22:00:19 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **생성 기준:** 2026-12-14 14:02:31 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
 > **구성:** `ops` (2) · `src` (26) · `core` (6) · `gold` (보조 4 + 마트 5 + 서빙 21 = 30) — **총 64개 오브젝트**
 > **샘플 기준:** 품목 기반 오브젝트는 대표 품목 **리피토정10밀리그램(`200410090`)** 또는 **게보린정(`197900277`)** 실제 적재 데이터를 우선 표시합니다.
 
@@ -20,45 +20,45 @@ flowchart LR
 
 | 스키마 | 오브젝트명 | 유형 | 컬럼 수 | 적재 건수 | 용량 | 역할 요약 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| `ops` | `etl_run_logs` | Table | 18 | 103 | 128 kB | 모든 ETL 배치의 실행 시각·성공 여부·처리 건수·브론즈 경로·오류 기록 |
-| `ops` | `etl_watermarks` | Table | 7 | 25 | 72 kB | 원천별 마지막 성공 실행 ID·증분 기준일·직전 건수(WAP 급감 가드 기준) |
-| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1568 kB | 국내 영문 주성분 → RxNorm(rxcui)/FDA(unii) 매핑 캐시 및 실패 상태 |
-| `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 31 MB | OpenFDA 공식 의약품 라벨 19개 임상 섹션 원문 |
-| `src` | `hira_atc_master` | Table | 16 | 21,967 | 8160 kB | 보험코드별 WHO ATC 7자리 분류 코드 및 약효군명 |
-| `src` | `hira_dgamt` | Table | 24 | 94,433 | 31 MB | 심평원 약가기준정보 SCD Type 2 이력(급여·상한가·주성분코드·변경전후 EDI) |
-| `src` | `hira_disease_master` | Table | 19 | 44,846 | 45 MB | KCD-8 한국표준질병사인분류 사전(한글/영문명·완전코드·감염병 구분) |
+| `ops` | `etl_run_logs` | Table | 18 | 129 | 120 kB | 모든 ETL 배치의 실행 시각·성공 여부·처리 건수·브론즈 경로·오류 기록 |
+| `ops` | `etl_watermarks` | Table | 7 | 26 | 40 kB | 원천별 마지막 성공 실행 ID·증분 기준일·직전 건수(WAP 급감 가드 기준) |
+| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1328 kB | 국내 영문 주성분 → RxNorm(rxcui)/FDA(unii) 매핑 캐시 및 실패 상태 |
+| `src` | `ext_ingr_monographs` | Table | 42 | 1,248 | 31 MB | OpenFDA 공식 의약품 라벨 19개 임상 섹션 원문 |
+| `src` | `hira_atc_master` | Table | 16 | 21,967 | 7776 kB | 보험코드별 WHO ATC 7자리 분류 코드 및 약효군명 |
+| `src` | `hira_dgamt` | Table | 24 | 94,433 | 30 MB | 심평원 약가기준정보 SCD Type 2 이력(급여·상한가·주성분코드·변경전후 EDI) |
+| `src` | `hira_disease_master` | Table | 19 | 44,846 | 34 MB | KCD-8 한국표준질병사인분류 사전(한글/영문명·완전코드·감염병 구분) |
 | `src` | `hira_ingr_master` | Table | 17 | 60,901 | 19 MB | 심평원 주성분 9자리 마스터(앞4자리 자동 생성·약효분류·투여경로·제형) |
-| `src` | `kpis_standard_codes` | Table | 23 | 513,841 | 178 MB | 식약처(item_seq) ↔ 심평원(edi_code) 연결 브리지 및 포장/바코드 마스터 |
-| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4240 kB | 생물학적동등성(생동성) 인정 품목 및 공고일 |
-| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1200 kB | 식약처 지정 대조약 구분 및 공고일 |
-| `src` | `mfds_drug_guides` | Table | 19 | 4,740 | 11 MB | e약은요 환자용 쉬운 복약안내 7개 항목 |
-| `src` | `mfds_drug_idents` | Table | 38 | 25,521 | 15 MB | 낱알식별 정보(정제 이미지·모양·색상·각인·분할선·크기·마크) |
-| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,189 | 60 MB | 식약처 공식 1:N 주성분 상세(원료코드 Mxxxxxx·성분명·함량·단위) |
-| `src` | `mfds_drug_prmsn_list` | Table | 26 | 42,677 | 22 MB | 식약처 경량 허가 목록. 전문/일반·약효분류·큰 이미지 URL · 주간 List-Diff 기준표 |
-| `src` | `mfds_drug_recalls` | Table | 21 | 960 | 728 kB | 위해의약품 회수·판매중지 명령 이력 및 제조번호 |
-| `src` | `mfds_drugs` | Table | 49 | 42,687 | 609 MB | 전체 중심 허브. 식약처 허가 상세·성상·저장·유효기간·효능/용법/주의/전문가 원문 |
-| `src` | `mfds_dur_age` | Table | 27 | 2,767 | 2200 kB | DUR 특정연령대 금기 (품목 단위) |
-| `src` | `mfds_dur_dosage` | Table | 27 | 6,396 | 4584 kB | DUR 1일 최대 용량 주의 (품목 단위) |
-| `src` | `mfds_dur_duration` | Table | 27 | 461 | 424 kB | DUR 최대 투여기간 주의 (품목 단위) |
-| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,092 | 5928 kB | DUR 효능군 중복 주의 (품목 단위) |
-| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1640 kB | DUR 노인 주의 (품목 단위) |
-| `src` | `mfds_dur_ingr_combo` | Table | 25 | 1,838 | 1544 kB | DUR 병용금기 성분 쌍(Dxxxxxx ↔ Dxxxxxx, 단일/복합 조건 포함) |
-| `src` | `mfds_dur_pregnancy` | Table | 27 | 15,789 | 13 MB | DUR 임부 금기 1·2등급 (품목 단위) |
-| `src` | `mfds_dur_split` | Table | 22 | 2,193 | 1352 kB | DUR 분할 투여 주의 (품목 단위) |
-| `src` | `nedrug_change_history` | Table | 13 | 259,377 | 109 MB | 의약품안전나라 품목별·문서별(ALL/EE/UD/NB) 허가 변경이력 타임라인 |
-| `src` | `nedrug_item_enrichment` | Table | 22 | 41,153 | 495 MB | 의약품안전나라(nedrug) 품목별 살균 허가원문 HTML(표 보존)·RMP·단위총중량·동영상/PDF 메타 |
-| `src` | `nedrug_production_records` | Table | 9 | 148,441 | 42 MB | 의약품안전나라 연도별 완제의약품 생산실적 시계열 (단위: 천원) |
-| `core` | `drug_disease_links` | Table | 8 | 170,661 | 51 MB | 효능효과 원문 기반 KCD-8 연관 상병코드 최장일치 Trie 매핑 |
-| `core` | `drug_ingredients` | Table | 8 | 391,660 | 142 MB | 주성분(MAIN)·첨가제(ADDITIVE) 정규화 목록 |
-| `core` | `drug_materials` | Table | 11 | 94,088 | 24 MB | 원료약품 및 분량 반정형 문자열의 행 단위 표 분해 |
-| `core` | `drug_monograph_links` | Table | 7 | 46,941 | 13 MB | 국내 품목(item_seq) ↔ 해외 FDA 모노그래프(monograph_key) 1:N 연결 |
-| `core` | `drug_sections` | Table | 14 | 458,970 | 692 MB | 효능·용법·주의·전문가 원문 문단 분해 + 신장애·간장애 키워드/발췌 |
+| `src` | `kpis_standard_codes` | Table | 23 | 513,841 | 172 MB | 식약처(item_seq) ↔ 심평원(edi_code) 연결 브리지 및 포장/바코드 마스터 |
+| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4192 kB | 생물학적동등성(생동성) 인정 품목 및 공고일 |
+| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1176 kB | 식약처 지정 대조약 구분 및 공고일 |
+| `src` | `mfds_drug_guides` | Table | 19 | 4,739 | 12 MB | e약은요 환자용 쉬운 복약안내 7개 항목 |
+| `src` | `mfds_drug_idents` | Table | 38 | 25,534 | 15 MB | 낱알식별 정보(정제 이미지·모양·색상·각인·분할선·크기·마크) |
+| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,189 | 58 MB | 식약처 공식 1:N 주성분 상세(원료코드 Mxxxxxx·성분명·함량·단위) |
+| `src` | `mfds_drug_prmsn_list` | Table | 26 | 42,670 | 22 MB | 식약처 경량 허가 목록. 전문/일반·약효분류·큰 이미지 URL · 주간 List-Diff 기준표 |
+| `src` | `mfds_drug_recalls` | Table | 21 | 954 | 744 kB | 위해의약품 회수·판매중지 명령 이력 및 제조번호 |
+| `src` | `mfds_drugs` | Table | 49 | 42,670 | 530 MB | 전체 중심 허브. 식약처 허가 상세·성상·저장·유효기간·효능/용법/주의/전문가 원문 |
+| `src` | `mfds_dur_age` | Table | 27 | 2,769 | 2128 kB | DUR 특정연령대 금기 (품목 단위) |
+| `src` | `mfds_dur_dosage` | Table | 27 | 6,394 | 4360 kB | DUR 1일 최대 용량 주의 (품목 단위) |
+| `src` | `mfds_dur_duration` | Table | 27 | 461 | 640 kB | DUR 최대 투여기간 주의 (품목 단위) |
+| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,092 | 5968 kB | DUR 효능군 중복 주의 (품목 단위) |
+| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1568 kB | DUR 노인 주의 (품목 단위) |
+| `src` | `mfds_dur_ingr_combo` | Table | 25 | 1,838 | 1504 kB | DUR 병용금기 성분 쌍(Dxxxxxx ↔ Dxxxxxx, 단일/복합 조건 포함) |
+| `src` | `mfds_dur_pregnancy` | Table | 27 | 15,787 | 13 MB | DUR 임부 금기 1·2등급 (품목 단위) |
+| `src` | `mfds_dur_split` | Table | 22 | 2,193 | 1360 kB | DUR 분할 투여 주의 (품목 단위) |
+| `src` | `nedrug_change_history` | Table | 13 | 259,377 | 99 MB | 의약품안전나라 품목별·문서별(ALL/EE/UD/NB) 허가 변경이력 타임라인 |
+| `src` | `nedrug_item_enrichment` | Table | 22 | 41,155 | 496 MB | 의약품안전나라(nedrug) 품목별 살균 허가원문 HTML(표 보존)·RMP·단위총중량·동영상/PDF 메타 |
+| `src` | `nedrug_production_records` | Table | 9 | 148,441 | 37 MB | 의약품안전나라 연도별 완제의약품 생산실적 시계열 (단위: 천원) |
+| `core` | `drug_disease_links` | Table | 8 | 170,592 | 37 MB | 효능효과 원문 기반 KCD-8 연관 상병코드 최장일치 Trie 매핑 |
+| `core` | `drug_ingredients` | Table | 8 | 391,539 | 124 MB | 주성분(MAIN)·첨가제(ADDITIVE) 정규화 목록 |
+| `core` | `drug_materials` | Table | 11 | 94,069 | 23 MB | 원료약품 및 분량 반정형 문자열의 행 단위 표 분해 |
+| `core` | `drug_monograph_links` | Table | 7 | 46,926 | 11 MB | 국내 품목(item_seq) ↔ 해외 FDA 모노그래프(monograph_key) 1:N 연결 |
+| `core` | `drug_sections` | Table | 14 | 458,787 | 680 MB | 효능·용법·주의·전문가 원문 문단 분해 + 신장애·간장애 키워드/발췌 |
 | `core` | `ingr_monograph_summaries` | Table | 6 | 0 | 16 kB | OpenFDA 영문 모노그래프의 LLM 국문 JSON 요약 캐시 (선택적) |
 | `gold` | `mv_drug_code_packages` | Materialized View | 18 | 330,813 | 73 MB | [마트 Step 1] 포장단위별 표준코드(바코드)·EDI·급여·약가 사전 조인 마트 |
-| `gold` | `mv_drug_dur_combo` | Materialized View | 12 | 280,832 | 113 MB | [마트 Step 1] 품목별 DUR 병용금기(단일/복합 교차오염 차단 완료) |
-| `gold` | `mv_drug_flags` | Materialized View | 17 | 42,687 | 10 MB | [마트 Step 2] 품목별 1:N 건수·배지 및 안전나라 RMP·HTML표·변경이력 사전 집계 |
-| `gold` | `mv_drug_master` | Materialized View | 79 | 42,687 | 126 MB | [마트 Step 1] 품목 통합 마스터(허가+약가+성분+ATC+낱알+DUR+생산실적 랭킹, 인덱스 21개) |
-| `gold` | `mv_dur_ingr_drugs` | Materialized View | 2 | 15,676 | 2112 kB | [마트 Step 2] DUR 성분코드(Dxxxxxx) → 국내 품목 역매핑 인덱스 |
+| `gold` | `mv_drug_dur_combo` | Materialized View | 12 | 280,827 | 113 MB | [마트 Step 1] 품목별 DUR 병용금기(단일/복합 교차오염 차단 완료) |
+| `gold` | `mv_drug_flags` | Materialized View | 17 | 42,670 | 6288 kB | [마트 Step 2] 품목별 1:N 건수·배지 및 안전나라 RMP·HTML표·변경이력 사전 집계 |
+| `gold` | `mv_drug_master` | Materialized View | 79 | 42,670 | 75 MB | [마트 Step 1] 품목 통합 마스터(허가+약가+성분+ATC+낱알+DUR+생산실적 랭킹, 인덱스 21개) |
+| `gold` | `mv_dur_ingr_drugs` | Materialized View | 2 | 15,674 | 2112 kB | [마트 Step 2] DUR 성분코드(Dxxxxxx) → 국내 품목 역매핑 인덱스 |
 | `gold` | `v_drug_alternatives` | View | 21 | - | - | [서빙 뷰] 4단계 상호배타 대체약 (WHERE source_item_seq + LIMIT 필수) |
 | `gold` | `v_drug_change_history` | View | 8 | - | - | [서빙 뷰] 품목별·문서별 허가 변경이력 타임라인 |
 | `gold` | `v_drug_code_packages` | View | 18 | - | - | [서빙 뷰] 포장별 표준코드(바코드)·EDI·급여·약가 목록 |
@@ -92,7 +92,7 @@ flowchart LR
 ### `ops.etl_run_logs`
 
 > **설명:** 모든 ETL 배치의 실행 시각·성공 여부·처리 건수·브론즈 경로·오류 기록
-> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 103 · **용량:** 128 kB · **PK:** `run_id` · **갱신:** 매 배치
+> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 129 · **용량:** 120 kB · **PK:** `run_id` · **갱신:** 매 배치
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -138,7 +138,7 @@ flowchart LR
 ### `ops.etl_watermarks`
 
 > **설명:** 원천별 마지막 성공 실행 ID·증분 기준일·직전 건수(WAP 급감 가드 기준)
-> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 25 · **용량:** 72 kB · **PK:** `source_name` · **갱신:** 매 배치
+> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 26 · **용량:** 40 kB · **PK:** `source_name` · **갱신:** 매 배치
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -170,7 +170,7 @@ flowchart LR
 ### `src.ext_ingr_global_map`
 
 > **설명:** 국내 영문 주성분 → RxNorm(rxcui)/FDA(unii) 매핑 캐시 및 실패 상태
-> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 3,872 · **용량:** 1568 kB · **PK:** `raw_ingr_norm` · **갱신:** 월간 신규 증분
+> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 3,872 · **용량:** 1328 kB · **PK:** `raw_ingr_norm` · **갱신:** 월간 신규 증분
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -213,7 +213,7 @@ flowchart LR
 ### `src.ext_ingr_monographs`
 
 > **설명:** OpenFDA 공식 의약품 라벨 19개 임상 섹션 원문
-> **유형:** Table · **컬럼 수:** 42 · **적재 건수:** 1,249 · **용량:** 31 MB · **PK:** `monograph_key` · **갱신:** 월간 신규 증분
+> **유형:** Table · **컬럼 수:** 42 · **적재 건수:** 1,248 · **용량:** 31 MB · **PK:** `monograph_key` · **갱신:** 월간 신규 증분
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -280,7 +280,7 @@ flowchart LR
 ### `src.hira_atc_master`
 
 > **설명:** 보험코드별 WHO ATC 7자리 분류 코드 및 약효군명
-> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 21,967 · **용량:** 8160 kB · **PK:** `edi_code`, `atc_code` · **갱신:** 월간 전량
+> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 21,967 · **용량:** 7776 kB · **PK:** `edi_code`, `atc_code` · **갱신:** 월간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -320,7 +320,7 @@ flowchart LR
 ### `src.hira_dgamt`
 
 > **설명:** 심평원 약가기준정보 SCD Type 2 이력(급여·상한가·주성분코드·변경전후 EDI)
-> **유형:** Table · **컬럼 수:** 24 · **적재 건수:** 94,433 · **용량:** 31 MB · **PK:** `edi_code`, `apply_start_date` · **갱신:** 월간 증분 / 분기 전량
+> **유형:** Table · **컬럼 수:** 24 · **적재 건수:** 94,433 · **용량:** 30 MB · **PK:** `edi_code`, `apply_start_date` · **갱신:** 월간 증분 / 분기 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -370,7 +370,7 @@ flowchart LR
 ### `src.hira_disease_master`
 
 > **설명:** KCD-8 한국표준질병사인분류 사전(한글/영문명·완전코드·감염병 구분)
-> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 44,846 · **용량:** 45 MB · **PK:** `disease_code` · **갱신:** 월간 전량
+> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 44,846 · **용량:** 34 MB · **PK:** `disease_code` · **갱신:** 월간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -455,7 +455,7 @@ flowchart LR
 ### `src.kpis_standard_codes`
 
 > **설명:** 식약처(item_seq) ↔ 심평원(edi_code) 연결 브리지 및 포장/바코드 마스터
-> **유형:** Table · **컬럼 수:** 23 · **적재 건수:** 513,841 · **용량:** 178 MB · **PK:** `kd_barcode`, `apply_start_date` · **갱신:** 월간 CSV 전량
+> **유형:** Table · **컬럼 수:** 23 · **적재 건수:** 513,841 · **용량:** 172 MB · **PK:** `kd_barcode`, `apply_start_date` · **갱신:** 월간 CSV 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -504,7 +504,7 @@ flowchart LR
 ### `src.mfds_drug_bioeq`
 
 > **설명:** 생물학적동등성(생동성) 인정 품목 및 공고일
-> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 12,053 · **용량:** 4240 kB · **PK:** `item_seq` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 12,053 · **용량:** 4192 kB · **PK:** `item_seq` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -539,7 +539,7 @@ flowchart LR
 ### `src.mfds_drug_comp`
 
 > **설명:** 식약처 지정 대조약 구분 및 공고일
-> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 3,345 · **용량:** 1200 kB · **PK:** `item_seq` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 3,345 · **용량:** 1176 kB · **PK:** `item_seq` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -574,7 +574,7 @@ flowchart LR
 ### `src.mfds_drug_guides`
 
 > **설명:** e약은요 환자용 쉬운 복약안내 7개 항목
-> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 4,740 · **용량:** 11 MB · **PK:** `item_seq` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 4,739 · **용량:** 12 MB · **PK:** `item_seq` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -615,7 +615,7 @@ flowchart LR
 ### `src.mfds_drug_idents`
 
 > **설명:** 낱알식별 정보(정제 이미지·모양·색상·각인·분할선·크기·마크)
-> **유형:** Table · **컬럼 수:** 38 · **적재 건수:** 25,521 · **용량:** 15 MB · **PK:** `item_seq` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 38 · **적재 건수:** 25,534 · **용량:** 15 MB · **PK:** `item_seq` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -676,7 +676,7 @@ flowchart LR
 ### `src.mfds_drug_main_ingrs`
 
 > **설명:** 식약처 공식 1:N 주성분 상세(원료코드 Mxxxxxx·성분명·함량·단위)
-> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 125,189 · **용량:** 60 MB · **PK:** `ingr_key` · **갱신:** 일간 단건 + 주간 30일 백필
+> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 125,189 · **용량:** 58 MB · **PK:** `ingr_key` · **갱신:** 일간 단건 + 주간 30일 백필
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -720,7 +720,7 @@ flowchart LR
 ### `src.mfds_drug_prmsn_list`
 
 > **설명:** 식약처 경량 허가 목록. 전문/일반·약효분류·큰 이미지 URL · 주간 List-Diff 기준표
-> **유형:** Table · **컬럼 수:** 26 · **적재 건수:** 42,677 · **용량:** 22 MB · **PK:** `item_seq` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 26 · **적재 건수:** 42,670 · **용량:** 22 MB · **PK:** `item_seq` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -771,7 +771,7 @@ flowchart LR
 ### `src.mfds_drug_recalls`
 
 > **설명:** 위해의약품 회수·판매중지 명령 이력 및 제조번호
-> **유형:** Table · **컬럼 수:** 21 · **적재 건수:** 960 · **용량:** 728 kB · **PK:** `recall_key` · **갱신:** 일간 + 주간 전량
+> **유형:** Table · **컬럼 수:** 21 · **적재 건수:** 954 · **용량:** 744 kB · **PK:** `recall_key` · **갱신:** 일간 + 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -817,7 +817,7 @@ flowchart LR
 ### `src.mfds_drugs`
 
 > **설명:** 전체 중심 허브. 식약처 허가 상세·성상·저장·유효기간·효능/용법/주의/전문가 원문
-> **유형:** Table · **컬럼 수:** 49 · **적재 건수:** 42,687 · **용량:** 609 MB · **PK:** `item_seq` · **갱신:** 일간 증분 + 주간 List-Diff
+> **유형:** Table · **컬럼 수:** 49 · **적재 건수:** 42,670 · **용량:** 530 MB · **PK:** `item_seq` · **갱신:** 일간 증분 + 주간 List-Diff
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -892,7 +892,7 @@ flowchart LR
 ### `src.mfds_dur_age`
 
 > **설명:** DUR 특정연령대 금기 (품목 단위)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,767 · **용량:** 2200 kB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,769 · **용량:** 2128 kB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -943,7 +943,7 @@ flowchart LR
 ### `src.mfds_dur_dosage`
 
 > **설명:** DUR 1일 최대 용량 주의 (품목 단위)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 6,396 · **용량:** 4584 kB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 6,394 · **용량:** 4360 kB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -994,7 +994,7 @@ flowchart LR
 ### `src.mfds_dur_duration`
 
 > **설명:** DUR 최대 투여기간 주의 (품목 단위)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 461 · **용량:** 424 kB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 461 · **용량:** 640 kB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1045,7 +1045,7 @@ flowchart LR
 ### `src.mfds_dur_efficacy_dup`
 
 > **설명:** DUR 효능군 중복 주의 (품목 단위)
-> **유형:** Table · **컬럼 수:** 34 · **적재 건수:** 7,092 · **용량:** 5928 kB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 34 · **적재 건수:** 7,092 · **용량:** 5968 kB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1104,7 +1104,7 @@ flowchart LR
 ### `src.mfds_dur_elderly`
 
 > **설명:** DUR 노인 주의 (품목 단위)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,299 · **용량:** 1640 kB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,299 · **용량:** 1568 kB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1155,7 +1155,7 @@ flowchart LR
 ### `src.mfds_dur_ingr_combo`
 
 > **설명:** DUR 병용금기 성분 쌍(Dxxxxxx ↔ Dxxxxxx, 단일/복합 조건 포함)
-> **유형:** Table · **컬럼 수:** 25 · **적재 건수:** 1,838 · **용량:** 1544 kB · **PK:** `combo_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 25 · **적재 건수:** 1,838 · **용량:** 1504 kB · **PK:** `combo_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1205,7 +1205,7 @@ flowchart LR
 ### `src.mfds_dur_pregnancy`
 
 > **설명:** DUR 임부 금기 1·2등급 (품목 단위)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 15,789 · **용량:** 13 MB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 15,787 · **용량:** 13 MB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1256,7 +1256,7 @@ flowchart LR
 ### `src.mfds_dur_split`
 
 > **설명:** DUR 분할 투여 주의 (품목 단위)
-> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 2,193 · **용량:** 1352 kB · **PK:** `rule_key` · **갱신:** 주간 전량
+> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 2,193 · **용량:** 1360 kB · **PK:** `rule_key` · **갱신:** 주간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1301,7 +1301,7 @@ flowchart LR
 ### `src.nedrug_change_history`
 
 > **설명:** 의약품안전나라 품목별·문서별(ALL/EE/UD/NB) 허가 변경이력 타임라인
-> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 259,377 · **용량:** 109 MB · **PK:** `change_key` · **갱신:** 백필 + 일간 변경분 증분
+> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 259,377 · **용량:** 99 MB · **PK:** `change_key` · **갱신:** 백필 + 일간 변경분 증분
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1337,7 +1337,7 @@ flowchart LR
 ### `src.nedrug_item_enrichment`
 
 > **설명:** 의약품안전나라(nedrug) 품목별 살균 허가원문 HTML(표 보존)·RMP·단위총중량·동영상/PDF 메타
-> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 41,153 · **용량:** 495 MB · **PK:** `item_seq` · **갱신:** 백필 + 일간 변경분 증분 (cache updateTs 스킵)
+> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 41,155 · **용량:** 496 MB · **PK:** `item_seq` · **갱신:** 백필 + 일간 변경분 증분 (cache updateTs 스킵)
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1384,7 +1384,7 @@ flowchart LR
 ### `src.nedrug_production_records`
 
 > **설명:** 의약품안전나라 연도별 완제의약품 생산실적 시계열 (단위: 천원)
-> **유형:** Table · **컬럼 수:** 9 · **적재 건수:** 148,441 · **용량:** 42 MB · **PK:** `item_seq`, `prod_year` · **갱신:** 백필 + 연간/변경분 증분
+> **유형:** Table · **컬럼 수:** 9 · **적재 건수:** 148,441 · **용량:** 37 MB · **PK:** `item_seq`, `prod_year` · **갱신:** 백필 + 연간/변경분 증분
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1421,7 +1421,7 @@ flowchart LR
 ### `core.drug_disease_links`
 
 > **설명:** 효능효과 원문 기반 KCD-8 연관 상병코드 최장일치 Trie 매핑
-> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 170,661 · **용량:** 51 MB · **PK:** `item_seq`, `disease_code` · **갱신:** 일간/주간 부분 + 월간 전량
+> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 170,592 · **용량:** 37 MB · **PK:** `item_seq`, `disease_code` · **갱신:** 일간/주간 부분 + 월간 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1453,7 +1453,7 @@ flowchart LR
 ### `core.drug_ingredients`
 
 > **설명:** 주성분(MAIN)·첨가제(ADDITIVE) 정규화 목록
-> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 391,660 · **용량:** 142 MB · **PK:** `item_seq`, `role`, `raw_code`, `ingr_name` · **갱신:** 일간/주간 부분 재파싱
+> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 391,539 · **용량:** 124 MB · **PK:** `item_seq`, `role`, `raw_code`, `ingr_name` · **갱신:** 일간/주간 부분 재파싱
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1487,7 +1487,7 @@ flowchart LR
 ### `core.drug_materials`
 
 > **설명:** 원료약품 및 분량 반정형 문자열의 행 단위 표 분해
-> **유형:** Table · **컬럼 수:** 11 · **적재 건수:** 94,088 · **용량:** 24 MB · **PK:** `item_seq`, `seq_no` · **갱신:** 일간/주간 부분 재파싱
+> **유형:** Table · **컬럼 수:** 11 · **적재 건수:** 94,069 · **용량:** 23 MB · **PK:** `item_seq`, `seq_no` · **갱신:** 일간/주간 부분 재파싱
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1520,7 +1520,7 @@ flowchart LR
 ### `core.drug_monograph_links`
 
 > **설명:** 국내 품목(item_seq) ↔ 해외 FDA 모노그래프(monograph_key) 1:N 연결
-> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 46,941 · **용량:** 13 MB · **PK:** `item_seq`, `monograph_key` · **갱신:** 일간/주간 부분 + 해외 전량
+> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 46,926 · **용량:** 11 MB · **PK:** `item_seq`, `monograph_key` · **갱신:** 일간/주간 부분 + 해외 전량
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1550,7 +1550,7 @@ flowchart LR
 ### `core.drug_sections`
 
 > **설명:** 효능·용법·주의·전문가 원문 문단 분해 + 신장애·간장애 키워드/발췌
-> **유형:** Table · **컬럼 수:** 14 · **적재 건수:** 458,970 · **용량:** 692 MB · **PK:** `item_seq`, `doc_type`, `section_seq` · **갱신:** 일간/주간 부분 재파싱
+> **유형:** Table · **컬럼 수:** 14 · **적재 건수:** 458,787 · **용량:** 680 MB · **PK:** `item_seq`, `doc_type`, `section_seq` · **갱신:** 일간/주간 부분 재파싱
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
 | --- | --- | --- | --- | --- | --- |
@@ -1656,7 +1656,7 @@ flowchart LR
 ### `gold.mv_drug_dur_combo`
 
 > **설명:** [마트 Step 1] 품목별 DUR 병용금기(단일/복합 교차오염 차단 완료)
-> **유형:** Materialized View · **컬럼 수:** 12 · **적재 건수:** 280,832 · **용량:** 113 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
+> **유형:** Materialized View · **컬럼 수:** 12 · **적재 건수:** 280,827 · **용량:** 113 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
 > **의존 원천 (`pg_depend`):** `gold.v_dur_combo_bidirectional`, `src.mfds_drug_main_ingrs`, `src.mfds_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
@@ -1686,7 +1686,7 @@ flowchart LR
 ### `gold.mv_drug_flags`
 
 > **설명:** [마트 Step 2] 품목별 1:N 건수·배지 및 안전나라 RMP·HTML표·변경이력 사전 집계
-> **유형:** Materialized View · **컬럼 수:** 17 · **적재 건수:** 42,687 · **용량:** 10 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
+> **유형:** Materialized View · **컬럼 수:** 17 · **적재 건수:** 42,670 · **용량:** 6288 kB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
 > **의존 원천 (`pg_depend`):** `core.drug_disease_links`, `core.drug_ingredients`, `core.drug_monograph_links`, `core.drug_sections`, `gold.mv_drug_dur_combo`, `src.mfds_drug_recalls`, `src.mfds_drugs`, `src.nedrug_change_history`, `src.nedrug_item_enrichment`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
@@ -1721,7 +1721,7 @@ flowchart LR
 ### `gold.mv_drug_master`
 
 > **설명:** [마트 Step 1] 품목 통합 마스터(허가+약가+성분+ATC+낱알+DUR+생산실적 랭킹, 인덱스 21개)
-> **유형:** Materialized View · **컬럼 수:** 79 · **적재 건수:** 42,687 · **용량:** 126 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
+> **유형:** Materialized View · **컬럼 수:** 79 · **적재 건수:** 42,670 · **용량:** 75 MB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
 > **의존 원천 (`pg_depend`):** `gold.v_dur_rules_all`, `gold.v_hira_dgamt_latest`, `src.hira_atc_master`, `src.hira_ingr_master`, `src.kpis_standard_codes`, `src.mfds_drug_bioeq`, `src.mfds_drug_comp`, `src.mfds_drug_guides`, `src.mfds_drug_idents`, `src.mfds_drug_prmsn_list`, `src.mfds_drugs`, `src.nedrug_production_records`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
@@ -1835,7 +1835,7 @@ flowchart LR
 ### `gold.mv_dur_ingr_drugs`
 
 > **설명:** [마트 Step 2] DUR 성분코드(Dxxxxxx) → 국내 품목 역매핑 인덱스
-> **유형:** Materialized View · **컬럼 수:** 2 · **적재 건수:** 15,676 · **용량:** 2112 kB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
+> **유형:** Materialized View · **컬럼 수:** 2 · **적재 건수:** 15,674 · **용량:** 2112 kB · **PK:** - · **갱신:** 매 배치 CONCURRENTLY
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_dur_combo`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
