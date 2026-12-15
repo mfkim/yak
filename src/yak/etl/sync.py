@@ -5,7 +5,6 @@ import time
 from collections.abc import Callable
 
 from yak.config import get_settings
-from yak.etl.ext_atc import sync_ext_atc_classes
 from yak.etl.ext_monographs import rebuild_drug_monograph_links, run_monograph_etl
 from yak.etl.hira_odcloud import sync_hira_atc, sync_hira_disease
 from yak.etl.hira_xml import sync_hira_dgamt, sync_hira_ingr
@@ -24,6 +23,7 @@ from yak.etl.mfds_permit import (
 from yak.etl.mfds_recalls import sync_recalls
 from yak.etl.mfds_supp import sync_bioeq, sync_comp, sync_guides, sync_idents
 from yak.etl.parse_mfds_text import sync_parsed_mfds_text
+from yak.ops import get_last_watermark
 
 
 def _build_domestic_steps(
@@ -92,7 +92,7 @@ def run_full_domestic(
     include_core: bool = True,
     refresh_gold: bool = True,
 ) -> None:
-    """국내 원천 21종 일괄 수집 -> core 파싱/상병 -> gold 마트 무중단 갱신."""
+    """국내 원천 21종 일괄 수집 -> core 파싱/상병/모노그래프 링크 -> gold 마트 무중단 갱신."""
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
@@ -112,9 +112,10 @@ def run_full_domestic(
         fn()
 
     if include_core:
-        print("\n--- [core] parse_mfds_text & link_drug_diseases ---")
+        print("\n--- [core] parse_mfds_text, link_drug_diseases & monograph_links ---")
         sync_parsed_mfds_text(run_mode="full", run_date=today)
         sync_drug_disease_links(run_mode="full", run_date=today)
+        rebuild_drug_monograph_links(run_mode="full", run_date=today)
 
     if refresh_gold:
         print("\n--- [gold] Materialized Views 무중단 갱신 ---")
@@ -135,7 +136,7 @@ def run_daily(*, run_date: str | None = None, lookback_days: int = 2) -> None:
 
     _stats, touched_seqs = sync_drugs_daily(run_date=today, lookback_days=lookback_days)
     if touched_seqs:
-        sync_main_ingrs_for_items(touched_seqs, run_date=today)
+        sync_main_ingrs_for_items(touched_seqs, run_date=today, run_mode="daily")
     sync_recalls(run_mode="daily", run_date=today)
 
     if touched_seqs:
@@ -211,7 +212,18 @@ def run_monthly(
 
     kpis_csv = get_settings().raw_dir / "StdCdList.csv"
     if kpis_csv.exists():
-        sync_kpis_standard_codes(run_mode="monthly", run_date=today)
+        wm = get_last_watermark("kpis_standard_codes")
+        last_ts = wm.get("last_success_at") if wm else None
+        csv_mtime = datetime.datetime.fromtimestamp(
+            kpis_csv.stat().st_mtime, tz=datetime.UTC
+        )
+        if isinstance(last_ts, datetime.datetime) and csv_mtime <= last_ts:
+            print(
+                f"  [경고] KPIS CSV({kpis_csv.name})가 직전 적재({last_ts.isoformat()}) 이후 "
+                f"교체되지 않았습니다 (mtime={csv_mtime.isoformat()}) — 최신 CSV 교체 후 단독 실행 권장"
+            )
+        else:
+            sync_kpis_standard_codes(run_mode="monthly", run_date=today)
     else:
         print(f"  [안내] KPIS CSV 미존재({kpis_csv}) — 건너뜀")
 
@@ -239,18 +251,19 @@ def run_external_pipeline(
     limit: int | None = None,
     workers: int = 4,
     retry_errors: bool = False,
+    refresh_days: int | None = None,
     refresh_gold: bool = True,
 ) -> None:
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
-    sync_ext_atc_classes(run_date=today, run_mode="full")
     run_monograph_etl(
         run_date=today,
-        run_mode="full",
+        run_mode="external",
         limit=limit,
         workers=workers,
         retry_errors=retry_errors,
+        refresh_days=refresh_days,
     )
     rebuild_drug_monograph_links(run_mode="full", run_date=today)
     if refresh_gold:

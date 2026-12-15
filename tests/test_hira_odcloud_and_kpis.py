@@ -136,3 +136,23 @@ def test_kpis_csv_streaming_and_upsert(tmp_path: Path) -> None:
         ).inserted
         == 1
     )
+
+
+def test_kpis_cp949_data_csv_autodetect(tmp_path: Path) -> None:
+    header = (
+        "표준코드,표준코드명칭,적용개시일자,적용종료일자,양도개시일자,양도종료일자,"
+        "포장내제품총수량,상한가,급여/비급여구분,안전상비의약품여부,일반/전문구분,"
+        "퇴장방지/저가/방사선여부,품목기준코드,식약처취소일자,일련번호제외여부코드,"
+        "일련번호제외사유코드,의약품판독장비구분코드\r\n"
+    )
+    title_csv = tmp_path / "StdCdListTitle.csv"
+    title_csv.write_bytes(header.encode("cp949"))
+
+    row_cp949 = "8809999999992,한글CP949표준정,20261201,99991231,,,30,850,0,Y,1,N,__TEST_K_002,,,,\r\n"
+    data_csv = tmp_path / "StdCdList.csv"
+    data_csv.write_bytes((header + row_cp949).encode("cp949"))
+
+    recs = list(iter_kpis_csv_records(data_csv, title_csv))
+    assert len(recs) == 1
+    assert recs[0]["std_name"] == "한글CP949표준정"
+    assert recs[0]["is_safety_otc"] is True

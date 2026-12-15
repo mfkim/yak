@@ -15,7 +15,9 @@ def healthz() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-@router.get("/readyz", response_model=ReadyResponse, summary="DB · Redis 준비 상태 확인")
+@router.get(
+    "/readyz", response_model=ReadyResponse, summary="DB · Redis 준비 상태 확인"
+)
 def readyz(request: Request, response: Response) -> ReadyResponse:
     """PostgreSQL(yak_api · gold 읽기 전용) 및 Redis 8.2 연결 점검."""
     db_ok, db_status = check_db_health(request.app.state.db_engine)

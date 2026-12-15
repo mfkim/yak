@@ -161,3 +161,42 @@ def test_strip_salt_formulation_suffixes_and_inorganic_guard() -> None:
         == "anhydrous dibasic calcium phosphate"
     )
     assert strip_salt("dibasic sodium phosphate") == "dibasic sodium phosphate"
+
+
+def test_nih_proprietary_url_blocked_and_503_classified_as_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import httpx
+
+    from yak.etl.ext_monographs import (
+        RateLimiter,
+        _assert_allowed_external_url,
+        _fetch_token_worker,
+    )
+
+    with pytest.raises(ValueError, match="금지된 NIH 엔드포인트"):
+        _assert_allowed_external_url(
+            "https://rxnav.nlm.nih.gov/REST/rxcui/161/proprietary.json"
+        )
+    with pytest.raises(ValueError, match="금지된 NIH 엔드포인트"):
+        _assert_allowed_external_url(
+            "https://rxnav.nlm.nih.gov/REST/rxclass/allClasses.json"
+        )
+
+    def _boom_get(*_a: object, **_kw: object) -> httpx.Response:
+        raise httpx.ConnectTimeout("simulated timeout")
+
+    monkeypatch.setattr(httpx.Client, "get", _boom_get)
+    map_rec, mono_rec, _raw = _fetch_token_worker(
+        {
+            "raw_ingr_norm": "__test_e_timeout",
+            "raw_ingr_sample": "__Test_E_Timeout",
+            "drug_count": 1,
+            "base_name_clean": "__test_e_timeout",
+        },
+        rx_limiter=RateLimiter(0),
+        fda_limiter=RateLimiter(0),
+        openfda_api_key=None,
+    )
+    assert map_rec["status"] == "ERROR"
+    assert mono_rec is None

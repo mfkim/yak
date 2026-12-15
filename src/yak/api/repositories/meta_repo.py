@@ -18,9 +18,10 @@ SUGGESTED_QUERIES = [
 
 def fetch_filter_meta(conn: Connection) -> dict[str, Any]:
     """홈 화면 통계 · 최신 기준일 · 드롭다운 필터 옵션 일괄 조회."""
-    counts_row = conn.execute(
-        text(
-            """
+    counts_row = (
+        conn.execute(
+            text(
+                """
             SELECT COUNT(*) AS total_drugs,
                    COUNT(*) FILTER (WHERE is_active_permit) AS active_permits,
                    COUNT(*) FILTER (WHERE NOT is_active_permit) AS inactive_permits,
@@ -32,8 +33,11 @@ def fetch_filter_meta(conn: Connection) -> dict[str, Any]:
                    MAX(change_date) AS latest_change_date
             FROM gold.v_drug_master
             """
+            )
         )
-    ).mappings().one()
+        .mappings()
+        .one()
+    )
 
     etc_otc_names = [
         str(r[0])

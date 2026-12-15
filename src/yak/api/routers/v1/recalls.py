@@ -35,7 +35,8 @@ def list_recalls(
     cache: Annotated[CacheClient, Depends(get_cache)],
     active_only: Annotated[bool, Query(description="현재 활성 회수 건만 조회")] = True,
     q: Annotated[
-        str | None, Query(max_length=80, description="품목명·업체명·회수사유·제조번호 검색")
+        str | None,
+        Query(max_length=80, description="품목명·업체명·회수사유·제조번호 검색"),
     ] = None,
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,

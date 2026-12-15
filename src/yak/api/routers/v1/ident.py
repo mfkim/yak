@@ -33,7 +33,9 @@ def search_pill_ident(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    shape: Annotated[str | None, Query(description="모양 (원형/타원형/장방형 등)")] = None,
+    shape: Annotated[
+        str | None, Query(description="모양 (원형/타원형/장방형 등)")
+    ] = None,
     color: Annotated[str | None, Query(description="색상 (하양/노랑/분홍 등)")] = None,
     print_text: Annotated[
         str | None, Query(max_length=50, description="앞·뒷면 각인 문자")

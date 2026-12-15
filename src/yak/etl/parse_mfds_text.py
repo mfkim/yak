@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import html
 import re
 import time
 from collections.abc import Sequence
@@ -11,10 +12,16 @@ from sqlalchemy import Connection, text
 
 from yak.db import UpsertStats, get_engine, upsert_records
 from yak.ops import etl_run
-from yak.utils import clean_html, clean_str
+from yak.utils import (
+    clean_html,
+    clean_str,
+    sanitize_mfds_table_html,
+    table_html_to_text,
+)
 
 _HEADING_RE = re.compile(r"^\s*(\d{1,2})\.\s*(.+?)\s*$")
 _RAW_CODE_RE = re.compile(r"^\[([^\]]+)\]\s*(.+)$")
+_TABLE_BLOCK_RE = re.compile(r"(?is)(<table\b.*?</table>)")
 
 _RENAL_RE = re.compile(
     r"(신장애|신부전|신기능\s*저하|신장\s*질환|신장\s*장애|신독성|"
@@ -96,6 +103,62 @@ def extract_snippet(
     return joined or None
 
 
+def _normalize_doc_lines(raw_text: str | None) -> list[str]:
+    """문서를 줄 목록으로 정규화하되 살균된 <table>...</table> 블록은 단일 줄로 보존."""
+    s = clean_str(raw_text)
+    if not s:
+        return []
+    if "<table" not in s.lower():
+        cleaned = clean_html(s)
+        return (
+            [ln.strip() for ln in cleaned.splitlines() if ln.strip()] if cleaned else []
+        )
+
+    lines: list[str] = []
+    for chunk in _TABLE_BLOCK_RE.split(s):
+        if not chunk or not chunk.strip():
+            continue
+        if _TABLE_BLOCK_RE.fullmatch(chunk):
+            sanitized = sanitize_mfds_table_html(chunk)
+            if sanitized:
+                lines.append(sanitized)
+            else:
+                fallback = clean_html(chunk)
+                if fallback:
+                    lines.extend(
+                        ln.strip() for ln in fallback.splitlines() if ln.strip()
+                    )
+        else:
+            cleaned = clean_html(chunk)
+            if cleaned:
+                lines.extend(ln.strip() for ln in cleaned.splitlines() if ln.strip())
+    return lines
+
+
+def _render_lines_plain_and_html(lines: Sequence[str]) -> tuple[str, str | None]:
+    has_table = any(ln.startswith("<table") for ln in lines)
+    if not has_table:
+        return "\n".join(lines).strip(), None
+
+    plain_parts: list[str] = []
+    html_parts: list[str] = []
+    for ln in lines:
+        if ln.startswith("<table"):
+            sanitized = sanitize_mfds_table_html(ln)
+            if sanitized:
+                html_parts.append(sanitized)
+                tbl_txt = table_html_to_text(sanitized)
+                if tbl_txt:
+                    plain_parts.append(tbl_txt)
+        else:
+            plain_parts.append(ln)
+            html_parts.append(f"<p>{html.escape(ln)}</p>")
+
+    plain_content = "\n".join(plain_parts).strip() or "(표 참조)"
+    html_content = "\n".join(html_parts).strip() or None
+    return plain_content, html_content
+
+
 def build_section_row(
     *,
     item_seq: str,
@@ -104,6 +167,7 @@ def build_section_row(
     section_code: str,
     section_title: str,
     content: str,
+    content_html: str | None = None,
 ) -> dict[str, Any]:
     renal_snippet = extract_snippet(content, _RENAL_RE)
     hepatic_snippet = extract_snippet(content, _HEPATIC_RE)
@@ -115,6 +179,7 @@ def build_section_row(
         "section_group": "SUMMARY" if section_code in _SUMMARY_CODES else "DETAIL",
         "section_title": section_title,
         "content": content,
+        "content_html": content_html,
         "has_renal_info": renal_snippet is not None,
         "has_hepatic_info": hepatic_snippet is not None,
         "renal_snippet": renal_snippet,
@@ -123,8 +188,8 @@ def build_section_row(
 
 
 def parse_nb_sections(item_seq: str, raw_nb: str | None) -> list[dict[str, Any]]:
-    text_nb = clean_html(raw_nb)
-    if not text_nb:
+    norm_lines = _normalize_doc_lines(raw_nb)
+    if not norm_lines:
         return []
 
     sections: list[tuple[str, list[str]]] = []
@@ -132,21 +197,19 @@ def parse_nb_sections(item_seq: str, raw_nb: str | None) -> list[dict[str, Any]]
     current_lines: list[str] = []
     prev_num = 0
 
-    for line in text_nb.splitlines():
-        stripped = line.strip()
-        if not stripped:
-            continue
-        m = _HEADING_RE.match(stripped)
-        if m:
-            num = int(m.group(1))
-            title = m.group(2).strip()
-            if _is_heading_candidate(num, title, prev_num):
-                if current_lines:
-                    sections.append((current_title, current_lines))
-                current_title = title
-                current_lines = []
-                prev_num = num
-                continue
+    for stripped in norm_lines:
+        if not stripped.startswith("<table"):
+            m = _HEADING_RE.match(stripped)
+            if m:
+                num = int(m.group(1))
+                title = m.group(2).strip()
+                if _is_heading_candidate(num, title, prev_num):
+                    if current_lines:
+                        sections.append((current_title, current_lines))
+                    current_title = title
+                    current_lines = []
+                    prev_num = num
+                    continue
         current_lines.append(stripped)
 
     if current_lines:
@@ -154,8 +217,10 @@ def parse_nb_sections(item_seq: str, raw_nb: str | None) -> list[dict[str, Any]]
 
     rows: list[dict[str, Any]] = []
     for idx, (title, lines) in enumerate(sections, start=1):
-        body = "\n".join(lines).strip()
-        if not body:
+        if not lines:
+            continue
+        plain_body, html_body = _render_lines_plain_and_html(lines)
+        if not plain_body:
             continue
         rows.append(
             build_section_row(
@@ -164,7 +229,8 @@ def parse_nb_sections(item_seq: str, raw_nb: str | None) -> list[dict[str, Any]]
                 section_seq=idx,
                 section_code=classify_nb_heading(title),
                 section_title=title,
-                content=body,
+                content=plain_body,
+                content_html=html_body,
             )
         )
     return rows
@@ -180,18 +246,21 @@ def parse_all_doc_sections(drug_row: dict[str, Any]) -> list[dict[str, Any]]:
         ("PN", "EXPERT_INFO", "전문가용 정보", drug_row.get("pn_doc_text")),
     )
     for doc_type, code, title, raw_text in single_docs:
-        cleaned = clean_html(raw_text)
-        if cleaned:
-            rows.append(
-                build_section_row(
-                    item_seq=item_seq,
-                    doc_type=doc_type,
-                    section_seq=1,
-                    section_code=code,
-                    section_title=title,
-                    content=cleaned,
+        lines = _normalize_doc_lines(raw_text)
+        if lines:
+            plain_body, html_body = _render_lines_plain_and_html(lines)
+            if plain_body:
+                rows.append(
+                    build_section_row(
+                        item_seq=item_seq,
+                        doc_type=doc_type,
+                        section_seq=1,
+                        section_code=code,
+                        section_title=title,
+                        content=plain_body,
+                        content_html=html_body,
+                    )
                 )
-            )
 
     rows.extend(parse_nb_sections(item_seq, drug_row.get("nb_doc_text")))
     return rows
@@ -467,7 +536,6 @@ def sync_parsed_mfds_text(
                     f"({time.perf_counter() - started:.1f}s)"
                 )
 
-        # 전량 실행 시 soft-deleted 품목의 잔여 core 행 일괄 정리
         if item_seqs is None:
             with engine.begin() as conn:
                 for tbl in ("drug_sections", "drug_ingredients", "drug_materials"):

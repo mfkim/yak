@@ -90,8 +90,7 @@ def get_drugs_by_disease(
         size=size,
     )
     items = [
-        DiseaseDrugItem(**r, pay_type_label=_pay_label(r.get("pay_type")))
-        for r in rows
+        DiseaseDrugItem(**r, pay_type_label=_pay_label(r.get("pay_type"))) for r in rows
     ]
     pagination = PaginationMeta.from_total(page=page, size=size, total=total)
     info_out = {

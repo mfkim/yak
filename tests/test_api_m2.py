@@ -63,7 +63,9 @@ def test_meta_filters_and_cache_hit(api_client: TestClient) -> None:
     assert body1["meta"]["cached"] is False
     counts = body1["data"]["counts"]
     assert counts["total_drugs"] >= 40_000
-    assert counts["active_permits"] + counts["inactive_permits"] == counts["total_drugs"]
+    assert (
+        counts["active_permits"] + counts["inactive_permits"] == counts["total_drugs"]
+    )
 
     options = body1["data"]["options"]
     assert set(options["etc_otc_names"]) >= {"전문의약품", "일반의약품"}
@@ -211,7 +213,9 @@ def test_drug_by_code_and_compare(api_client: TestClient) -> None:
     # 2) 타이레놀정500 실제 보험코드(672300234) 역조회
     r_code2 = api_client.get("/api/v1/drugs/by-code/672300234")
     assert r_code2.status_code == 200
-    assert any(m["drug"]["item_seq"] == "202106092" for m in r_code2.json()["data"]["items"])
+    assert any(
+        m["drug"]["item_seq"] == "202106092" for m in r_code2.json()["data"]["items"]
+    )
 
     r_code_404 = api_client.get("/api/v1/drugs/by-code/0000000000000")
     assert r_code_404.status_code == 404

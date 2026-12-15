@@ -6,8 +6,6 @@ import time
 from sqlalchemy import text
 
 from yak.db import get_engine
-from yak.etl.ext_atc import sync_ext_atc_classes
-from yak.etl.nedrug.sync import sync_nedrug_enrichment
 from yak.etl.sync import (
     run_core_pipeline,
     run_daily,
@@ -47,13 +45,6 @@ HIRA_KPIS_TABLES: tuple[str, ...] = (
 EXT_TABLES: tuple[str, ...] = (
     "ext_ingr_global_map",
     "ext_ingr_monographs",
-    "ext_atc_classes",
-)
-
-NEDRUG_TABLES: tuple[str, ...] = (
-    "nedrug_item_enrichment",
-    "nedrug_production_records",
-    "nedrug_change_history",
 )
 
 CORE_TABLES: tuple[str, ...] = (
@@ -70,12 +61,13 @@ OPS_TABLES: tuple[str, ...] = (
     "etl_watermarks",
 )
 
+# Step 1 (독립 선행 3종) -> Step 2 (의존 후행 2종) 순서 보장
 GOLD_MATVIEWS: tuple[str, ...] = (
     "mv_drug_master",
     "mv_drug_dur_combo",
+    "mv_drug_code_packages",
     "mv_dur_ingr_drugs",
     "mv_drug_flags",
-    "mv_drug_code_packages",
 )
 
 
@@ -89,11 +81,6 @@ def print_status() -> None:
             (f"src — MFDS ({len(MFDS_TABLES)}종)", "src", MFDS_TABLES),
             (f"src — HIRA / KPIS ({len(HIRA_KPIS_TABLES)}종)", "src", HIRA_KPIS_TABLES),
             (f"src — External ({len(EXT_TABLES)}종)", "src", EXT_TABLES),
-            (
-                f"src — Nedrug Enrichment ({len(NEDRUG_TABLES)}종)",
-                "src",
-                NEDRUG_TABLES,
-            ),
             (f"core — Derived ({len(CORE_TABLES)}종)", "core", CORE_TABLES),
             (f"ops — Audit & Watermark ({len(OPS_TABLES)}종)", "ops", OPS_TABLES),
             (
@@ -212,24 +199,8 @@ def _cmd_sync(args: argparse.Namespace) -> None:
             limit=args.limit,
             workers=args.workers,
             retry_errors=args.retry_errors,
-            refresh_gold=not args.no_refresh,
-        )
-    elif args.sync_cmd == "atc":
-        sync_ext_atc_classes(run_date=args.run_date, run_mode="full")
-    elif args.sync_cmd == "nedrug":
-        item_seqs = (
-            [s.strip() for s in args.item_seqs.split(",") if s.strip()]
-            if args.item_seqs
-            else None
-        )
-        sync_nedrug_enrichment(
-            run_date=args.run_date,
-            limit=args.limit,
-            item_seqs=item_seqs,
-            retry_errors=args.retry_errors,
             refresh_days=args.refresh_days,
-            force=args.force,
-            min_interval_sec=args.delay,
+            refresh_gold=not args.no_refresh,
         )
 
 
@@ -292,7 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_core.set_defaults(func=_cmd_sync)
 
     p_ext = sync_sub.add_parser(
-        "external", help="해외 NIH RxNorm + FDA OpenFDA 모노그래프 수집"
+        "external", help="해외 NIH RxNorm(비독점) + FDA OpenFDA 모노그래프 수집"
     )
     p_ext.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_ext.add_argument("--limit", type=int, default=None, help="수집 토큰 상한")
@@ -300,37 +271,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ext.add_argument(
         "--retry-errors", action="store_true", help="ERROR 상태 토큰 재시도"
     )
+    p_ext.add_argument(
+        "--refresh-days",
+        type=int,
+        default=None,
+        help="기존 MATCHED 모노그래프 재검증 주기(일)",
+    )
     p_ext.add_argument("--no-refresh", action="store_true")
     p_ext.set_defaults(func=_cmd_sync)
-
-    p_atc = sync_sub.add_parser(
-        "atc", help="WHO ATC Level 1~4 계층 분류 사전 수집 (NIH NLM RxClass)"
-    )
-    p_atc.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
-    p_atc.set_defaults(func=_cmd_sync)
-
-    p_nedrug = sync_sub.add_parser(
-        "nedrug",
-        help="의약품안전나라(nedrug) 보강 메타·생산실적·변경이력 독립 증분 수집",
-    )
-    p_nedrug.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
-    p_nedrug.add_argument("--limit", type=int, default=100, help="배치당 최대 수집 품목 수")
-    p_nedrug.add_argument(
-        "--item-seqs", default=None, help="특정 품목기준코드만 지정 (쉼표 구분)"
-    )
-    p_nedrug.add_argument(
-        "--delay", type=float, default=0.8, help="요청 최소 간격(초)"
-    )
-    p_nedrug.add_argument(
-        "--refresh-days", type=int, default=90, help="정기 재검증 주기(일)"
-    )
-    p_nedrug.add_argument(
-        "--retry-errors", action="store_true", help="ERROR/PARSE_WARN 품목 재시도"
-    )
-    p_nedrug.add_argument(
-        "--force", action="store_true", help="updateTs 캐시 스킵 무시하고 강제 재수집"
-    )
-    p_nedrug.set_defaults(func=_cmd_sync)
 
     return parser
 

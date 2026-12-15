@@ -12,18 +12,14 @@ from yak.api.schemas.common import PaginationMeta
 from yak.api.schemas.drug_tabs import (
     DrugAlternativeCounts,
     DrugAlternativeItem,
-    DrugChangeHistoryItem,
     DrugDiseaseItem,
     DrugMonographItem,
     DrugMonographsResponse,
-    DrugNedrugDocsResponse,
     DrugOrganDosingResponse,
     DrugPackageItem,
     DrugPackagesResponse,
     DrugPriceHistoryItem,
     DrugPriceHistoryResponse,
-    DrugProductionItem,
-    DrugProductionResponse,
     DrugSectionItem,
     DrugSectionsResponse,
     FdaSpecificPopulationRef,
@@ -47,7 +43,7 @@ _OPENFDA_ATTRIBUTION = (
     "Do not rely on this data to make medical care decisions."
 )
 
-# 프론트엔드 아코디언 표시 순서(구형 드러그인포 성분정보 구성 기반)
+# 프론트엔드 아코디언 표시 순서(드러그인포 성분정보 구성 기반)
 _MONOGRAPH_SECTION_SPECS: tuple[tuple[str, str, str], ...] = (
     ("indications_and_usage", "적응증 및 임상용도", "Indications & Usage"),
     ("dosage_and_administration", "용법 및 용량", "Dosage & Administration"),
@@ -207,7 +203,6 @@ def get_drug_price_history(
         conn, item_seq=item_seq, edi_code=edi_code
     )
 
-    # 동일 보험코드(edi_code) 내 시간순 직전 약가 대비 증감액/증감률 계산
     prev_price_by_edi: dict[str, int] = {}
     enriched: list[DrugPriceHistoryItem] = []
     for r in rows_asc:
@@ -231,7 +226,6 @@ def get_drug_price_history(
             )
         )
 
-    # API 응답은 최신 적용일자 내림차순으로 반환
     enriched.reverse()
     model = DrugPriceHistoryResponse(
         item_seq=item_seq,
@@ -464,136 +458,3 @@ def get_drug_monographs(
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
     return model, False
-
-
-def get_drug_nedrug_docs(
-    conn: Connection,
-    *,
-    cache: CacheClient,
-    settings: ApiSettings,
-    item_seq: str,
-) -> tuple[DrugNedrugDocsResponse | None, bool]:
-    key = cache.build_key("drug:nedrug_docs", item_seq)
-    cached = cache.get_json(key)
-    if cached == NOT_FOUND_SENTINEL:
-        raise DrugNotFoundError(item_seq)
-    if cached is not None:
-        raw = cached.get("item")
-        return (DrugNedrugDocsResponse.model_validate(raw) if raw else None), True
-
-    row = drug_tabs_repo.get_drug_nedrug_docs(conn, item_seq)
-    if row is None:
-        if not drug_repo.drug_exists(conn, item_seq):
-            cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
-            raise DrugNotFoundError(item_seq)
-        cache.set_json(key, {"item": None}, ttl=settings.ttl_detail)
-        return None, False
-
-    model = DrugNedrugDocsResponse.model_validate(row)
-    cache.set_json(
-        key, {"item": model.model_dump(mode="json")}, ttl=settings.ttl_detail
-    )
-    return model, False
-
-
-def get_drug_production(
-    conn: Connection,
-    *,
-    cache: CacheClient,
-    settings: ApiSettings,
-    item_seq: str,
-) -> tuple[DrugProductionResponse, bool]:
-    key = cache.build_key("drug:production", item_seq)
-    cached = cache.get_json(key)
-    if cached == NOT_FOUND_SENTINEL:
-        raise DrugNotFoundError(item_seq)
-    if cached is not None:
-        return DrugProductionResponse.model_validate(cached), True
-
-    if not drug_repo.drug_exists(conn, item_seq):
-        cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
-        raise DrugNotFoundError(item_seq)
-
-    rows_asc = drug_tabs_repo.get_drug_production(conn, item_seq)
-    enriched: list[DrugProductionItem] = []
-    prev_amount: int | None = None
-    for r in rows_asc:
-        cur_amount = int(r["prod_amount_thousand"])
-        yoy_pct: float | None = None
-        if prev_amount is not None and prev_amount > 0:
-            yoy_pct = round(((cur_amount - prev_amount) / prev_amount) * 100.0, 1)
-        prev_amount = cur_amount
-        enriched.append(
-            DrugProductionItem(
-                prod_year=int(r["prod_year"]),
-                prod_amount_thousand=cur_amount,
-                yoy_change_pct=yoy_pct,
-                source_channel=str(r["source_channel"]),
-            )
-        )
-
-    enriched.reverse()
-    latest_year = enriched[0].prod_year if enriched else None
-    latest_amount = enriched[0].prod_amount_thousand if enriched else None
-    recent_3y = [i.prod_amount_thousand for i in enriched[:3]]
-    avg_3y = round(sum(recent_3y) / len(recent_3y)) if recent_3y else None
-
-    model = DrugProductionResponse(
-        item_seq=item_seq,
-        latest_prod_year=latest_year,
-        latest_prod_amount=latest_amount,
-        avg_3y_prod_amount=avg_3y,
-        total=len(enriched),
-        items=enriched,
-    )
-    cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
-    return model, False
-
-
-def get_drug_change_history(
-    conn: Connection,
-    *,
-    cache: CacheClient,
-    settings: ApiSettings,
-    item_seq: str,
-    doc_scope: str | None,
-    page: int,
-    size: int,
-) -> tuple[list[DrugChangeHistoryItem], dict[str, int], PaginationMeta, bool]:
-    key = cache.build_key(
-        "drug:change_history",
-        {
-            "item_seq": item_seq,
-            "doc_scope": doc_scope,
-            "page": page,
-            "size": size,
-        },
-    )
-    cached = cache.get_json(key)
-    if cached == NOT_FOUND_SENTINEL:
-        raise DrugNotFoundError(item_seq)
-    if cached is not None:
-        items = [DrugChangeHistoryItem.model_validate(x) for x in cached["items"]]
-        counts = {str(k): int(v) for k, v in cached["counts"].items()}
-        pagination = PaginationMeta.model_validate(cached["pagination"])
-        return items, counts, pagination, True
-
-    if not drug_repo.drug_exists(conn, item_seq):
-        cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
-        raise DrugNotFoundError(item_seq)
-
-    rows, counts, total = drug_tabs_repo.get_drug_change_history(
-        conn, item_seq=item_seq, doc_scope=doc_scope, page=page, size=size
-    )
-    items = [DrugChangeHistoryItem.model_validate(r) for r in rows]
-    pagination = PaginationMeta.from_total(page=page, size=size, total=total)
-    cache.set_json(
-        key,
-        {
-            "items": [i.model_dump(mode="json") for i in items],
-            "counts": counts,
-            "pagination": pagination.model_dump(mode="json"),
-        },
-        ttl=settings.ttl_detail,
-    )
-    return items, counts, pagination, False

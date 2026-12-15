@@ -40,7 +40,6 @@ const EMPTY_FIELDS: SearchFields = {
     recall: false,
     rare: false,
     narcotic: false,
-    rmp: false,
   },
 };
 
@@ -106,7 +105,6 @@ function createInitialFields(searchParams: URLSearchParams): SearchFields {
       recall: searchParams.get("recall") === "1",
       rare: searchParams.get("rare") === "1",
       narcotic: searchParams.get("narcotic") === "1",
-      rmp: searchParams.get("rmp") === "1",
     },
   };
 }
@@ -230,7 +228,7 @@ export function AdvancedDrugSearchPage() {
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100/70"
                 />
                 <span className="mt-1.5 block text-xs text-slate-400">
-                  예: N05CC
+                  예: C10AA
                 </span>
               </span>
             </label>

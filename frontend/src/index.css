@@ -166,8 +166,8 @@
   }
 }
 
-/* 의약품안전나라(nedrug) nh3 살균 허가원문 HTML (표 보존) */
-.nedrug-doc-html {
+/* 식약처 공식 허가원문 XML 표·문단 스타일 */
+.mfds-doc-html {
   color: var(--color-slate-700);
   font-size: 0.875rem;
   line-height: 1.72;
@@ -175,43 +175,43 @@
   overflow-wrap: anywhere;
 }
 
-.nedrug-doc-html p {
+.mfds-doc-html p {
   margin: 0.45rem 0;
 }
 
-.nedrug-doc-html h3,
-.nedrug-doc-html h4,
-.nedrug-doc-html h5 {
+.mfds-doc-html h3,
+.mfds-doc-html h4,
+.mfds-doc-html h5 {
   margin: 1rem 0 0.45rem;
   font-weight: 700;
   color: var(--color-slate-900);
 }
 
-.nedrug-doc-html ul,
-.nedrug-doc-html ol {
+.mfds-doc-html ul,
+.mfds-doc-html ol {
   margin: 0.45rem 0 0.65rem;
   padding-left: 1.25rem;
 }
 
-.nedrug-doc-html ul {
+.mfds-doc-html ul {
   list-style-type: disc;
 }
 
-.nedrug-doc-html ol {
+.mfds-doc-html ol {
   list-style-type: decimal;
 }
 
-.nedrug-doc-html li {
+.mfds-doc-html li {
   margin: 0.2rem 0;
 }
 
-.nedrug-doc-html sup,
-.nedrug-doc-html sub {
+.mfds-doc-html sup,
+.mfds-doc-html sub {
   font-size: 0.72em;
   line-height: 0;
 }
 
-.nedrug-doc-html table {
+.mfds-doc-html table {
   width: 100%;
   margin: 0.85rem 0 1.1rem;
   border-collapse: collapse;
@@ -220,7 +220,7 @@
   background-color: var(--color-surface-card);
 }
 
-.nedrug-doc-html caption {
+.mfds-doc-html caption {
   caption-side: top;
   margin-bottom: 0.4rem;
   text-align: left;
@@ -229,22 +229,22 @@
   color: var(--color-slate-500);
 }
 
-.nedrug-doc-html th,
-.nedrug-doc-html td {
+.mfds-doc-html th,
+.mfds-doc-html td {
   border: 1px solid var(--color-line);
   padding: 0.45rem 0.6rem;
   vertical-align: top;
   text-align: left;
 }
 
-.nedrug-doc-html th,
-.nedrug-doc-html thead td {
+.mfds-doc-html th,
+.mfds-doc-html thead td {
   background-color: var(--color-slate-50);
   font-weight: 600;
   color: var(--color-slate-900);
 }
 
-.nedrug-doc-html td p,
-.nedrug-doc-html th p {
+.mfds-doc-html td p,
+.mfds-doc-html th p {
   margin: 0.15rem 0;
 }

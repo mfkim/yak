@@ -122,5 +122,7 @@ def test_recall_key_stable_when_command_timestamp_changes() -> None:
     finally:
         with get_engine().begin() as conn:
             conn.execute(
-                text("DELETE FROM src.mfds_drug_recalls WHERE item_seq = '__TEST_R_TS_001'")
+                text(
+                    "DELETE FROM src.mfds_drug_recalls WHERE item_seq = '__TEST_R_TS_001'"
+                )
             )

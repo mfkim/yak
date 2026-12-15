@@ -8,11 +8,46 @@ import re
 import xml.etree.ElementTree as ET
 from decimal import Decimal
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
+
+import nh3
+from bs4 import BeautifulSoup
 
 _DATE_RE = re.compile(r"^(\d{4})[-./]?(\d{2})[-./]?(\d{2})")
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
+_TABLE_BLOCK_RE = re.compile(r"(?is)(<table\b.*?</table>)")
 _MULTI_SPACE_RE = re.compile(r"[ \t]+")
 _MULTI_NEWLINE_RE = re.compile(r"\n{3,}")
+
+_ALLOWED_TABLE_TAGS: set[str] = {
+    "table",
+    "caption",
+    "colgroup",
+    "col",
+    "thead",
+    "tbody",
+    "tfoot",
+    "tr",
+    "th",
+    "td",
+    "p",
+    "br",
+    "ul",
+    "ol",
+    "li",
+    "sup",
+    "sub",
+    "strong",
+    "b",
+    "em",
+    "i",
+}
+
+_ALLOWED_TABLE_ATTRS: dict[str, set[str]] = {
+    "th": {"colspan", "rowspan", "scope"},
+    "td": {"colspan", "rowspan"},
+    "col": {"span"},
+}
 
 
 def clean_str(val: Any) -> str | None:
@@ -22,6 +57,31 @@ def clean_str(val: Any) -> str | None:
     s = str(val).strip()
     if not s or s.lower() in {"none", "nan", "null"}:
         return None
+    return s
+
+
+_NEDRUG_PDF_URL_RE = re.compile(
+    r"^(?:https?://nedrug\.mfds\.go\.kr)?/pbp/cmn/(?:pdfdownload|pdf/drb)/([^/?#\s]+)/([^/?#\s]+)(.*)$",
+    re.IGNORECASE,
+)
+
+
+def normalize_mfds_doc_url(val: Any) -> str | None:
+    """식약처 구형 PDF URL(/PBP/CMN/PDFDOWNLOAD/{seq}/{doc})을 현행(/pbp/cmn/pdf/drb/{seq}/{DOC})으로 정규화."""
+    s = clean_str(val)
+    if not s:
+        return None
+    m = _NEDRUG_PDF_URL_RE.match(s)
+    if m:
+        item_seq, doc_code, tail = m.group(1), m.group(2).upper(), m.group(3)
+        return f"https://nedrug.mfds.go.kr/pbp/cmn/pdf/drb/{item_seq}/{doc_code}{tail}"
+    if s.lower().startswith(("http://", "https://")):
+        parts = urlsplit(s)
+        scheme = parts.scheme.lower()
+        netloc = parts.netloc.lower()
+        if netloc == "nedrug.mfds.go.kr":
+            scheme = "https"
+        return urlunsplit((scheme, netloc, parts.path, parts.query, parts.fragment))
     return s
 
 
@@ -78,11 +138,72 @@ def parse_int(val: Any) -> int | None:
             return None
 
 
+def sanitize_mfds_table_html(raw_html: str) -> str | None:
+    """식약처 공식 XML 내 표 마크업을 nh3로 살균하고 단일 행<table> HTML로 정규화."""
+    s = clean_str(raw_html)
+    if not s:
+        return None
+    lower = s.lower()
+    if "<table" not in lower:
+        if any(tok in lower for tok in ("<tbody", "<thead", "<tr", "<td", "<th")):
+            s = f"<table>{s}</table>"
+        else:
+            return None
+    cleaned = nh3.clean(
+        s,
+        tags=_ALLOWED_TABLE_TAGS,
+        attributes=_ALLOWED_TABLE_ATTRS,
+        clean_content_tags={"script", "style"},
+    )
+    if "<table" not in cleaned or ("<td" not in cleaned and "<th" not in cleaned):
+        return None
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def table_html_to_text(table_html: str) -> str:
+    """<table> HTML을 행 단위 '셀1 | 셀2' 평문으로 변환 (검색·신/간장애 스니펫용)."""
+    soup = BeautifulSoup(table_html, "html.parser")
+    rows_out: list[str] = []
+    caption = soup.find("caption")
+    if caption:
+        cap_txt = _MULTI_SPACE_RE.sub(" ", caption.get_text(" ", strip=True)).strip()
+        if cap_txt:
+            rows_out.append(cap_txt)
+    for tr in soup.find_all("tr"):
+        cells: list[str] = []
+        for cell in tr.find_all(["th", "td"]):
+            txt = _MULTI_SPACE_RE.sub(" ", cell.get_text(" ", strip=True)).strip()
+            if txt and txt != "\xa0":
+                cells.append(txt)
+        if cells:
+            rows_out.append(" | ".join(cells))
+    return "\n".join(rows_out).strip()
+
+
 def clean_html(val: Any) -> str | None:
-    """e약은요 등 HTML 태그가 포함된 문서를 줄바꿈 보존 평문으로 정제."""
+    """HTML 태그가 포함된 문서를 줄바꿈·표 행 구조를 보존한 평문으로 정제."""
     s = clean_str(val)
     if not s:
         return None
+    if "<table" in s.lower():
+        chunks: list[str] = []
+        for part in _TABLE_BLOCK_RE.split(s):
+            if not part:
+                continue
+            if _TABLE_BLOCK_RE.fullmatch(part):
+                tbl_txt = table_html_to_text(part)
+                if tbl_txt:
+                    chunks.append(tbl_txt)
+            else:
+                plain = _strip_non_table_html(part)
+                if plain:
+                    chunks.append(plain)
+        joined = "\n".join(chunks).strip()
+        return _MULTI_NEWLINE_RE.sub("\n\n", joined) or None
+    return _strip_non_table_html(s)
+
+
+def _strip_non_table_html(s: str) -> str | None:
     s = re.sub(r"(?i)<br\s*/?>", "\n", s)
     s = re.sub(r"(?i)</(p|div|li|tr|h[1-6])>", "\n", s)
     s = _HTML_TAG_RE.sub("", s)
@@ -93,7 +214,7 @@ def clean_html(val: Any) -> str | None:
 
 
 def clean_mfds_xml(val: Any) -> str | None:
-    """식약처 EE/UD/NB/PN XML 문서를 소제목·문단 구조를 살린 평문으로 정제."""
+    """식약처 EE/UD/NB/PN 공식 XML을 정제하되 tagName='table' 표는 nh3 살균 HTML로 보존."""
     s = clean_str(val)
     if not s:
         return None
@@ -111,8 +232,39 @@ def clean_mfds_xml(val: Any) -> str | None:
         if tag in {"SECTION", "ARTICLE"} and title:
             parts.append(title)
         if tag == "PARAGRAPH":
-            raw_p = "".join(elem.itertext())
-            cleaned_p = clean_html(raw_p)
+            tag_name = (elem.attrib.get("tagName") or "").strip().lower()
+            if len(elem) == 0:
+                raw_inner = elem.text or ""
+            else:
+                raw_inner = (elem.text or "") + "".join(
+                    ET.tostring(ch, encoding="unicode") for ch in elem
+                )
+
+            if tag_name == "table":
+                tbl_html = sanitize_mfds_table_html(raw_inner)
+                if tbl_html:
+                    parts.append(tbl_html)
+                    continue
+
+            if "<table" in raw_inner.lower():
+                for chunk in _TABLE_BLOCK_RE.split(raw_inner):
+                    if not chunk or not chunk.strip():
+                        continue
+                    if _TABLE_BLOCK_RE.fullmatch(chunk):
+                        tbl_html = sanitize_mfds_table_html(chunk)
+                        if tbl_html:
+                            parts.append(tbl_html)
+                        else:
+                            cleaned_fallback = clean_html(chunk)
+                            if cleaned_fallback:
+                                parts.append(cleaned_fallback)
+                    else:
+                        cleaned_chunk = clean_html(chunk)
+                        if cleaned_chunk:
+                            parts.append(cleaned_chunk)
+                continue
+
+            cleaned_p = clean_html("".join(elem.itertext()))
             if cleaned_p:
                 parts.append(cleaned_p)
 

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from yak.config import get_settings
-from yak.db import UpsertStats, upsert_records
+from yak.db import UpsertStats, soft_delete_missing, upsert_records
 from yak.ops import etl_run
 from yak.utils import clean_str, parse_bool_yn, parse_date, parse_int
 
@@ -34,6 +34,17 @@ _REQUIRED_HEADERS = (
 )
 
 _FALLBACK_END_DATE = datetime.date(9999, 12, 31)
+
+
+def _detect_csv_encoding(csv_path: Path) -> str:
+    sample = csv_path.read_bytes()[:65536]
+    for enc in ("utf-8-sig", "cp949", "euc-kr"):
+        try:
+            sample.decode(enc)
+            return enc
+        except UnicodeDecodeError:
+            continue
+    raise ValueError(f"CSV 파일 인코딩을 판별할 수 없습니다: {csv_path}")
 
 
 def read_header_columns(title_csv: Path) -> list[str]:
@@ -65,9 +76,10 @@ def iter_kpis_csv_records(
     data_csv: Path,
     title_csv: Path,
 ) -> Iterator[dict[str, Any]]:
-    """KPIS 표준코드 CSV를 스트리밍으로 정제하여 표준 스키마 레코드로 반환."""
+    """KPIS 표준코드 CSV(UTF-8/CP949 자동 감지)를 스트리밍 정제하여 레코드 반환."""
     columns = read_header_columns(title_csv)
     idx = {name: i for i, name in enumerate(columns)}
+    data_enc = _detect_csv_encoding(data_csv)
     date_cache: dict[str, datetime.date | None] = {}
     seen_pks: set[tuple[str, datetime.date]] = set()
 
@@ -78,9 +90,9 @@ def iter_kpis_csv_records(
             date_cache[raw_val] = parse_date(raw_val)
         return date_cache[raw_val]
 
-    with data_csv.open("r", encoding="utf-8-sig", newline="") as f:
+    with data_csv.open("r", encoding=data_enc, newline="") as f:
         reader = csv.reader(f)
-        next(reader, None)  # 첫 줄 스킵 (StdCdListTitle.csv 헤더 기준 적용)
+        next(reader, None)
 
         for row in reader:
             if not row:
@@ -136,6 +148,7 @@ def sync_kpis_standard_codes(
     run_mode: str = "full",
     run_date: str | None = None,
     flush_size: int = 10000,
+    enable_soft_delete: bool = True,
 ) -> UpsertStats:
     raw_dir = get_settings().raw_dir
     data_path = data_csv or (raw_dir / "StdCdList.csv")
@@ -161,8 +174,10 @@ def sync_kpis_standard_codes(
         )
 
         buffer: list[dict[str, Any]] = []
+        active_keys: set[tuple[Any, ...]] = set()
         processed = 0
         for rec in iter_kpis_csv_records(data_path, title_path):
+            active_keys.add((rec["kd_barcode"], rec["apply_start_date"]))
             buffer.append(rec)
             if len(buffer) >= flush_size:
                 ctx.stats.add(
@@ -190,11 +205,18 @@ def sync_kpis_standard_codes(
             )
             buffer.clear()
 
+        ctx.assert_wap_safe(len(active_keys))
+        if enable_soft_delete and active_keys:
+            ctx.stats.deleted = soft_delete_missing(
+                "src", "kpis_standard_codes", pk_columns, active_keys
+            )
+
         elapsed = time.perf_counter() - started
         print(
             f"[kpis_standard_codes] 완료 ({elapsed:.1f}s) | "
             f"fetched={ctx.stats.fetched:,}, ins={ctx.stats.inserted:,}, "
-            f"upd={ctx.stats.updated:,}, unchg={ctx.stats.unchanged:,}"
+            f"upd={ctx.stats.updated:,}, unchg={ctx.stats.unchanged:,}, "
+            f"del={ctx.stats.deleted:,}"
         )
         return ctx.stats
 

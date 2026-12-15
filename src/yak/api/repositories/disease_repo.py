@@ -62,9 +62,10 @@ def search_diseases(
 
 
 def get_disease_info(conn: Connection, disease_code: str) -> dict[str, Any] | None:
-    row = conn.execute(
-        text(
-            """
+    row = (
+        conn.execute(
+            text(
+                """
             SELECT disease_code,
                    MAX(disease_kor_name) AS disease_kor_name,
                    MAX(disease_eng_name) AS disease_eng_name
@@ -73,9 +74,12 @@ def get_disease_info(conn: Connection, disease_code: str) -> dict[str, Any] | No
             GROUP BY disease_code
             LIMIT 1
             """
-        ),
-        {"code": disease_code.strip()},
-    ).mappings().one_or_none()
+            ),
+            {"code": disease_code.strip()},
+        )
+        .mappings()
+        .one_or_none()
+    )
     return dict(row) if row is not None else None
 
 

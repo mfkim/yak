@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS core.drug_sections (
     section_group    VARCHAR(10) NOT NULL,
     section_title    TEXT        NOT NULL,
     content          TEXT        NOT NULL,
+    content_html     TEXT,
     has_renal_info   BOOLEAN     NOT NULL DEFAULT FALSE,
     has_hepatic_info BOOLEAN     NOT NULL DEFAULT FALSE,
     renal_snippet    TEXT,
@@ -33,6 +34,8 @@ CREATE TABLE IF NOT EXISTS core.drug_sections (
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (item_seq, doc_type, section_seq)
 );
+
+ALTER TABLE core.drug_sections ADD COLUMN IF NOT EXISTS content_html TEXT;
 
 COMMENT ON TABLE core.drug_sections IS '식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블';
 

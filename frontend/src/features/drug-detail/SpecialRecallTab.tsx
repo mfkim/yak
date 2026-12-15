@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon,
   CheckCircle2,
-  ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
@@ -58,12 +57,6 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
       active: Boolean(f.subst_possible_type),
       value: f.subst_possible_type ?? "해당 없음",
       tone: "blue",
-    },
-    {
-      label: "RMP(위해성관리계획)",
-      active: f.is_rmp_target,
-      value: f.is_rmp_target ? "RMP 대상 의약품" : "해당 없음",
-      tone: "amber",
     },
     {
       label: "안전상비의약품",
@@ -130,7 +123,6 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
 
   return (
     <div className="space-y-5">
-      {/* 1. 특수의약품 지정 현황 + RMP 요약 */}
       <Card>
         <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <CheckCircle2 className="h-4 w-4 text-brand-600" />
@@ -157,21 +149,8 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
             </div>
           ))}
         </div>
-
-        {f.is_rmp_target && f.rmp_summary && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs">
-            <p className="flex items-center gap-1.5 font-bold text-amber-900">
-              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600" />
-              RMP (위해성관리계획) 요약
-            </p>
-            <p className="mt-1.5 whitespace-pre-line leading-relaxed text-amber-900/90">
-              {f.rmp_summary}
-            </p>
-          </div>
-        )}
       </Card>
 
-      {/* 2. 위해의약품 회수·판매중지 이력 */}
       <Card>
         <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <AlertOctagon className="h-4 w-4 text-rose-600" />

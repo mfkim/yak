@@ -30,7 +30,6 @@ SortOption = Literal[
     "price_asc",
     "price_desc",
     "permit_date_desc",
-    "prod_desc",
 ]
 
 
@@ -54,7 +53,8 @@ def search_drugs(
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
     q: Annotated[
-        str | None, Query(max_length=100, description="품목명·성분명·업체명·코드·질환명")
+        str | None,
+        Query(max_length=100, description="품목명·성분명·업체명·코드·질환명"),
     ] = None,
     mode: Annotated[
         Literal["standard", "smart"],
@@ -64,7 +64,8 @@ def search_drugs(
         str | None, Query(description="전문의약품/일반의약품 (축약: 전문/일반)")
     ] = None,
     is_active_permit: Annotated[
-        bool | None, Query(description="유통 중(true) / 유통 중지(false) / 전체(미지정)")
+        bool | None,
+        Query(description="유통 중(true) / 유통 중지(false) / 전체(미지정)"),
     ] = None,
     pay_type: Annotated[
         str | None, Query(description="급여구분 (급여/비급여/임의불가 등)")
@@ -78,18 +79,21 @@ def search_drugs(
     atc_lvl4: Annotated[
         str | None, Query(max_length=10, description="ATC 4단계 분류코드")
     ] = None,
-    is_bioeq: Annotated[bool | None, Query(description="생물학적동등성 인정 여부")] = None,
-    is_narcotic: Annotated[bool | None, Query(description="마약류·향정신성 여부")] = None,
+    is_bioeq: Annotated[
+        bool | None, Query(description="생물학적동등성 인정 여부")
+    ] = None,
+    is_narcotic: Annotated[
+        bool | None, Query(description="마약류·향정신성 여부")
+    ] = None,
     is_rare_drug: Annotated[bool | None, Query(description="희귀의약품 여부")] = None,
     has_monograph: Annotated[
         bool | None, Query(description="해외 FDA 모노그래프 보유 여부")
     ] = None,
-    is_rmp_target: Annotated[
-        bool | None, Query(description="RMP(위해성관리계획) 대상 여부")
-    ] = None,
     sort: Annotated[SortOption, Query(description="정렬 기준")] = "relevance",
     page: Annotated[int, Query(ge=1, le=500, description="페이지 번호")] = 1,
-    size: Annotated[int, Query(ge=1, le=100, description="페이지당 건수 (최대 100)")] = 20,
+    size: Annotated[
+        int, Query(ge=1, le=100, description="페이지당 건수 (최대 100)")
+    ] = 20,
 ) -> DrugSearchResponse:
     items, facets, pagination, cached = drug_service.search_drugs(
         conn,
@@ -107,7 +111,6 @@ def search_drugs(
         is_narcotic=is_narcotic,
         is_rare_drug=is_rare_drug,
         has_monograph=has_monograph,
-        is_rmp_target=is_rmp_target,
         sort=sort,
         page=page,
         size=size,
@@ -130,7 +133,9 @@ def autocomplete_drugs(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    q: Annotated[str, Query(min_length=2, max_length=60, description="검색어 (최소 2자)")],
+    q: Annotated[
+        str, Query(min_length=2, max_length=60, description="검색어 (최소 2자)")
+    ],
     limit: Annotated[int, Query(ge=1, le=15, description="반환 건수 (최대 15)")] = 10,
     active_only: Annotated[
         bool, Query(description="유통 중(정상 허가) 품목만 우선 반환")
@@ -198,7 +203,9 @@ def get_drug_detail(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
 ) -> ApiResponse[DrugDetailResponse]:
     data, cached = drug_service.get_drug_detail(
         conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
@@ -216,7 +223,9 @@ def get_drug_ident(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
 ) -> ApiResponse[DrugIdentResponse | None]:
     data, cached = drug_service.get_drug_ident(
         conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
@@ -234,7 +243,9 @@ def get_drug_easy_guide(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
 ) -> ApiResponse[DrugEasyGuideResponse | None]:
     data, cached = drug_service.get_drug_easy_guide(
         conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
@@ -252,7 +263,9 @@ def get_drug_ingredients(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    item_seq: Annotated[str, Path(min_length=4, max_length=20, description="품목기준코드")],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
 ) -> ApiResponse[DrugIngredientsResponse]:
     data, cached = drug_service.get_drug_ingredients(
         conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq

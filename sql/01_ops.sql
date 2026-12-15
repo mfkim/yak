@@ -63,7 +63,7 @@ BEGIN
     FOR r IN
         SELECT * FROM (VALUES
             ('etl_run_logs',   'ck_etl_logs_schema',   $c$CHECK (schema_name IN ('ops', 'src', 'core', 'gold'))$c$),
-            ('etl_run_logs',   'ck_etl_logs_mode',     $c$CHECK (run_mode IN ('full', 'daily', 'weekly', 'monthly', 'replay'))$c$),
+            ('etl_run_logs',   'ck_etl_logs_mode',     $c$CHECK (run_mode IN ('full', 'daily', 'weekly', 'monthly', 'external', 'replay'))$c$),
             ('etl_run_logs',   'ck_etl_logs_status',   $c$CHECK (status IN ('RUNNING', 'SUCCESS', 'FAILED', 'ROLLED_BACK'))$c$),
             ('etl_run_logs',   'ck_etl_logs_counts',   $c$CHECK (rows_fetched >= 0 AND rows_inserted >= 0 AND rows_updated >= 0
                                                                  AND rows_unchanged >= 0 AND rows_deleted >= 0

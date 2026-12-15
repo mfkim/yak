@@ -12,12 +12,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import {
-  formatNumber,
-  formatPrice,
-  formatProductionAmount,
-  formatSignedPrice,
-} from "@/lib/format";
+import { formatNumber, formatPrice, formatSignedPrice } from "@/lib/format";
 
 type AltGroup = "same_ingredient" | "same_efficacy";
 type AltSort = NonNullable<DrugAlternativesQuery["sort"]>;
@@ -83,8 +78,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
           }}
           className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
         >
-          <option value="default">추천순 (동일성분·생동 우선)</option>
-          <option value="prod_desc">생산실적 높은순</option>
+          <option value="default">추천순 (동일성분·대조약·생동 우선)</option>
           <option value="price_asc">약가 낮은순 (절감액 최대)</option>
           <option value="price_desc">약가 높은순</option>
           <option value="bioeq_first">대조약·생동성 우선</option>
@@ -92,7 +86,6 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
         </select>
       </div>
 
-      {/* 리뉴얼 드러그인포 동일 2탭: 동일성분 의약품 / 동일약효 의약품 */}
       <div className="mt-4 flex items-center gap-5 border-b border-line">
         {(
           [
@@ -184,7 +177,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
                   to={`/drugs/${alt.alt_item_seq}`}
                   className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <DrugThumb
                       src={alt.alt_item_image}
                       alt={alt.alt_item_name}
@@ -235,22 +228,10 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
                         {alt.alt_is_bioeq && (
                           <Badge variant="emerald">생동성</Badge>
                         )}
-                        {alt.alt_latest_prod_year !== null &&
-                          alt.alt_latest_prod_year !== undefined &&
-                          alt.alt_latest_prod_amount !== null &&
-                          alt.alt_latest_prod_amount !== undefined && (
-                            <Badge variant="slate">
-                              {alt.alt_latest_prod_year} 생산{" "}
-                              {formatProductionAmount(
-                                alt.alt_latest_prod_amount,
-                              )}
-                            </Badge>
-                          )}
                       </div>
                     </div>
                   </div>
 
-                  {/* 우측 약가 + 기준가 대비 절감액 */}
                   <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                     <div className="text-left sm:text-right">
                       <p className="text-sm font-extrabold text-slate-900">

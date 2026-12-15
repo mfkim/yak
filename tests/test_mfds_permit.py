@@ -251,7 +251,11 @@ def test_sync_drugs_list_diff_handles_missing_drift_and_verified_delete(
         "src",
         "mfds_drug_prmsn_list",
         [
-            {"item_seq": "__TEST_P_D1", "item_name": "지연신약", "cancel_status": "정상"},
+            {
+                "item_seq": "__TEST_P_D1",
+                "item_name": "지연신약",
+                "cancel_status": "정상",
+            },
             {
                 "item_seq": "__TEST_P_D2",
                 "item_name": "취하약",
@@ -371,3 +375,39 @@ def test_find_missing_main_ingr_items_filters_recent_zero_ingrs() -> None:
     assert "__TEST_P_M1" in found
     assert "__TEST_P_M2" not in found
     assert "__TEST_P_M3" not in found
+
+
+def test_normalize_mfds_doc_url_rewrites_legacy_pdfdownload() -> None:
+    from yak.utils import normalize_mfds_doc_url
+
+    assert (
+        normalize_mfds_doc_url(
+            "HTTPS://NEDRUG.MFDS.GO.KR/PBP/CMN/PDFDOWNLOAD/200101317/EE"
+        )
+        == "https://nedrug.mfds.go.kr/pbp/cmn/pdf/drb/200101317/EE"
+    )
+    assert (
+        normalize_mfds_doc_url(
+            "http://nedrug.mfds.go.kr/pbp/cmn/pdfDownload/200410090/nb"
+        )
+        == "https://nedrug.mfds.go.kr/pbp/cmn/pdf/drb/200410090/NB"
+    )
+    detail = transform_drug_detail(
+        {
+            "ITEM_SEQ": "200101317",
+            "ITEM_NAME": "테스트품목",
+            "EE_DOC_ID": "HTTPS://NEDRUG.MFDS.GO.KR/PBP/CMN/PDFDOWNLOAD/200101317/EE",
+            "UD_DOC_ID": "HTTPS://NEDRUG.MFDS.GO.KR/PBP/CMN/PDFDOWNLOAD/200101317/UD",
+            "NB_DOC_ID": "HTTPS://NEDRUG.MFDS.GO.KR/PBP/CMN/PDFDOWNLOAD/200101317/NB",
+        }
+    )
+    assert detail is not None
+    assert (
+        detail["ee_doc_url"] == "https://nedrug.mfds.go.kr/pbp/cmn/pdf/drb/200101317/EE"
+    )
+    assert (
+        detail["ud_doc_url"] == "https://nedrug.mfds.go.kr/pbp/cmn/pdf/drb/200101317/UD"
+    )
+    assert (
+        detail["nb_doc_url"] == "https://nedrug.mfds.go.kr/pbp/cmn/pdf/drb/200101317/NB"
+    )

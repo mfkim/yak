@@ -267,6 +267,8 @@ def test_link_drug_diseases_blocks_generic_ulcer_and_pathogen_false_positives() 
         )
     }
     assert {"J101", "J111", "J189"} <= flu_codes
+
+
 def test_link_drug_diseases_blocks_comma_modifiers_and_matches_dyslipidemia() -> None:
     trie = build_disease_trie(
         [
@@ -350,3 +352,116 @@ def test_link_drug_diseases_blocks_comma_modifiers_and_matches_dyslipidemia() ->
     }
     assert {"E780", "E7800", "E782", "E785", "I64"} <= matched
     assert matched.isdisjoint({"E002", "F252", "A319", "N951", "L6382", "T120"})
+
+
+def test_mfds_xml_table_sanitization_and_compound_disease_guards() -> None:
+    from yak.utils import clean_mfds_xml
+
+    raw_xml = (
+        '<DOC><SECTION title="1. 경고">'
+        '<PARAGRAPH tagName="p"><![CDATA[표 1. 연령대별 위험도]]></PARAGRAPH>'
+        '<PARAGRAPH tagName="table"><![CDATA[<tbody>'
+        "<tr><td><p>연령대</p></td><td><p>비고<script>alert(1)</script></p></td></tr>"
+        "<tr><td><p>&lt;18</p></td><td><p>신장애(CrCl &lt; 30) 주의</p></td></tr>"
+        "</tbody>]]></PARAGRAPH>"
+        "</SECTION></DOC>"
+    )
+    cleaned_doc = clean_mfds_xml(raw_xml)
+    assert cleaned_doc is not None
+    assert "<table><tbody>" in cleaned_doc
+    assert "<script>" not in cleaned_doc and "alert(1)" not in cleaned_doc
+
+    upsert_records(
+        "src",
+        "mfds_drugs",
+        [
+            {
+                "item_seq": "__TEST_C_003",
+                "item_name": "테스트표보존정",
+                "nb_doc_text": cleaned_doc,
+            }
+        ],
+        ["item_seq"],
+    )
+    sync_parsed_mfds_text(item_seqs=["__TEST_C_003"], run_mode="daily")
+    with get_engine().connect() as conn:
+        sec = (
+            conn.execute(
+                text(
+                    "SELECT content, content_html, has_renal_info "
+                    "FROM gold.v_drug_sections WHERE item_seq = '__TEST_C_003'"
+                )
+            )
+            .mappings()
+            .one()
+        )
+        organ = (
+            conn.execute(
+                text(
+                    "SELECT renal_snippet FROM gold.v_drug_organ_dosing "
+                    "WHERE item_seq = '__TEST_C_003'"
+                )
+            )
+            .mappings()
+            .one()
+        )
+    assert sec["content_html"] is not None and "<table>" in sec["content_html"]
+    assert "연령대 | 비고" in sec["content"]
+    assert sec["has_renal_info"] is True and "CrCl < 30" in organ["renal_snippet"]
+
+    trie = build_disease_trie(
+        [
+            {
+                "disease_code": "E66",
+                "disease_kor_name": "비만",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "R60",
+                "disease_kor_name": "수종",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "B00",
+                "disease_kor_name": "포진",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "A16",
+                "disease_kor_name": "결핵",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "E780",
+                "disease_kor_name": "순수 고콜레스테롤혈증",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "E7800",
+                "disease_kor_name": "가족성 고콜레스테롤혈증",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+            {
+                "disease_code": "J30",
+                "disease_kor_name": "비염",
+                "synonyms_kor": None,
+                "complete_flag": "Y",
+            },
+        ]
+    )
+    fp_codes = {
+        r["disease_code"]
+        for r in match_diseases_in_text(
+            "__UNIT_BOUNDARY",
+            "비만세포 안정화, 비만성 간질성 변화, 다발성 골수종, 세포진 검사, "
+            "비결핵 항산균 및 항결핵제 병용, 비가족형 고콜레스테롤혈증, 알레르기비염",
+            trie,
+        )
+    }
+    assert fp_codes == {"E780", "J30"}

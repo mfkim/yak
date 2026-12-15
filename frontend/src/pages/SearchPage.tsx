@@ -24,7 +24,6 @@ type StatusTab = "active" | "inactive" | "all";
 
 const SORT_OPTIONS: ReadonlyArray<{ value: SortKey; label: string }> = [
   { value: "relevance", label: "정확도순" },
-  { value: "prod_desc", label: "생산실적순" },
   { value: "name_asc", label: "제품명 오름차순" },
   { value: "name_desc", label: "제품명 내림차순" },
   { value: "price_asc", label: "약가 낮은순" },
@@ -74,7 +73,6 @@ export function SearchPage() {
   const hasRecall = searchParams.get("recall") === "1";
   const isRare = searchParams.get("rare") === "1";
   const isNarcotic = searchParams.get("narcotic") === "1";
-  const isRmp = searchParams.get("rmp") === "1";
 
   const flagValues: Record<SearchFlagKey, boolean> = {
     bioeq: isBioeq,
@@ -83,7 +81,6 @@ export function SearchPage() {
     recall: hasRecall,
     rare: isRare,
     narcotic: isNarcotic,
-    rmp: isRmp,
   };
 
   const apiParams: DrugSearchQuery = {
@@ -100,7 +97,6 @@ export function SearchPage() {
     has_active_recall: hasRecall ? true : undefined,
     is_rare_drug: isRare ? true : undefined,
     is_narcotic: isNarcotic ? true : undefined,
-    is_rmp_target: isRmp ? true : undefined,
     sort,
     page,
     size,
@@ -172,7 +168,6 @@ export function SearchPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
-      {/* 1. 상단 필터 바 (리뉴얼 드러그인포 스타일) */}
       <section className="rounded-2xl border border-line bg-white p-3.5 shadow-2xs sm:p-4">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5">
           <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
@@ -234,7 +229,7 @@ export function SearchPage() {
               onChange={(event) =>
                 updateParams({ atc_lvl4: event.target.value || null })
               }
-              placeholder="N05CC"
+              placeholder="C10AA"
               aria-label="ATC 4단계 코드"
               className="h-9 w-28 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
             />
@@ -260,7 +255,6 @@ export function SearchPage() {
           </div>
         </div>
 
-        {/* 임상/안전 빠른 필터 칩 */}
         <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-3">
           <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
             <SlidersHorizontal className="h-3 w-3" />
@@ -288,7 +282,6 @@ export function SearchPage() {
         </div>
       </section>
 
-      {/* 스마트 검색 활성 안내 */}
       {mode === "smart" && q.trim() && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-4 py-2.5 text-xs text-brand-800">
           <span className="inline-flex items-center gap-1.5 font-medium">
@@ -306,12 +299,10 @@ export function SearchPage() {
         </div>
       )}
 
-      {/* 9/13자리 코드 자동 역조회 하이라이트 */}
       <div className="mt-5">
         <CodeLookupBanner code={q} />
       </div>
 
-      {/* 2. 유통 중 / 유통 중지 Facet 탭 (리뉴얼 드러그인포 언더라인 탭) */}
       <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line">
         <div role="tablist" aria-label="유통 상태 분류" className="flex items-center gap-5">
           {(
@@ -371,7 +362,6 @@ export function SearchPage() {
         </p>
       </div>
 
-      {/* 트레이 한도 안내 토스트 */}
       {trayNotice && (
         <div className="mt-3 flex items-center justify-between rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-medium text-amber-900">
           <span>{trayNotice}</span>
@@ -385,7 +375,6 @@ export function SearchPage() {
         </div>
       )}
 
-      {/* 3. 검색 결과 본문 */}
       <div className="mt-4">
         {searchQuery.isError ? (
           <ErrorBanner
@@ -468,7 +457,6 @@ export function SearchPage() {
         )}
       </div>
 
-      {/* 4. 페이지네이션 + 페이지당 건수 선택 */}
       {pagination && pagination.total > 0 && (
         <div className="mt-6 flex flex-col items-center justify-between gap-3 sm:flex-row">
           <p className="text-xs text-slate-500">
@@ -501,7 +489,6 @@ export function SearchPage() {
         </div>
       )}
 
-      {/* 5. 하단 검색 안내 박스 (리뉴얼 드러그인포 동일 스타일) */}
       <aside className="mt-8 rounded-2xl border border-line bg-slate-50/90 p-5 text-xs leading-relaxed text-slate-500">
         <p className="flex items-center gap-1.5 font-semibold text-slate-700">
           <Info className="h-4 w-4 text-slate-400" />

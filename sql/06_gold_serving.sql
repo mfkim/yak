@@ -1,5 +1,5 @@
 -- =============================================================================
--- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 5 + 서빙 뷰 21)
+-- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 5 + 서빙 뷰 18)
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+ (pg_trgm 확장 필수)
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/06_gold_serving.sql
@@ -19,7 +19,7 @@ SET LOCAL lock_timeout = '10s';
 SET LOCAL work_mem = '128MB';
 
 -- -----------------------------------------------------------------------------
--- [CLEANUP] 역의존 순서로 기존 Gold 오브젝트 정리 (CASCADE 미사용)
+-- [CLEANUP] 역의존 순서로 기존 Gold 오브젝트 정리 (제거된 nedrug/atc 뷰 포함)
 -- -----------------------------------------------------------------------------
 DROP MATERIALIZED VIEW IF EXISTS
     gold.mv_drug_flags__next,
@@ -34,6 +34,10 @@ DROP MATERIALIZED VIEW IF EXISTS
     gold.mv_drug_code_packages__old;
 
 DROP VIEW IF EXISTS
+    gold.v_atc_hierarchy,
+    gold.v_drug_nedrug_docs,
+    gold.v_drug_production,
+    gold.v_drug_change_history,
     gold.v_drug_detail,
     gold.v_drug_master,
     gold.v_drug_easy_guide,
@@ -51,10 +55,7 @@ DROP VIEW IF EXISTS
     gold.v_drug_ingredients,
     gold.v_drug_materials,
     gold.v_drug_diseases,
-    gold.v_drug_monographs,
-    gold.v_drug_nedrug_docs,
-    gold.v_drug_production,
-    gold.v_drug_change_history;
+    gold.v_drug_monographs;
 
 DROP MATERIALIZED VIEW IF EXISTS
     gold.mv_drug_code_packages,
@@ -270,7 +271,7 @@ ORDER BY
     combo_key ASC;
 
 -- =============================================================================
--- [PART 2] 고속 Materialized View 4종 + 운영 인덱스 + ANALYZE
+-- [PART 2] 고속 Materialized View + 운영 인덱스 + ANALYZE
 -- =============================================================================
 
 -- [2-1] gold.mv_drug_master : 품목 통합 마스터 마트 (1행 = 1품목 item_seq)
@@ -348,7 +349,7 @@ ingr_agg AS (
 atc_by_edi AS (
     SELECT DISTINCT ON (edi_code)
            edi_code,
-           atc_code,
+           UPPER(BTRIM(atc_code)) AS atc_code,
            atc_name
     FROM src.hira_atc_master
     WHERE NOT is_deleted
@@ -356,18 +357,18 @@ atc_by_edi AS (
       AND NULLIF(BTRIM(atc_code), '') IS NOT NULL
     ORDER BY edi_code,
              LENGTH(BTRIM(atc_code)) DESC,
-             atc_code ASC,
+             UPPER(BTRIM(atc_code)) ASC,
              atc_name ASC NULLS LAST
 ),
 atc_dict AS (
-    SELECT DISTINCT ON (atc_code)
-           atc_code,
+    SELECT DISTINCT ON (UPPER(BTRIM(atc_code)))
+           UPPER(BTRIM(atc_code)) AS atc_code,
            atc_name
     FROM src.hira_atc_master
     WHERE NOT is_deleted
       AND NULLIF(BTRIM(atc_code), '') IS NOT NULL
       AND NULLIF(BTRIM(atc_name), '') IS NOT NULL
-    ORDER BY atc_code,
+    ORDER BY UPPER(BTRIM(atc_code)),
              atc_name ASC
 ),
 prmsn_1to1 AS (
@@ -449,19 +450,6 @@ dur_agg AS (
            BOOL_OR(dur_type = 'split')                               AS has_dur_split
     FROM gold.v_dur_rules_all
     WHERE item_seq IS NOT NULL
-    GROUP BY item_seq
-),
-nedrug_prod_agg AS (
-    SELECT item_seq,
-           (ARRAY_AGG(prod_year ORDER BY prod_year DESC))[1]::SMALLINT          AS latest_prod_year,
-           (ARRAY_AGG(prod_amount_thousand ORDER BY prod_year DESC))[1]::BIGINT AS latest_prod_amount,
-           ROUND(AVG(prod_amount_thousand) FILTER (
-               WHERE prod_year >= EXTRACT(YEAR FROM CURRENT_DATE)::INTEGER - 3
-           ))::BIGINT                                                           AS avg_3y_prod_amount,
-           COUNT(*)::INTEGER                                                    AS prod_year_count
-    FROM src.nedrug_production_records
-    WHERE NOT is_deleted
-      AND item_seq IS NOT NULL
     GROUP BY item_seq
 )
 SELECT m.item_seq,
@@ -549,14 +537,11 @@ SELECT m.item_seq,
        COALESCE(ingr.form_name, ident.dosage_form_name)            AS form_name,
        ingr.hira_ingr_summary,
 
-       -- WHO ATC 코드
-       COALESCE(
-           atc_edi.atc_code,
-           CASE WHEN BTRIM(m.atc_code) = '' THEN NULL ELSE m.atc_code END
-       )                                                           AS atc_code,
+       -- 심평원 · 식약처 공공데이터 기반 ATC 코드 (대문자·공백 정규화)
+       NULLIF(UPPER(BTRIM(COALESCE(atc_edi.atc_code, m.atc_code))), '') AS atc_code,
        CASE
            WHEN LENGTH(BTRIM(COALESCE(atc_edi.atc_code, m.atc_code))) >= 5
-               THEN LEFT(BTRIM(COALESCE(atc_edi.atc_code, m.atc_code)), 5)
+               THEN UPPER(LEFT(BTRIM(COALESCE(atc_edi.atc_code, m.atc_code)), 5))
        END                                                         AS atc_lvl4,
        COALESCE(atc_edi.atc_name, atc_d.atc_name)                  AS atc_name,
 
@@ -605,25 +590,34 @@ SELECT m.item_seq,
        COALESCE(dur.has_dur_efficacy_dup, FALSE)                   AS has_dur_efficacy_dup,
        COALESCE(dur.has_dur_split, FALSE)                          AS has_dur_split,
 
-       -- 의약품안전나라 생산실적 집계 (검색·대체약 랭킹 가중치)
-       np.latest_prod_year,
-       np.latest_prod_amount,
-       np.avg_3y_prod_amount,
-       COALESCE(np.prod_year_count, 0)                             AS prod_year_count,
-       ROUND(LN(1 + COALESCE(np.latest_prod_amount, 0)::NUMERIC), 4)::DOUBLE PRECISION AS prod_rank_score
+       -- 공공데이터 기반 공정 임상·유통 랭킹 점수 (국산·수입 오리지널 차별 없음)
+       (
+           CASE WHEN m.cancel_status = '정상' THEN 10.0 ELSE 0.0 END
+           + CASE rep.pay_type
+                 WHEN '급여' THEN 5.0
+                 WHEN '보훈급여' THEN 4.0
+                 WHEN '비급여' THEN 2.0
+                 ELSE 0.0
+             END
+           + CASE WHEN comp.item_seq IS NOT NULL THEN 4.0 ELSE 0.0 END
+           + CASE WHEN bioeq.item_seq IS NOT NULL THEN 2.5 ELSE 0.0 END
+           + CASE WHEN NULLIF(BTRIM(rep.subst_possible_type), '') IS NOT NULL THEN 1.5 ELSE 0.0 END
+           + CASE WHEN ident.item_seq IS NOT NULL THEN 1.5 ELSE 0.0 END
+           + CASE WHEN guide.item_seq IS NOT NULL THEN 1.0 ELSE 0.0 END
+           + CASE WHEN COALESCE(pkg.barcode_count, 0) > 0 THEN 1.0 ELSE 0.0 END
+       )::DOUBLE PRECISION                                         AS rank_score
 FROM src.mfds_drugs m
 LEFT JOIN prmsn_1to1 pl      ON pl.item_seq      = m.item_seq
 LEFT JOIN rep_edi rep        ON rep.item_seq     = m.item_seq
 LEFT JOIN pkg_cnt pkg        ON pkg.item_seq     = m.item_seq
 LEFT JOIN ingr_agg ingr      ON ingr.ingr_code   = rep.ingr_code
 LEFT JOIN atc_by_edi atc_edi ON atc_edi.edi_code = rep.edi_code
-LEFT JOIN atc_dict atc_d     ON atc_d.atc_code   = BTRIM(COALESCE(atc_edi.atc_code, m.atc_code))
+LEFT JOIN atc_dict atc_d     ON atc_d.atc_code   = UPPER(BTRIM(COALESCE(atc_edi.atc_code, m.atc_code)))
 LEFT JOIN ident_1to1 ident   ON ident.item_seq   = m.item_seq
 LEFT JOIN guide_1to1 guide   ON guide.item_seq   = m.item_seq
 LEFT JOIN bioeq_1to1 bioeq   ON bioeq.item_seq   = m.item_seq
 LEFT JOIN comp_1to1 comp     ON comp.item_seq    = m.item_seq
 LEFT JOIN dur_agg dur        ON dur.item_seq     = m.item_seq
-LEFT JOIN nedrug_prod_agg np ON np.item_seq      = m.item_seq
 WHERE NOT m.is_deleted
   AND m.item_seq IS NOT NULL;
 
@@ -641,8 +635,8 @@ CREATE INDEX idx_gold_mv_drug_master_atc_lvl4
     ON gold.mv_drug_master (atc_lvl4, is_active_permit) WHERE atc_lvl4 IS NOT NULL;
 CREATE INDEX idx_gold_mv_drug_master_active
     ON gold.mv_drug_master (permit_date DESC NULLS LAST, item_seq) WHERE is_active_permit;
-CREATE INDEX idx_gold_mv_drug_master_prod_rank
-    ON gold.mv_drug_master (prod_rank_score DESC, item_seq) WHERE latest_prod_amount IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_rank
+    ON gold.mv_drug_master (rank_score DESC, item_seq) WHERE is_active_permit;
 CREATE INDEX idx_gold_mv_drug_master_kfdc_class
     ON gold.mv_drug_master (kfdc_class_no) WHERE kfdc_class_no IS NOT NULL;
 CREATE INDEX idx_gold_mv_drug_master_meft_div
@@ -906,51 +900,26 @@ monograph_agg AS (
     FROM core.drug_monograph_links
     WHERE item_seq IS NOT NULL
     GROUP BY item_seq
-),
-nedrug_enrich_1to1 AS (
-    SELECT item_seq,
-           COALESCE(is_rmp_target, FALSE)  AS is_rmp_target,
-           COALESCE(has_html_table, FALSE) AS has_nedrug_html_table,
-           (status = 'OK')                 AS has_nedrug_enrichment
-    FROM src.nedrug_item_enrichment
-    WHERE NOT is_deleted
-      AND item_seq IS NOT NULL
-),
-nedrug_chg_agg AS (
-    SELECT item_seq,
-           COUNT(*)::INTEGER AS nedrug_change_count,
-           MAX(change_date)  AS latest_nedrug_change_date
-    FROM src.nedrug_change_history
-    WHERE NOT is_deleted
-      AND item_seq IS NOT NULL
-    GROUP BY item_seq
 )
 SELECT m.item_seq,
-       COALESCE(r.recall_count, 0)           AS recall_count,
-       COALESCE(r.has_active_recall, FALSE)  AS has_active_recall,
+       COALESCE(r.recall_count, 0)               AS recall_count,
+       COALESCE(r.has_active_recall, FALSE)      AS has_active_recall,
        r.latest_recall_date,
-       COALESCE(o.has_renal_info, FALSE)     AS has_renal_info,
-       COALESCE(o.has_hepatic_info, FALSE)   AS has_hepatic_info,
-       COALESCE(i.parsed_main_ingr_count, 0) AS parsed_main_ingr_count,
-       COALESCE(i.additive_count, 0)         AS additive_count,
-       COALESCE(c.dur_combo_count, 0)        AS dur_combo_count,
-       COALESCE(d.disease_link_count, 0)     AS disease_link_count,
+       COALESCE(o.has_renal_info, FALSE)         AS has_renal_info,
+       COALESCE(o.has_hepatic_info, FALSE)       AS has_hepatic_info,
+       COALESCE(i.parsed_main_ingr_count, 0)     AS parsed_main_ingr_count,
+       COALESCE(i.additive_count, 0)             AS additive_count,
+       COALESCE(c.dur_combo_count, 0)            AS dur_combo_count,
+       COALESCE(d.disease_link_count, 0)         AS disease_link_count,
        COALESCE(mg.monograph_count, 0)           AS monograph_count,
-       (COALESCE(mg.monograph_count, 0) > 0)     AS has_monograph,
-       COALESCE(ne.is_rmp_target, FALSE)         AS is_rmp_target,
-       COALESCE(ne.has_nedrug_html_table, FALSE) AS has_nedrug_html_table,
-       COALESCE(ne.has_nedrug_enrichment, FALSE) AS has_nedrug_enrichment,
-       COALESCE(nc.nedrug_change_count, 0)       AS nedrug_change_count,
-       nc.latest_nedrug_change_date
+       (COALESCE(mg.monograph_count, 0) > 0)     AS has_monograph
 FROM src.mfds_drugs m
 LEFT JOIN recall_agg r     ON r.item_seq  = m.item_seq
 LEFT JOIN organ_agg o      ON o.item_seq  = m.item_seq
 LEFT JOIN ingr_agg i       ON i.item_seq  = m.item_seq
 LEFT JOIN combo_agg c      ON c.item_seq  = m.item_seq
 LEFT JOIN disease_agg d    ON d.item_seq  = m.item_seq
-LEFT JOIN monograph_agg mg      ON mg.item_seq = m.item_seq
-LEFT JOIN nedrug_enrich_1to1 ne ON ne.item_seq = m.item_seq
-LEFT JOIN nedrug_chg_agg nc     ON nc.item_seq = m.item_seq
+LEFT JOIN monograph_agg mg ON mg.item_seq = m.item_seq
 WHERE NOT m.is_deleted
   AND m.item_seq IS NOT NULL;
 
@@ -960,13 +929,11 @@ CREATE INDEX idx_gold_mv_drug_flags_active_recall
     ON gold.mv_drug_flags (item_seq) WHERE has_active_recall;
 CREATE INDEX idx_gold_mv_drug_flags_monograph
     ON gold.mv_drug_flags (item_seq) WHERE has_monograph;
-CREATE INDEX idx_gold_mv_drug_flags_rmp
-    ON gold.mv_drug_flags (item_seq) WHERE is_rmp_target;
 
 ANALYZE gold.mv_drug_flags;
 
 -- =============================================================================
--- [PART 3] FastAPI 서빙 뷰 (21종)
+-- [PART 3] FastAPI 서빙 뷰 (18종)
 -- =============================================================================
 
 -- [3-1] gold.v_drug_master : 검색·목록·필터용 통합 마스터 서빙 뷰
@@ -1054,18 +1021,9 @@ SELECT m.item_seq,
        COALESCE(f.additive_count, 0)         AS additive_count,
        COALESCE(f.dur_combo_count, 0)        AS dur_combo_count,
        COALESCE(f.disease_link_count, 0)     AS disease_link_count,
-       COALESCE(f.monograph_count, 0)            AS monograph_count,
-       COALESCE(f.has_monograph, FALSE)          AS has_monograph,
-       m.latest_prod_year,
-       m.latest_prod_amount,
-       m.avg_3y_prod_amount,
-       m.prod_year_count,
-       m.prod_rank_score,
-       COALESCE(f.is_rmp_target, FALSE)          AS is_rmp_target,
-       COALESCE(f.has_nedrug_html_table, FALSE)  AS has_nedrug_html_table,
-       COALESCE(f.has_nedrug_enrichment, FALSE)  AS has_nedrug_enrichment,
-       COALESCE(f.nedrug_change_count, 0)        AS nedrug_change_count,
-       f.latest_nedrug_change_date
+       COALESCE(f.monograph_count, 0)        AS monograph_count,
+       COALESCE(f.has_monograph, FALSE)      AS has_monograph,
+       m.rank_score
 FROM gold.mv_drug_master m
 LEFT JOIN gold.mv_drug_flags f ON f.item_seq = m.item_seq;
 
@@ -1160,21 +1118,7 @@ SELECT vm.item_seq,
        vm.disease_link_count,
        vm.monograph_count,
        vm.has_monograph,
-       vm.latest_prod_year,
-       vm.latest_prod_amount,
-       vm.avg_3y_prod_amount,
-       vm.prod_year_count,
-       vm.prod_rank_score,
-       vm.is_rmp_target,
-       vm.has_nedrug_html_table,
-       vm.has_nedrug_enrichment,
-       vm.nedrug_change_count,
-       vm.latest_nedrug_change_date,
-       ne.rmp_summary,
-       ne.unit_weight_text,
-       ne.pack_detail_text,
-       ne.eguide_video_url,
-       ne.insert_pdf_url
+       vm.rank_score
 FROM gold.v_drug_master vm
 JOIN src.mfds_drugs d
   ON d.item_seq = vm.item_seq
@@ -1202,10 +1146,7 @@ LEFT JOIN LATERAL (
     WHERE c0.item_seq = vm.item_seq AND NOT c0.is_deleted
     ORDER BY c0.notice_date DESC NULLS LAST, c0.comp_drug_type ASC NULLS LAST
     LIMIT 1
-) comp ON TRUE
-LEFT JOIN src.nedrug_item_enrichment ne
-  ON ne.item_seq = vm.item_seq
- AND NOT ne.is_deleted;
+) comp ON TRUE;
 
 -- [3-3] gold.v_drug_easy_guide : 환자용 쉬운 복약안내 e약은요 전용 뷰
 CREATE VIEW gold.v_drug_easy_guide AS
@@ -1341,9 +1282,7 @@ SELECT base.item_seq           AS source_item_seq,
        base.max_price          AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary   AS alt_hira_ingr_summary,
-       alt.latest_prod_year    AS alt_latest_prod_year,
-       alt.latest_prod_amount  AS alt_latest_prod_amount,
-       alt.prod_rank_score     AS alt_prod_rank_score
+       alt.rank_score          AS alt_rank_score
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.ingr_code IS NOT NULL
@@ -1372,9 +1311,7 @@ SELECT base.item_seq                AS source_item_seq,
        base.max_price               AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary        AS alt_hira_ingr_summary,
-       alt.latest_prod_year    AS alt_latest_prod_year,
-       alt.latest_prod_amount  AS alt_latest_prod_amount,
-       alt.prod_rank_score     AS alt_prod_rank_score
+       alt.rank_score               AS alt_rank_score
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.ingr_base_code IS NOT NULL
@@ -1404,13 +1341,11 @@ SELECT base.item_seq          AS source_item_seq,
        base.max_price         AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary  AS alt_hira_ingr_summary,
-       alt.latest_prod_year    AS alt_latest_prod_year,
-       alt.latest_prod_amount  AS alt_latest_prod_amount,
-       alt.prod_rank_score     AS alt_prod_rank_score
+       alt.rank_score         AS alt_rank_score
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.atc_code IS NOT NULL
- AND LENGTH(BTRIM(base.atc_code)) = 7
+ AND LENGTH(base.atc_code) = 7
  AND alt.atc_code = base.atc_code
  AND (base.ingr_code IS NULL OR alt.ingr_code IS NULL OR alt.ingr_code <> base.ingr_code)
  AND (base.ingr_base_code IS NULL OR alt.ingr_base_code IS NULL OR alt.ingr_base_code <> base.ingr_base_code)
@@ -1438,9 +1373,7 @@ SELECT base.item_seq              AS source_item_seq,
        base.max_price              AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary      AS alt_hira_ingr_summary,
-       alt.latest_prod_year    AS alt_latest_prod_year,
-       alt.latest_prod_amount  AS alt_latest_prod_amount,
-       alt.prod_rank_score     AS alt_prod_rank_score
+       alt.rank_score             AS alt_rank_score
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.atc_lvl4 IS NOT NULL
@@ -1448,7 +1381,7 @@ JOIN gold.mv_drug_master alt
  AND alt.atc_lvl4 = base.atc_lvl4
  AND NOT (
      base.atc_code IS NOT NULL
-     AND LENGTH(BTRIM(base.atc_code)) = 7
+     AND LENGTH(base.atc_code) = 7
      AND alt.atc_code = base.atc_code
  )
  AND (base.ingr_code IS NULL OR alt.ingr_code IS NULL OR alt.ingr_code <> base.ingr_code)
@@ -1474,6 +1407,7 @@ WHERE NOT is_deleted
 -- [3-13] gold.v_drug_sections : 허가사항 구조화 섹션 뷰
 CREATE VIEW gold.v_drug_sections AS
 SELECT item_seq, doc_type, section_seq, section_code, section_group, section_title, content,
+       content_html,
        COALESCE(has_renal_info, FALSE)   AS has_renal_info,
        COALESCE(has_hepatic_info, FALSE) AS has_hepatic_info
 FROM core.drug_sections;
@@ -1540,82 +1474,5 @@ LEFT JOIN LATERAL (
              s0.model_name DESC NULLS LAST
     LIMIT 1
 ) s ON TRUE;
-
-
--- [3-19] gold.v_drug_nedrug_docs : 의약품안전나라 살균 허가원문 HTML(표 보존) 뷰
-CREATE VIEW gold.v_drug_nedrug_docs AS
-SELECT item_seq,
-       ee_html,
-       ud_html,
-       nb_html,
-       COALESCE(has_html_table, FALSE) AS has_html_table,
-       unit_weight_text,
-       pack_detail_text,
-       eguide_video_url,
-       insert_pdf_url,
-       source_url,
-       last_checked_at
-FROM src.nedrug_item_enrichment
-WHERE NOT is_deleted
-  AND status = 'OK';
-
--- [3-20] gold.v_drug_production : 연도별 완제의약품 생산실적 시계열 뷰 (단위: 천원)
-CREATE VIEW gold.v_drug_production AS
-SELECT item_seq,
-       prod_year,
-       prod_amount_thousand,
-       source_channel
-FROM src.nedrug_production_records
-WHERE NOT is_deleted
-  AND item_seq IS NOT NULL;
-
--- [3-21] gold.v_drug_change_history : 품목별·문서별 허가 변경이력 타임라인 뷰
-CREATE VIEW gold.v_drug_change_history AS
-SELECT change_key,
-       item_seq,
-       doc_scope,
-       change_date,
-       change_date_raw,
-       change_type,
-       change_summary,
-       detail_url
-FROM src.nedrug_change_history
-WHERE NOT is_deleted
-  AND item_seq IS NOT NULL;
-
-
--- [3-22] gold.v_atc_hierarchy : WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 NLM RxClass + 5단계 HIRA)
-CREATE OR REPLACE VIEW gold.v_atc_hierarchy AS
-SELECT
-    atc_code::VARCHAR(20) AS atc_code,
-    atc_level,
-    parent_code::VARCHAR(20) AS parent_code,
-    atc_name_en,
-    atc_name_ko,
-    source_system
-FROM src.ext_atc_classes
-WHERE NOT is_deleted
-
-UNION ALL
-
-SELECT
-    lvl5.atc_code,
-    5::SMALLINT AS atc_level,
-    lvl5.parent_code,
-    lvl5.atc_name_en,
-    NULL::TEXT AS atc_name_ko,
-    'HIRA_ATC'::VARCHAR(30) AS source_system
-FROM (
-    SELECT DISTINCT ON (atc_code)
-        atc_code,
-        atc_lvl4::VARCHAR(20) AS parent_code,
-        atc_name AS atc_name_en
-    FROM src.hira_atc_master
-    WHERE NOT is_deleted
-      AND LENGTH(atc_code) = 7
-      AND atc_name IS NOT NULL
-      AND BTRIM(atc_name) <> ''
-    ORDER BY atc_code, edi_code
-) AS lvl5;
 
 COMMIT;

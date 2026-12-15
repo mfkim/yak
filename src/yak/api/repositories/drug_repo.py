@@ -14,9 +14,7 @@ _MASTER_CARD_COLS = (
     "m.has_pill_ident, m.has_easy_guide, m.is_bioeq, m.is_comp_drug, "
     "m.is_rare_drug, m.is_narcotic, m.has_dur_pregnancy, m.has_active_recall, "
     "m.has_renal_info, m.has_hepatic_info, m.has_monograph, "
-    "m.dur_rule_count, m.dur_combo_count, "
-    "m.latest_prod_year, m.latest_prod_amount, "
-    "m.prod_rank_score, m.is_rmp_target"
+    "m.dur_rule_count, m.dur_combo_count, m.rank_score"
 )
 
 _DETAIL_COLS = (
@@ -42,13 +40,7 @@ _DETAIL_COLS = (
     "d.recall_count, d.has_active_recall, d.latest_recall_date, "
     "d.has_renal_info, d.has_hepatic_info, d.parsed_main_ingr_count, "
     "d.additive_count, d.dur_combo_count, d.disease_link_count, "
-    "d.monograph_count, d.has_monograph, "
-    "d.latest_prod_year, d.latest_prod_amount, d.avg_3y_prod_amount, "
-    "d.prod_year_count, d.prod_rank_score, "
-    "d.is_rmp_target, d.has_nedrug_html_table, d.has_nedrug_enrichment, "
-    "d.nedrug_change_count, d.latest_nedrug_change_date, "
-    "d.rmp_summary, d.unit_weight_text, d.pack_detail_text, "
-    "d.eguide_video_url, d.insert_pdf_url"
+    "d.monograph_count, d.has_monograph, d.rank_score"
 )
 
 _ETC_OTC_ALIASES = {
@@ -102,7 +94,6 @@ def _find_smart_disease_item_seqs(
 
     if q_clean.isascii():
         code_upper = q_clean.upper()
-        # B-tree 범위 조건으로 disease_code 접두사 검색 (ILIKE Seq Scan 회피)
         if len(code_upper) >= 2 and code_upper[0].isalpha() and code_upper[1].isdigit():
             params["code_lo"] = code_upper
             params["code_hi"] = code_upper[:-1] + chr(ord(code_upper[-1]) + 1)
@@ -141,7 +132,6 @@ def search_drugs(
     is_narcotic: bool | None,
     is_rare_drug: bool | None,
     has_monograph: bool | None,
-    is_rmp_target: bool | None = None,
     sort: str,
     page: int,
     size: int,
@@ -158,7 +148,6 @@ def search_drugs(
         params["q_prefix"] = f"{escaped}%"
         params["q_like"] = f"%{escaped}%"
 
-        # mv_drug_master의 6개 GIN(gin_trgm_ops) 인덱스 + PK/EDI B-tree 인덱스 활용
         standard_cond = (
             "(m.item_seq = :q_exact "
             "OR m.edi_code = :q_exact "
@@ -204,7 +193,6 @@ def search_drugs(
 
     if pay_type and pay_type.strip():
         pt = pay_type.strip()
-        # 실데이터 기준: 비급여 품목은 pay_type IS NULL
         if pt == "비급여":
             base_clauses.append("(m.pay_type IS NULL OR BTRIM(m.pay_type) = '')")
         else:
@@ -239,19 +227,13 @@ def search_drugs(
         base_clauses.append("m.has_monograph = :has_monograph")
         params["has_monograph"] = has_monograph
 
-    if is_rmp_target is not None:
-        base_clauses.append("m.is_rmp_target = :is_rmp_target")
-        params["is_rmp_target"] = is_rmp_target
-
     facet_where = ("WHERE " + " AND ".join(base_clauses)) if base_clauses else ""
 
-    # 1) 유통 중 / 유통 중지 Facet 집계 (is_active_permit 탭 필터 미적용 기준)
     facet_sql = (
         "SELECT "
         "  COUNT(*) FILTER (WHERE m.is_active_permit) AS active_permit, "
         "  COUNT(*) FILTER (WHERE NOT m.is_active_permit) AS inactive_permit "
-        "FROM gold.v_drug_master m "
-        + facet_where
+        "FROM gold.v_drug_master m " + facet_where
     )
     facet_row = conn.execute(text(facet_sql), params).mappings().one()
     active_cnt = int(facet_row["active_permit"])
@@ -272,7 +254,6 @@ def search_drugs(
     if target_total == 0:
         return [], facets
 
-    # 2) 페이징 데이터 조회 (is_active_permit 필터 적용)
     list_clauses = list(base_clauses)
     if is_active_permit is not None:
         list_clauses.append("m.is_active_permit = :is_active_permit")
@@ -289,11 +270,6 @@ def search_drugs(
         order_by = "m.max_price DESC NULLS LAST, m.item_name ASC"
     elif sort == "permit_date_desc":
         order_by = "m.permit_date DESC NULLS LAST, m.item_seq DESC"
-    elif sort == "prod_desc":
-        order_by = (
-            "m.latest_prod_amount DESC NULLS LAST, "
-            "m.is_active_permit DESC, m.item_name ASC, m.item_seq ASC"
-        )
     elif has_q:
         order_by = (
             "CASE "
@@ -306,12 +282,12 @@ def search_drugs(
             "    OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' THEN 4 "
             "  ELSE 5 "
             "END ASC, "
-            "m.is_active_permit DESC, m.prod_rank_score DESC, "
+            "m.is_active_permit DESC, m.rank_score DESC, "
             "m.has_pill_ident DESC, m.item_name ASC, m.item_seq ASC"
         )
     else:
         order_by = (
-            "m.is_active_permit DESC, m.prod_rank_score DESC, "
+            "m.is_active_permit DESC, m.rank_score DESC, "
             "m.has_pill_ident DESC, m.permit_date DESC NULLS LAST, m.item_seq DESC"
         )
 
@@ -337,7 +313,7 @@ def autocomplete_drugs(
     limit: int,
     active_only: bool,
 ) -> list[dict[str, Any]]:
-    """검색창 자동완성 (접두사 일치 · 정상 허가 · 괄호 앞 핵심 제품명 길이 우선)."""
+    """검색창 자동완성 (접두사 일치 · 정상 허가 · 괄호 앞 핵심 제품명 길이 · 공정 랭킹 우선)."""
     q_clean = q.strip()
     escaped = _escape_like(q_clean)
     active_clause = "AND m.is_active_permit " if active_only else ""
@@ -350,9 +326,7 @@ def autocomplete_drugs(
         "    OR m.main_ingr_kor ILIKE :q_like ESCAPE '\\' "
         "    OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' "
         "    OR m.entp_name ILIKE :q_prefix ESCAPE '\\'"
-        ") "
-        + active_clause
-        + "ORDER BY "
+        ") " + active_clause + "ORDER BY "
         "    CASE "
         "        WHEN m.item_name ILIKE :q_prefix ESCAPE '\\' THEN 0 "
         "        WHEN m.item_name ILIKE :q_like ESCAPE '\\' THEN 1 "
@@ -363,15 +337,19 @@ def autocomplete_drugs(
         "    m.is_active_permit DESC, "
         "    m.has_pill_ident DESC, "
         "    LENGTH(SPLIT_PART(m.item_name, '(', 1)) ASC, "
-        "    m.prod_rank_score DESC, "
+        "    m.rank_score DESC, "
         "    LENGTH(m.item_name) ASC, "
         "    m.item_name ASC "
         "LIMIT :limit"
     )
-    rows = conn.execute(
-        text(sql),
-        {"q_prefix": f"{escaped}%", "q_like": f"%{escaped}%", "limit": limit},
-    ).mappings().all()
+    rows = (
+        conn.execute(
+            text(sql),
+            {"q_prefix": f"{escaped}%", "q_like": f"%{escaped}%", "limit": limit},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]
 
 
@@ -396,7 +374,9 @@ def find_drugs_by_code(
                 """
             ),
             {"code": clean_code},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
 
     matched_by: str | None = None
@@ -421,12 +401,13 @@ def find_drugs_by_code(
                     + "ORDER BY m.is_active_permit DESC, m.item_seq ASC"
                 ),
                 {"seqs": target_seqs},
-            ).mappings().all()
+            )
+            .mappings()
+            .all()
         ]
         if drugs:
             return matched_by, drugs, pkg_by_seq
 
-    # 패키지 테이블에 없는 경우 master의 edi_code / item_seq 폴백
     fallback = [
         dict(r)
         for r in conn.execute(
@@ -439,14 +420,14 @@ def find_drugs_by_code(
                 + "LIMIT 20"
             ),
             {"code": clean_code},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
     if not fallback:
         return None, [], {}
     matched_by = (
-        "edi"
-        if any(r.get("edi_code") == clean_code for r in fallback)
-        else "item_seq"
+        "edi" if any(r.get("edi_code") == clean_code for r in fallback) else "item_seq"
     )
     return matched_by, fallback, {}
 
@@ -456,9 +437,10 @@ def _fetch_package_flags(
 ) -> dict[str, dict[str, bool]]:
     if not item_seqs:
         return {}
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             SELECT item_seq,
                    COALESCE(BOOL_OR(is_safety_otc), FALSE) AS is_safety_otc,
                    COALESCE(BOOL_OR(is_special_drug), FALSE) AS is_special_drug
@@ -466,9 +448,12 @@ def _fetch_package_flags(
             WHERE item_seq = ANY(:seqs)
             GROUP BY item_seq
             """
-        ),
-        {"seqs": item_seqs},
-    ).mappings().all()
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
     return {
         str(r["item_seq"]): {
             "is_safety_otc": bool(r["is_safety_otc"]),
@@ -487,16 +472,20 @@ def drug_exists(conn: Connection, item_seq: str) -> bool:
 
 
 def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
-    row = conn.execute(
-        text(
-            "SELECT "
-            + _DETAIL_COLS
-            + " FROM gold.v_drug_detail d "
-            + "WHERE d.item_seq = :seq "
-            + "LIMIT 1"
-        ),
-        {"seq": item_seq},
-    ).mappings().one_or_none()
+    row = (
+        conn.execute(
+            text(
+                "SELECT "
+                + _DETAIL_COLS
+                + " FROM gold.v_drug_detail d "
+                + "WHERE d.item_seq = :seq "
+                + "LIMIT 1"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .one_or_none()
+    )
     if row is None:
         return None
     rec = dict(row)
@@ -509,15 +498,19 @@ def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
 def get_drugs_for_compare(
     conn: Connection, item_seqs: list[str]
 ) -> dict[str, dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            "SELECT "
-            + _DETAIL_COLS
-            + " FROM gold.v_drug_detail d "
-            + "WHERE d.item_seq = ANY(:seqs)"
-        ),
-        {"seqs": item_seqs},
-    ).mappings().all()
+    rows = (
+        conn.execute(
+            text(
+                "SELECT "
+                + _DETAIL_COLS
+                + " FROM gold.v_drug_detail d "
+                + "WHERE d.item_seq = ANY(:seqs)"
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
     flags_map = _fetch_package_flags(conn, item_seqs)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
@@ -531,9 +524,10 @@ def get_drugs_for_compare(
 
 
 def get_drug_ident(conn: Connection, item_seq: str) -> dict[str, Any] | None:
-    row = conn.execute(
-        text(
-            """
+    row = (
+        conn.execute(
+            text(
+                """
             SELECT item_seq, appearance, image_url, print_front, print_back,
                    drug_shape, color_front, color_back, line_front, line_back,
                    length_long, length_short, thickness, dosage_form_name,
@@ -545,16 +539,20 @@ def get_drug_ident(conn: Connection, item_seq: str) -> dict[str, Any] | None:
             WHERE item_seq = :seq
             LIMIT 1
             """
-        ),
-        {"seq": item_seq},
-    ).mappings().one_or_none()
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .one_or_none()
+    )
     return dict(row) if row is not None else None
 
 
 def get_drug_easy_guide(conn: Connection, item_seq: str) -> dict[str, Any] | None:
-    row = conn.execute(
-        text(
-            """
+    row = (
+        conn.execute(
+            text(
+                """
             SELECT item_seq, item_name, entp_name, efficacy_text, usage_text,
                    warning_text, precaution_text, interaction_text,
                    side_effect_text, storage_text, image_url,
@@ -563,9 +561,12 @@ def get_drug_easy_guide(conn: Connection, item_seq: str) -> dict[str, Any] | Non
             WHERE item_seq = :seq
             LIMIT 1
             """
-        ),
-        {"seq": item_seq},
-    ).mappings().one_or_none()
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .one_or_none()
+    )
     return dict(row) if row is not None else None
 
 
@@ -586,7 +587,9 @@ def get_drug_ingredients(
                 """
             ),
             {"seq": item_seq},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
 
     parsed = [
@@ -601,7 +604,9 @@ def get_drug_ingredients(
                 """
             ),
             {"seq": item_seq},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
 
     materials = [
@@ -616,7 +621,9 @@ def get_drug_ingredients(
                 """
             ),
             {"seq": item_seq},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
 
     return {

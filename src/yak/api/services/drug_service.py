@@ -30,6 +30,7 @@ from yak.api.schemas.drug import (
     MaterialItem,
     ParsedIngredientItem,
 )
+from yak.utils import normalize_mfds_doc_url
 
 _INGR_SPLIT_RE = re.compile(r"[|;/]+")
 
@@ -93,9 +94,6 @@ def _to_search_item(row: dict[str, Any]) -> DrugSearchItem:
         has_monograph=bool(row.get("has_monograph")),
         dur_rule_count=int(row.get("dur_rule_count") or 0),
         dur_combo_count=int(row.get("dur_combo_count") or 0),
-        latest_prod_year=row.get("latest_prod_year"),
-        latest_prod_amount=row.get("latest_prod_amount"),
-        is_rmp_target=bool(row.get("is_rmp_target")),
     )
 
 
@@ -121,8 +119,6 @@ def _extract_special_flags(row: dict[str, Any]) -> DrugSpecialFlags:
         reexam_period=row.get("reexam_period"),
         data_protect_start_date=row.get("data_protect_start_date"),
         data_protect_end_date=row.get("data_protect_end_date"),
-        is_rmp_target=bool(row.get("is_rmp_target")),
-        rmp_summary=row.get("rmp_summary"),
     )
 
 
@@ -158,7 +154,6 @@ def search_drugs(
     is_narcotic: bool | None,
     is_rare_drug: bool | None,
     has_monograph: bool | None,
-    is_rmp_target: bool | None = None,
     sort: str,
     page: int,
     size: int,
@@ -176,7 +171,6 @@ def search_drugs(
         "is_narcotic": is_narcotic,
         "is_rare_drug": is_rare_drug,
         "has_monograph": has_monograph,
-        "is_rmp_target": is_rmp_target,
         "sort": sort,
         "page": page,
         "size": size,
@@ -203,7 +197,6 @@ def search_drugs(
         is_narcotic=is_narcotic,
         is_rare_drug=is_rare_drug,
         has_monograph=has_monograph,
-        is_rmp_target=is_rmp_target,
         sort=sort,
         page=page,
         size=size,
@@ -444,20 +437,10 @@ def get_drug_detail(
         has_pill_ident=bool(row.get("has_pill_ident")),
         has_easy_guide=bool(row.get("has_easy_guide")),
         has_pn_doc=bool(row.get("has_pn_doc")),
-        ee_doc_url=row.get("ee_doc_url"),
-        ud_doc_url=row.get("ud_doc_url"),
-        nb_doc_url=row.get("nb_doc_url"),
-        insert_file_url=row.get("insert_file_url"),
-        insert_pdf_url=row.get("insert_pdf_url"),
-        eguide_video_url=row.get("eguide_video_url"),
-        unit_weight_text=row.get("unit_weight_text"),
-        pack_detail_text=row.get("pack_detail_text"),
-        latest_prod_year=row.get("latest_prod_year"),
-        latest_prod_amount=row.get("latest_prod_amount"),
-        avg_3y_prod_amount=row.get("avg_3y_prod_amount"),
-        has_nedrug_html_table=bool(row.get("has_nedrug_html_table")),
-        has_nedrug_enrichment=bool(row.get("has_nedrug_enrichment")),
-        latest_nedrug_change_date=row.get("latest_nedrug_change_date"),
+        ee_doc_url=normalize_mfds_doc_url(row.get("ee_doc_url")),
+        ud_doc_url=normalize_mfds_doc_url(row.get("ud_doc_url")),
+        nb_doc_url=normalize_mfds_doc_url(row.get("nb_doc_url")),
+        insert_file_url=normalize_mfds_doc_url(row.get("insert_file_url")),
         special_flags=_extract_special_flags(row),
         safety_brief=_extract_safety_brief(row),
         tab_counts=DrugTabCounts(
@@ -471,8 +454,6 @@ def get_drug_detail(
             disease_link_count=int(row.get("disease_link_count") or 0),
             recall_count=int(row.get("recall_count") or 0),
             monograph_count=int(row.get("monograph_count") or 0),
-            prod_year_count=int(row.get("prod_year_count") or 0),
-            nedrug_change_count=int(row.get("nedrug_change_count") or 0),
         ),
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
@@ -559,7 +540,6 @@ def get_drug_ingredients(
 
     raw = drug_repo.get_drug_ingredients(conn, item_seq)
     parsed_items = [ParsedIngredientItem.model_validate(r) for r in raw["parsed"]]
-    # 실데이터 확정값: role IN ('MAIN', 'ADDITIVE')
     parsed_main = [p for p in parsed_items if p.role == "MAIN"]
     additives = [p for p in parsed_items if p.role == "ADDITIVE"]
 
