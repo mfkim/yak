@@ -124,10 +124,11 @@ def get_drug_packages(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
         conn.execute(
             text(
                 """
-            SELECT kd_barcode, edi_code, std_name, pack_total_qty,
-                   kpis_max_price, kpis_pay_type_code,
+            SELECT kd_barcode, rep_kd_barcode, edi_code, std_name, drug_spec,
+                   pack_total_qty, pack_form,
                    hira_pay_type, hira_max_price, hira_spec, hira_unit,
                    subst_possible_type, sell_expect_date, low_price_ess_type,
+                   special_mgmt_type,
                    COALESCE(is_safety_otc, FALSE) AS is_safety_otc,
                    COALESCE(is_special_drug, FALSE) AS is_special_drug,
                    apply_start_date, apply_end_date
@@ -273,6 +274,7 @@ def get_drug_alternatives(
         "       alt_ingr_code, alt_atc_code, alt_item_image, "
         "       COALESCE(alt_is_bioeq, FALSE) AS alt_is_bioeq, "
         "       COALESCE(alt_is_comp_drug, FALSE) AS alt_is_comp_drug, "
+        "       COALESCE(alt_is_same_bundle, FALSE) AS alt_is_same_bundle, "
         "       source_max_price, price_diff, alt_hira_ingr_summary "
         "FROM gold.v_drug_alternatives "
         f"{where_sql} "
@@ -344,4 +346,100 @@ def get_drug_monographs(
         "ORDER BY display_order ASC NULLS LAST, monograph_key ASC"
     )
     rows = conn.execute(text(sql), {"seq": item_seq}).mappings().all()
+    return [dict(r) for r in rows]
+
+
+def get_drug_bundles(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    cluster_seqs = [
+        str(r[0])
+        for r in conn.execute(
+            text(
+                "SELECT DISTINCT cluster_trust_seq "
+                "FROM gold.v_drug_bundles "
+                "WHERE member_item_seq = :seq"
+            ),
+            {"seq": item_seq},
+        ).all()
+    ]
+    if not cluster_seqs:
+        return []
+    rows = (
+        conn.execute(
+            text(
+                "SELECT cluster_trust_seq, member_item_seq, member_role, manuf_name, "
+                "       trust_main_ingr, member_item_name, member_entp_name, "
+                "       member_etc_otc_name, member_edi_code, member_pay_type, "
+                "       member_max_price, member_permit_date, member_cancel_status, "
+                "       member_is_active_permit, member_is_bioeq, member_is_comp_drug, "
+                "       member_item_image "
+                "FROM gold.v_drug_bundles "
+                "WHERE cluster_trust_seq = ANY(:clusters) "
+                "ORDER BY (member_role = 'TRUST') DESC, "
+                "         member_is_active_permit DESC, "
+                "         member_max_price ASC NULLS LAST, "
+                "         member_item_name ASC"
+            ),
+            {"clusters": cluster_seqs},
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(r) for r in rows]
+
+
+def get_drug_patents(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = (
+        conn.execute(
+            text(
+                "SELECT record_key, patent_no, page_category, patent_type, "
+                "       invention_title, patentee, patent_status, patent_reg_date, "
+                "       patent_end_date, pms_end_date, is_active_patent "
+                "FROM gold.v_drug_patents "
+                "WHERE item_seq = :seq "
+                "ORDER BY is_active_patent DESC, patent_end_date DESC NULLS LAST, "
+                "         patent_reg_date DESC NULLS LAST, patent_no ASC NULLS LAST"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(r) for r in rows]
+
+
+def get_drug_revaluations(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = (
+        conn.execute(
+            text(
+                "SELECT reval_key, reeval_year, reeval_type, result_date, "
+                "       class_name, item_name, entp_name, permit_date "
+                "FROM gold.v_drug_revaluations "
+                "WHERE item_seq = :seq "
+                "ORDER BY result_date DESC NULLS LAST, reeval_year DESC NULLS LAST"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(r) for r in rows]
+
+
+def get_drug_safety_letters(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = (
+        conn.execute(
+            text(
+                "SELECT letter_no, matched_term, match_type, title, notice_no, "
+                "       div_name, notice_date, summary, content, action_detail, "
+                "       dept_name, attach_file_url "
+                "FROM gold.v_drug_safety_letters "
+                "WHERE item_seq = :seq "
+                "ORDER BY (match_type = 'ITEM_NAME') DESC, "
+                "         notice_date DESC NULLS LAST, letter_no DESC"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]

@@ -167,10 +167,8 @@ COMMENT ON COLUMN src.hira_disease_master.med_type          IS '원천: 양한�
 COMMENT ON COLUMN src.hira_disease_master.infect_type       IS '원천: 법정감염병구분';
 
 -- -----------------------------------------------------------------------------
--- [5] src.kpis_standard_codes : KPIS 의약품 표준코드 월간 목록 (유일 로컬 CSV 원천)
 --     CSV/파생 18키 + 증분메타 5 = 23컬럼
 -- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS src.kpis_standard_codes (
     kd_barcode              VARCHAR(13) NOT NULL,
     apply_start_date        DATE        NOT NULL,
     apply_end_date          DATE        NOT NULL,
@@ -197,12 +195,6 @@ CREATE TABLE IF NOT EXISTS src.kpis_standard_codes (
     PRIMARY KEY (kd_barcode, apply_start_date)
 );
 
-COMMENT ON TABLE  src.kpis_standard_codes IS '심평원 KPIS 의약품 표준코드 월간 목록 CSV (SCD Type 2 이력 · item_seq↔edi_code 브릿지)';
-COMMENT ON COLUMN src.kpis_standard_codes.kd_barcode       IS '원천 CSV: 표준코드 (13자리 바코드)';
-COMMENT ON COLUMN src.kpis_standard_codes.edi_code         IS 'ETL 파생: 표준코드[3:12] (9자리 보험코드)';
-COMMENT ON COLUMN src.kpis_standard_codes.item_seq         IS '원천 CSV: 품목기준코드';
-COMMENT ON COLUMN src.kpis_standard_codes.pay_type_code    IS '원천 CSV: 급여/비급여구분 (0:급여, 9:비급여)';
-COMMENT ON COLUMN src.kpis_standard_codes.etc_otc_code     IS '원천 CSV: 일반/전문구분 (1:일반, 2:전문, 3:기타)';
 
 -- -----------------------------------------------------------------------------
 -- 공통 및 도메인 CHECK 제약조건 NOT VALID 등록 (15개: 공통 10 + 도메인 5)
@@ -215,7 +207,6 @@ DECLARE
 BEGIN
     FOREACH t IN ARRAY ARRAY[
         'hira_dgamt', 'hira_ingr_master', 'hira_atc_master',
-        'hira_disease_master', 'kpis_standard_codes'
     ]
     LOOP
         tbl_oid := to_regclass(format('%I.%I', 'src', t));
@@ -240,8 +231,6 @@ BEGIN
             ('hira_dgamt',          'ck_hira_dgamt_max_price',  $c$CHECK (max_price IS NULL OR max_price >= 0)$c$),
             ('hira_dgamt',          'ck_hira_dgamt_add_price',  $c$CHECK (low_price_ess_add_price IS NULL OR low_price_ess_add_price >= 0)$c$),
             ('hira_disease_master', 'ck_hira_disease_aliases',  $c$CHECK (alias_count >= 0)$c$),
-            ('kpis_standard_codes', 'ck_kpis_pack_qty',         $c$CHECK (pack_total_qty IS NULL OR pack_total_qty >= 0)$c$),
-            ('kpis_standard_codes', 'ck_kpis_max_price',        $c$CHECK (max_price IS NULL OR max_price >= 0)$c$)
         ) AS x(tbl, cname, def)
     LOOP
         tbl_oid := to_regclass(format('%I.%I', 'src', r.tbl));
@@ -263,7 +252,6 @@ DECLARE
 BEGIN
     FOREACH t IN ARRAY ARRAY[
         'hira_dgamt', 'hira_ingr_master', 'hira_atc_master',
-        'hira_disease_master', 'kpis_standard_codes'
     ]
     LOOP
         tbl_oid := to_regclass(format('%I.%I', 'src', t));
@@ -315,7 +303,6 @@ WHERE NOT i.indisvalid
       'src.hira_ingr_master'::regclass,
       'src.hira_atc_master'::regclass,
       'src.hira_disease_master'::regclass,
-      'src.kpis_standard_codes'::regclass
   )
   AND NOT EXISTS (SELECT 1 FROM pg_stat_progress_create_index p WHERE p.relid = i.indrelid)
 \gexec
@@ -340,10 +327,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_kor_trgm   ON src.hira_
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_eng_trgm   ON src.hira_disease_master USING GIN (disease_eng_name gin_trgm_ops);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_syn_trgm   ON src.hira_disease_master USING GIN (synonyms_kor gin_trgm_ops);
 
--- [5] kpis_standard_codes (item_seq ↔ edi_code 브릿지 고속 조인)
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_kpis_item_edi           ON src.kpis_standard_codes (item_seq, edi_code);
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_kpis_edi_code           ON src.kpis_standard_codes (edi_code);
-CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_kpis_apply_end          ON src.kpis_standard_codes (apply_end_date DESC);
 
 SET lock_timeout = '5s';
 
@@ -371,7 +354,6 @@ CALL pg_temp.validate_table_checks('src.hira_dgamt'::regclass);
 CALL pg_temp.validate_table_checks('src.hira_ingr_master'::regclass);
 CALL pg_temp.validate_table_checks('src.hira_atc_master'::regclass);
 CALL pg_temp.validate_table_checks('src.hira_disease_master'::regclass);
-CALL pg_temp.validate_table_checks('src.kpis_standard_codes'::regclass);
 
 RESET lock_timeout;
 RESET statement_timeout;

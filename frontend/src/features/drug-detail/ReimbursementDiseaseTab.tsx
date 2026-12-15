@@ -111,10 +111,14 @@ export function ReimbursementDiseaseTab({
                       {p.std_name ?? "-"}
                     </p>
                     <p className="mt-1 text-xs text-slate-500">
-                      {p.pack_total_qty ? `포장총량 ${p.pack_total_qty}` : ""}
-                      {p.hira_spec
-                        ? ` · ${p.hira_spec}${p.hira_unit ?? ""}`
-                        : ""}
+                      {[
+                        p.pack_form,
+                        p.pack_total_qty ? `총량 ${p.pack_total_qty}` : null,
+                        p.drug_spec ??
+                          (p.hira_spec ? `${p.hira_spec}${p.hira_unit ?? ""}` : null),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ") || "-"}
                     </p>
                     <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-line pt-3 text-xs">
                       <div className="min-w-0">
@@ -184,10 +188,14 @@ export function ReimbursementDiseaseTab({
                       <td className="px-3.5 py-2.5 text-slate-800">
                         <p className="font-medium">{p.std_name ?? "-"}</p>
                         <p className="text-[11px] text-slate-400">
-                          {p.pack_total_qty ? `포장총량 ${p.pack_total_qty}` : ""}
-                          {p.hira_spec
-                            ? ` · ${p.hira_spec}${p.hira_unit ?? ""}`
-                            : ""}
+                          {[
+                            p.pack_form,
+                            p.pack_total_qty ? `총량 ${p.pack_total_qty}` : null,
+                            p.drug_spec ??
+                              (p.hira_spec ? `${p.hira_spec}${p.hira_unit ?? ""}` : null),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || "-"}
                         </p>
                       </td>
                       <td className="px-3.5 py-2.5">

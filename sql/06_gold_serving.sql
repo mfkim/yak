@@ -54,6 +54,11 @@ DROP VIEW IF EXISTS
     gold.v_drug_organ_dosing,
     gold.v_drug_ingredients,
     gold.v_drug_materials,
+    gold.v_drug_bundles,
+    gold.v_drug_patents,
+    gold.v_drug_revaluations,
+    gold.v_drug_safety_letters,
+    gold.v_safety_letters,
     gold.v_drug_diseases,
     gold.v_drug_monographs;
 
@@ -68,40 +73,37 @@ DROP VIEW IF EXISTS
     gold.v_dur_combo_bidirectional,
     gold.v_dur_rules_all,
     gold.v_hira_dgamt_latest,
-    gold.v_kpis_latest_codes;
+    gold.v_hira_std_latest_codes;
 
 -- =============================================================================
 -- [PART 1] 보조 정규화 · 스냅샷 뷰 (4종)
 -- =============================================================================
 
--- [1-1] gold.v_kpis_latest_codes : KPIS 표준코드(kd_barcode)별 최신 고시 스냅샷
-CREATE VIEW gold.v_kpis_latest_codes AS
-SELECT DISTINCT ON (kd_barcode)
-       kd_barcode,
-       apply_start_date,
-       apply_end_date,
+-- [1-1] gold.v_hira_std_latest_codes : 심평원 약가마스터 의약품표준코드(kd_barcode) 활성 스냅샷
+CREATE VIEW gold.v_hira_std_latest_codes AS
+SELECT kd_barcode,
+       rep_kd_barcode,
        edi_code,
+       revised_edi_code,
        item_seq,
        std_name,
-       transfer_start_date,
-       transfer_end_date,
+       entp_name,
+       drug_spec,
        pack_total_qty,
-       max_price,
-       pay_type_code,
+       form_name,
+       pack_form,
+       etc_otc_name,
+       special_mgmt_type,
        is_safety_otc,
-       etc_otc_code,
        is_special_drug,
-       mfds_cancel_date,
-       serial_excl_code,
-       serial_excl_reason_code,
-       reader_type_code
-FROM src.kpis_standard_codes
-WHERE NOT is_deleted
-ORDER BY kd_barcode,
-         apply_start_date DESC NULLS LAST,
-         COALESCE(apply_end_date, 'infinity'::DATE) DESC,
-         edi_code ASC NULLS LAST,
-         item_seq ASC NULLS LAST;
+       ingr_code,
+       atc_code,
+       permit_date,
+       cancel_date,
+       transfer_start_date,
+       transfer_end_date
+FROM src.hira_std_code_master
+WHERE NOT is_deleted;
 
 -- [1-2] gold.v_hira_dgamt_latest : 심평원 보험코드(edi_code)별 최신 약가·급여 스냅샷
 CREATE VIEW gold.v_hira_dgamt_latest AS
@@ -276,18 +278,30 @@ ORDER BY
 
 -- [2-1] gold.mv_drug_master : 품목 통합 마스터 마트 (1행 = 1품목 item_seq)
 CREATE MATERIALIZED VIEW gold.mv_drug_master AS
-WITH kpis_edi_summary AS (
+WITH std_edi_raw AS (
     SELECT item_seq,
            edi_code,
-           COALESCE(
-               BOOL_OR(COALESCE(apply_end_date, 'infinity'::DATE) >= CURRENT_DATE),
-               FALSE
-           )                     AS is_active,
-           MAX(apply_start_date) AS latest_kpis_date
-    FROM src.kpis_standard_codes
-    WHERE NOT is_deleted
-      AND item_seq IS NOT NULL
+           (cancel_date IS NULL OR cancel_date > CURRENT_DATE) AS is_active,
+           COALESCE(transfer_start_date, permit_date)          AS std_date
+    FROM gold.v_hira_std_latest_codes
+    WHERE item_seq IS NOT NULL
       AND NULLIF(BTRIM(edi_code), '') IS NOT NULL
+    UNION ALL
+    SELECT m0.item_seq,
+           BTRIM(ed.tok)             AS edi_code,
+           (m0.cancel_status = '정상') AS is_active,
+           m0.permit_date            AS std_date
+    FROM src.mfds_drugs m0
+    CROSS JOIN LATERAL regexp_split_to_table(COALESCE(m0.edi_code_raw, ''), '[,;/\s]+') AS ed(tok)
+    WHERE NOT m0.is_deleted
+      AND BTRIM(ed.tok) ~ '^\d{9}$'
+),
+kpis_edi_summary AS (
+    SELECT item_seq,
+           edi_code,
+           COALESCE(BOOL_OR(is_active), FALSE) AS is_active,
+           MAX(std_date)                       AS latest_kpis_date
+    FROM std_edi_raw
     GROUP BY item_seq, edi_code
 ),
 rep_edi AS (
@@ -325,9 +339,8 @@ pkg_cnt AS (
     SELECT item_seq,
            COUNT(DISTINCT NULLIF(BTRIM(edi_code), ''))::INTEGER   AS edi_count,
            COUNT(DISTINCT NULLIF(BTRIM(kd_barcode), ''))::INTEGER AS barcode_count
-    FROM src.kpis_standard_codes
-    WHERE NOT is_deleted
-      AND item_seq IS NOT NULL
+    FROM gold.v_hira_std_latest_codes
+    WHERE item_seq IS NOT NULL
     GROUP BY item_seq
 ),
 ingr_agg AS (
@@ -900,6 +913,53 @@ monograph_agg AS (
     FROM core.drug_monograph_links
     WHERE item_seq IS NOT NULL
     GROUP BY item_seq
+),
+bundle_pairs AS (
+    SELECT DISTINCT trust_item_seq AS cluster_id, trust_item_seq AS item_seq
+    FROM src.mfds_drug_bundles
+    WHERE NOT is_deleted AND trust_item_seq IS NOT NULL
+    UNION
+    SELECT DISTINCT trust_item_seq AS cluster_id, cnsgn_item_seq AS item_seq
+    FROM src.mfds_drug_bundles
+    WHERE NOT is_deleted AND trust_item_seq IS NOT NULL AND cnsgn_item_seq IS NOT NULL
+),
+bundle_cluster_sizes AS (
+    SELECT cluster_id, COUNT(*)::INTEGER AS member_cnt
+    FROM bundle_pairs
+    GROUP BY cluster_id
+),
+bundle_agg AS (
+    SELECT bp.item_seq,
+           GREATEST(MAX(cs.member_cnt) - 1, 0)::INTEGER AS bundle_count
+    FROM bundle_pairs bp
+    JOIN bundle_cluster_sizes cs ON cs.cluster_id = bp.cluster_id
+    GROUP BY bp.item_seq
+),
+patent_union AS (
+    SELECT item_seq, COALESCE(patent_no_norm, patent_key) AS p_id
+    FROM src.mfds_drug_patents
+    WHERE NOT is_deleted AND item_seq IS NOT NULL
+    UNION
+    SELECT item_seq, COALESCE(patent_no_norm, dom_patent_key) AS p_id
+    FROM src.mfds_drug_domestic_patents
+    WHERE NOT is_deleted AND item_seq IS NOT NULL
+),
+patent_agg AS (
+    SELECT item_seq, COUNT(DISTINCT p_id)::INTEGER AS patent_count
+    FROM patent_union
+    GROUP BY item_seq
+),
+reval_agg AS (
+    SELECT item_seq, COUNT(*)::INTEGER AS reval_count
+    FROM src.mfds_drug_revaluations
+    WHERE NOT is_deleted AND item_seq IS NOT NULL
+    GROUP BY item_seq
+),
+sletter_agg AS (
+    SELECT l.item_seq, COUNT(*)::INTEGER AS safety_letter_count
+    FROM core.drug_safety_letter_links l
+    JOIN src.mfds_safety_letters s ON s.letter_no = l.letter_no AND NOT s.is_deleted
+    GROUP BY l.item_seq
 )
 SELECT m.item_seq,
        COALESCE(r.recall_count, 0)               AS recall_count,
@@ -912,7 +972,11 @@ SELECT m.item_seq,
        COALESCE(c.dur_combo_count, 0)            AS dur_combo_count,
        COALESCE(d.disease_link_count, 0)         AS disease_link_count,
        COALESCE(mg.monograph_count, 0)           AS monograph_count,
-       (COALESCE(mg.monograph_count, 0) > 0)     AS has_monograph
+       (COALESCE(mg.monograph_count, 0) > 0)     AS has_monograph,
+       COALESCE(bd.bundle_count, 0)              AS bundle_count,
+       COALESCE(pt.patent_count, 0)              AS patent_count,
+       COALESCE(rv.reval_count, 0)               AS reval_count,
+       COALESCE(sl.safety_letter_count, 0)       AS safety_letter_count
 FROM src.mfds_drugs m
 LEFT JOIN recall_agg r     ON r.item_seq  = m.item_seq
 LEFT JOIN organ_agg o      ON o.item_seq  = m.item_seq
@@ -920,6 +984,10 @@ LEFT JOIN ingr_agg i       ON i.item_seq  = m.item_seq
 LEFT JOIN combo_agg c      ON c.item_seq  = m.item_seq
 LEFT JOIN disease_agg d    ON d.item_seq  = m.item_seq
 LEFT JOIN monograph_agg mg ON mg.item_seq = m.item_seq
+LEFT JOIN bundle_agg bd    ON bd.item_seq = m.item_seq
+LEFT JOIN patent_agg pt    ON pt.item_seq = m.item_seq
+LEFT JOIN reval_agg rv     ON rv.item_seq = m.item_seq
+LEFT JOIN sletter_agg sl   ON sl.item_seq = m.item_seq
 WHERE NOT m.is_deleted
   AND m.item_seq IS NOT NULL;
 
@@ -1023,6 +1091,10 @@ SELECT m.item_seq,
        COALESCE(f.disease_link_count, 0)     AS disease_link_count,
        COALESCE(f.monograph_count, 0)        AS monograph_count,
        COALESCE(f.has_monograph, FALSE)      AS has_monograph,
+       COALESCE(f.bundle_count, 0)           AS bundle_count,
+       COALESCE(f.patent_count, 0)           AS patent_count,
+       COALESCE(f.reval_count, 0)            AS reval_count,
+       COALESCE(f.safety_letter_count, 0)    AS safety_letter_count,
        m.rank_score
 FROM gold.mv_drug_master m
 LEFT JOIN gold.mv_drug_flags f ON f.item_seq = m.item_seq;
@@ -1118,6 +1190,10 @@ SELECT vm.item_seq,
        vm.disease_link_count,
        vm.monograph_count,
        vm.has_monograph,
+       vm.bundle_count,
+       vm.patent_count,
+       vm.reval_count,
+       vm.safety_letter_count,
        vm.rank_score
 FROM gold.v_drug_master vm
 JOIN src.mfds_drugs d
@@ -1179,19 +1255,33 @@ FROM src.mfds_drug_main_ingrs mi
 JOIN src.mfds_drugs d ON d.item_seq = mi.item_seq AND NOT d.is_deleted
 WHERE NOT mi.is_deleted;
 
--- [3-6] gold.mv_drug_code_packages / v_drug_code_packages : 포장별 표준코드 · 바코드 · 급여·약가 마트/뷰
+-- [3-6] gold.mv_drug_code_packages / v_drug_code_packages : 포장별 표준코드 · 바코드 · 규격 · 급여·약가 마트/뷰
 CREATE MATERIALIZED VIEW gold.mv_drug_code_packages AS
-SELECT k.item_seq, k.kd_barcode, k.edi_code, k.std_name, k.pack_total_qty,
-       k.max_price               AS kpis_max_price,
-       k.pay_type_code           AS kpis_pay_type_code,
+SELECT s.item_seq,
+       s.kd_barcode,
+       s.rep_kd_barcode,
+       s.edi_code,
+       s.std_name,
+       s.drug_spec,
+       s.pack_total_qty,
+       s.pack_form,
        h.pay_type                AS hira_pay_type,
        h.max_price               AS hira_max_price,
        h.spec                    AS hira_spec,
        h.unit                    AS hira_unit,
-       h.subst_possible_type, h.sell_expect_date, h.low_price_ess_type,
-       k.is_safety_otc, k.is_special_drug, k.apply_start_date, k.apply_end_date
-FROM gold.v_kpis_latest_codes k
-LEFT JOIN gold.v_hira_dgamt_latest h ON k.edi_code = h.edi_code;
+       h.subst_possible_type,
+       h.sell_expect_date,
+       h.low_price_ess_type,
+       s.special_mgmt_type,
+       s.is_safety_otc,
+       s.is_special_drug,
+       COALESCE(h.apply_start_date, s.transfer_start_date, s.permit_date) AS apply_start_date,
+       CASE
+           WHEN s.cancel_date IS NOT NULL THEN s.cancel_date
+           ELSE '9999-12-31'::DATE
+       END                       AS apply_end_date
+FROM gold.v_hira_std_latest_codes s
+LEFT JOIN gold.v_hira_dgamt_latest h ON s.edi_code = h.edi_code;
 
 CREATE UNIQUE INDEX idx_gold_mv_drug_code_packages_pk
     ON gold.mv_drug_code_packages (kd_barcode);
@@ -1203,24 +1293,36 @@ CREATE INDEX idx_gold_mv_drug_code_packages_edi
 ANALYZE gold.mv_drug_code_packages;
 
 CREATE VIEW gold.v_drug_code_packages AS
-SELECT item_seq, kd_barcode, edi_code, std_name, pack_total_qty,
-       kpis_max_price, kpis_pay_type_code,
+SELECT item_seq, kd_barcode, rep_kd_barcode, edi_code, std_name,
+       drug_spec, pack_total_qty, pack_form,
        hira_pay_type, hira_max_price, hira_spec, hira_unit,
        subst_possible_type, sell_expect_date, low_price_ess_type,
-       is_safety_otc, is_special_drug, apply_start_date, apply_end_date
+       special_mgmt_type, is_safety_otc, is_special_drug,
+       apply_start_date, apply_end_date
 FROM gold.mv_drug_code_packages;
 
 -- [3-7] gold.v_drug_price_history : 보험코드별 약가 · 급여 · 변경전후 코드 이력
 CREATE VIEW gold.v_drug_price_history AS
-SELECT DISTINCT
-       k.item_seq, h.edi_code, h.apply_start_date, h.pay_type, h.max_price,
+WITH item_edi_map AS (
+    SELECT DISTINCT item_seq, edi_code
+    FROM src.hira_std_code_master
+    WHERE NOT is_deleted
+      AND item_seq IS NOT NULL
+      AND NULLIF(BTRIM(edi_code), '') IS NOT NULL
+    UNION
+    SELECT m0.item_seq, BTRIM(ed.tok) AS edi_code
+    FROM src.mfds_drugs m0
+    CROSS JOIN LATERAL regexp_split_to_table(COALESCE(m0.edi_code_raw, ''), '[,;/\s]+') AS ed(tok)
+    WHERE NOT m0.is_deleted
+      AND BTRIM(ed.tok) ~ '^\d{9}$'
+)
+SELECT k.item_seq, h.edi_code, h.apply_start_date, h.pay_type, h.max_price,
        h.spec, h.unit, h.etc_otc, h.subst_possible_type,
        h.prev_edi_code, h.next_edi_code,
        h.item_name AS hira_item_name,
        h.sell_expect_date, h.low_price_ess_type, h.low_price_ess_add_price
-FROM src.kpis_standard_codes k
-JOIN src.hira_dgamt h ON k.edi_code = h.edi_code AND NOT h.is_deleted
-WHERE NOT k.is_deleted;
+FROM item_edi_map k
+JOIN src.hira_dgamt h ON k.edi_code = h.edi_code AND NOT h.is_deleted;
 
 -- [3-8] gold.v_drug_dur_details : 품목 단위 DUR 7종 상세 규칙 뷰
 CREATE VIEW gold.v_drug_dur_details AS
@@ -1282,7 +1384,16 @@ SELECT base.item_seq           AS source_item_seq,
        base.max_price          AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary   AS alt_hira_ingr_summary,
-       alt.rank_score          AS alt_rank_score
+       alt.rank_score          AS alt_rank_score,
+       EXISTS (
+           SELECT 1
+           FROM src.mfds_drug_bundles b1
+           JOIN src.mfds_drug_bundles b2
+             ON b1.trust_item_seq = b2.trust_item_seq AND NOT b2.is_deleted
+           WHERE NOT b1.is_deleted
+             AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
+             AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
+       ) AS alt_is_same_bundle
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.ingr_code IS NOT NULL
@@ -1311,7 +1422,16 @@ SELECT base.item_seq                AS source_item_seq,
        base.max_price               AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary        AS alt_hira_ingr_summary,
-       alt.rank_score               AS alt_rank_score
+       alt.rank_score               AS alt_rank_score,
+       EXISTS (
+           SELECT 1
+           FROM src.mfds_drug_bundles b1
+           JOIN src.mfds_drug_bundles b2
+             ON b1.trust_item_seq = b2.trust_item_seq AND NOT b2.is_deleted
+           WHERE NOT b1.is_deleted
+             AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
+             AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
+       ) AS alt_is_same_bundle
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.ingr_base_code IS NOT NULL
@@ -1341,7 +1461,16 @@ SELECT base.item_seq          AS source_item_seq,
        base.max_price         AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary  AS alt_hira_ingr_summary,
-       alt.rank_score         AS alt_rank_score
+       alt.rank_score         AS alt_rank_score,
+       EXISTS (
+           SELECT 1
+           FROM src.mfds_drug_bundles b1
+           JOIN src.mfds_drug_bundles b2
+             ON b1.trust_item_seq = b2.trust_item_seq AND NOT b2.is_deleted
+           WHERE NOT b1.is_deleted
+             AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
+             AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
+       ) AS alt_is_same_bundle
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.atc_code IS NOT NULL
@@ -1373,7 +1502,16 @@ SELECT base.item_seq              AS source_item_seq,
        base.max_price              AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary      AS alt_hira_ingr_summary,
-       alt.rank_score             AS alt_rank_score
+       alt.rank_score             AS alt_rank_score,
+       EXISTS (
+           SELECT 1
+           FROM src.mfds_drug_bundles b1
+           JOIN src.mfds_drug_bundles b2
+             ON b1.trust_item_seq = b2.trust_item_seq AND NOT b2.is_deleted
+           WHERE NOT b1.is_deleted
+             AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
+             AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
+       ) AS alt_is_same_bundle
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.atc_lvl4 IS NOT NULL
@@ -1474,5 +1612,193 @@ LEFT JOIN LATERAL (
              s0.model_name DESC NULLS LAST
     LIMIT 1
 ) s ON TRUE;
+
+-- [3-19] gold.v_drug_bundles : 묶음의약품(위수탁·동일제조소 쌍둥이약 클러스터) 서빙 뷰
+CREATE VIEW gold.v_drug_bundles AS
+WITH trust_clusters AS (
+    SELECT trust_item_seq           AS cluster_trust_seq,
+           MAX(trust_item_name)     AS raw_item_name,
+           MAX(trust_entp_name)     AS raw_entp_name,
+           MAX(trust_manuf)         AS manuf_name,
+           MAX(trust_permit_date)   AS raw_permit_date,
+           MAX(trust_cancel_status) AS raw_cancel_status,
+           MAX(trust_edi_code)      AS raw_edi_code,
+           MAX(trust_main_ingr)     AS trust_main_ingr
+    FROM src.mfds_drug_bundles
+    WHERE NOT is_deleted
+      AND trust_item_seq IS NOT NULL
+    GROUP BY trust_item_seq
+),
+consign_members AS (
+    SELECT trust_item_seq                         AS cluster_trust_seq,
+           cnsgn_item_seq                         AS member_item_seq,
+           cnsgn_item_name                        AS raw_item_name,
+           cnsgn_entp_name                        AS raw_entp_name,
+           COALESCE(cnsgn_manuf, trust_manuf)     AS manuf_name,
+           cnsgn_permit_date                      AS raw_permit_date,
+           cnsgn_cancel_status                    AS raw_cancel_status,
+           cnsgn_edi_code                         AS raw_edi_code,
+           trust_main_ingr
+    FROM src.mfds_drug_bundles
+    WHERE NOT is_deleted
+      AND trust_item_seq IS NOT NULL
+      AND cnsgn_item_seq IS NOT NULL
+      AND cnsgn_item_seq <> trust_item_seq
+),
+all_members AS (
+    SELECT cluster_trust_seq,
+           cluster_trust_seq AS member_item_seq,
+           'TRUST'::TEXT     AS member_role,
+           raw_item_name,
+           raw_entp_name,
+           manuf_name,
+           raw_permit_date,
+           raw_cancel_status,
+           raw_edi_code,
+           trust_main_ingr
+    FROM trust_clusters
+    UNION ALL
+    SELECT cluster_trust_seq,
+           member_item_seq,
+           'CONSIGN'::TEXT   AS member_role,
+           raw_item_name,
+           raw_entp_name,
+           manuf_name,
+           raw_permit_date,
+           raw_cancel_status,
+           raw_edi_code,
+           trust_main_ingr
+    FROM consign_members
+)
+SELECT a.cluster_trust_seq,
+       a.member_item_seq,
+       a.member_role,
+       a.manuf_name,
+       a.trust_main_ingr,
+       COALESCE(m.item_name, a.raw_item_name)          AS member_item_name,
+       COALESCE(m.entp_name, a.raw_entp_name)          AS member_entp_name,
+       m.etc_otc_name                                  AS member_etc_otc_name,
+       COALESCE(m.edi_code, a.raw_edi_code)            AS member_edi_code,
+       m.pay_type                                      AS member_pay_type,
+       m.max_price                                     AS member_max_price,
+       COALESCE(m.permit_date, a.raw_permit_date)      AS member_permit_date,
+       COALESCE(m.cancel_status, a.raw_cancel_status)  AS member_cancel_status,
+       COALESCE(m.is_active_permit, a.raw_cancel_status = '정상', FALSE) AS member_is_active_permit,
+       COALESCE(m.is_bioeq, FALSE)                     AS member_is_bioeq,
+       COALESCE(m.is_comp_drug, FALSE)                 AS member_is_comp_drug,
+       m.item_image                                    AS member_item_image
+FROM all_members a
+LEFT JOIN gold.mv_drug_master m ON m.item_seq = a.member_item_seq;
+
+-- [3-20] gold.v_drug_patents : 품목별 등재특허 · 국내 특허현황 통합 서빙 뷰
+CREATE VIEW gold.v_drug_patents AS
+WITH dp_agg AS (
+    SELECT item_seq,
+           patent_no_norm,
+           MIN(patent_reg_date) AS patent_reg_date,
+           MAX(patent_no)       AS dp_patent_no,
+           MAX(patentee)        AS dp_patentee,
+           MAX(ingr_kor_name)   AS ingr_kor_name
+    FROM src.mfds_drug_domestic_patents
+    WHERE NOT is_deleted
+      AND patent_no_norm IS NOT NULL
+    GROUP BY item_seq, patent_no_norm
+)
+SELECT p.patent_key                        AS record_key,
+       p.item_seq,
+       COALESCE(p.patent_no, dp.dp_patent_no) AS patent_no,
+       p.page_category,
+       p.patent_type,
+       p.invention_title,
+       COALESCE(p.patentee, dp.dp_patentee)   AS patentee,
+       p.patent_status,
+       dp.patent_reg_date,
+       p.patent_end_date,
+       p.pms_end_date,
+       COALESCE(
+           (p.patent_end_date IS NOT NULL AND p.patent_end_date >= CURRENT_DATE)
+           OR (p.patent_end_date IS NULL AND p.patent_status = '등록'),
+           FALSE
+       )                                      AS is_active_patent
+FROM src.mfds_drug_patents p
+LEFT JOIN dp_agg dp
+  ON dp.item_seq = p.item_seq
+ AND dp.patent_no_norm = p.patent_no_norm
+WHERE NOT p.is_deleted
+
+UNION ALL
+
+SELECT md5(dp.item_seq || ':' || dp.patent_no_norm) AS record_key,
+       dp.item_seq,
+       dp.dp_patent_no                              AS patent_no,
+       '국내특허현황'::VARCHAR(40)                  AS page_category,
+       NULL::VARCHAR(40)                            AS patent_type,
+       dp.ingr_kor_name                             AS invention_title,
+       dp.dp_patentee                               AS patentee,
+       '등록'::VARCHAR(40)                          AS patent_status,
+       dp.patent_reg_date,
+       NULL::DATE                                   AS patent_end_date,
+       NULL::DATE                                   AS pms_end_date,
+       TRUE                                         AS is_active_patent
+FROM dp_agg dp
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM src.mfds_drug_patents p
+    WHERE NOT p.is_deleted
+      AND p.item_seq = dp.item_seq
+      AND p.patent_no_norm = dp.patent_no_norm
+);
+
+-- [3-21] gold.v_drug_revaluations : 품목별 식약처 의약품 재평가 이력 서빙 뷰
+CREATE VIEW gold.v_drug_revaluations AS
+SELECT reval_key,
+       item_seq,
+       reeval_year,
+       reeval_type,
+       result_date,
+       class_name,
+       item_name,
+       entp_name,
+       permit_date
+FROM src.mfds_drug_revaluations
+WHERE NOT is_deleted
+  AND item_seq IS NOT NULL;
+
+-- [3-22] gold.v_safety_letters : 식약처 의약품 안전성 서한·속보 전체 서빙 뷰
+CREATE VIEW gold.v_safety_letters AS
+SELECT letter_no,
+       title,
+       notice_no,
+       div_code,
+       div_name,
+       notice_date,
+       open_start_date,
+       summary,
+       content,
+       action_detail,
+       dept_name,
+       attach_file_url
+FROM src.mfds_safety_letters
+WHERE NOT is_deleted;
+
+-- [3-23] gold.v_drug_safety_letters : 품목별 연관 안전성 서한·속보 서빙 뷰
+CREATE VIEW gold.v_drug_safety_letters AS
+SELECT l.item_seq,
+       l.matched_term,
+       l.match_type,
+       s.letter_no,
+       s.title,
+       s.notice_no,
+       s.div_name,
+       s.notice_date,
+       s.summary,
+       s.content,
+       s.action_detail,
+       s.dept_name,
+       s.attach_file_url
+FROM core.drug_safety_letter_links l
+JOIN src.mfds_safety_letters s
+  ON s.letter_no = l.letter_no
+ AND NOT s.is_deleted;
 
 COMMIT;

@@ -454,6 +454,10 @@ def get_drug_detail(
             disease_link_count=int(row.get("disease_link_count") or 0),
             recall_count=int(row.get("recall_count") or 0),
             monograph_count=int(row.get("monograph_count") or 0),
+            bundle_count=int(row.get("bundle_count") or 0),
+            patent_count=int(row.get("patent_count") or 0),
+            reval_count=int(row.get("reval_count") or 0),
+            safety_letter_count=int(row.get("safety_letter_count") or 0),
         ),
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)

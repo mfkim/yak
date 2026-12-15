@@ -157,6 +157,10 @@ class DrugTabCounts(BaseModel):
     disease_link_count: int = 0
     recall_count: int = 0
     monograph_count: int = 0
+    bundle_count: int = 0
+    patent_count: int = 0
+    reval_count: int = 0
+    safety_letter_count: int = 0
 
 
 class DrugDetailResponse(BaseModel):

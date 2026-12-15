@@ -10,11 +10,15 @@ from yak.api.core.database import get_db_conn
 from yak.api.schemas.common import ApiResponse, ResponseMeta
 from yak.api.schemas.drug_tabs import (
     DrugAlternativesResponse,
+    DrugBundlesResponse,
     DrugDiseasesResponse,
     DrugMonographsResponse,
     DrugOrganDosingResponse,
     DrugPackagesResponse,
+    DrugPatentsResponse,
     DrugPriceHistoryResponse,
+    DrugRevaluationsResponse,
+    DrugSafetyLettersResponse,
     DrugSectionsResponse,
 )
 from yak.api.schemas.dur import DrugDurComboDrugsResponse, DrugDurResponse
@@ -318,5 +322,85 @@ def get_drug_monographs(
         settings=request.app.state.settings,
         item_seq=item_seq,
         summary_only=summary_only,
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/bundles",
+    response_model=ApiResponse[DrugBundlesResponse],
+    summary="묶음의약품(위수탁·동일 제조소 대표 및 쌍둥이약 클러스터) 조회",
+)
+def get_drug_bundles(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugBundlesResponse]:
+    data, cached = drug_tabs_service.get_drug_bundles(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/patents",
+    response_model=ApiResponse[DrugPatentsResponse],
+    summary="식약처 등재특허 · 국내 특허현황 및 존속만료일 조회",
+)
+def get_drug_patents(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugPatentsResponse]:
+    data, cached = drug_tabs_service.get_drug_patents(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/revaluations",
+    response_model=ApiResponse[DrugRevaluationsResponse],
+    summary="식약처 의약품 재평가(문헌·생동·임상) 결과 이력 조회",
+)
+def get_drug_revaluations(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugRevaluationsResponse]:
+    data, cached = drug_tabs_service.get_drug_revaluations(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/safety-letters",
+    response_model=ApiResponse[DrugSafetyLettersResponse],
+    summary="품목 연관 식약처 의약품 안전성 서한·속보 조회",
+)
+def get_drug_safety_letters(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugSafetyLettersResponse]:
+    data, cached = drug_tabs_service.get_drug_safety_letters(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
     )
     return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))

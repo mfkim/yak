@@ -189,6 +189,22 @@ export function DrugDetailHero({
                     {detail.special_flags.narcotic_kind ?? "마약류"}
                   </Badge>
                 )}
+                {detail.tab_counts.bundle_count > 0 && (
+                  <Badge variant="blue">
+                    위수탁 묶음 {detail.tab_counts.bundle_count}품목
+                  </Badge>
+                )}
+                {detail.tab_counts.safety_letter_count > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToSection("special")}
+                    className="inline-flex"
+                  >
+                    <Badge variant="amber">
+                      안전성 서한 {detail.tab_counts.safety_letter_count}건
+                    </Badge>
+                  </button>
+                )}
               </div>
 
               <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">

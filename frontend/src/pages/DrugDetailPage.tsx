@@ -108,8 +108,11 @@ export function DrugDetailPage() {
     },
     {
       key: "special",
-      label: "특수의약품·회수",
-      badge: detail.tab_counts.recall_count || undefined,
+      label: "특수의약품·특허·회수",
+      badge:
+        detail.tab_counts.recall_count +
+          detail.tab_counts.safety_letter_count +
+          detail.tab_counts.patent_count || undefined,
     },
   ];
 
@@ -233,7 +236,11 @@ export function DrugDetailPage() {
         )}
       </div>
 
-      <AlternativesSection key={detail.item_seq} itemSeq={detail.item_seq} />
+      <AlternativesSection
+        key={detail.item_seq}
+        itemSeq={detail.item_seq}
+        bundleCount={detail.tab_counts.bundle_count}
+      />
     </div>
   );
 }

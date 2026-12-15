@@ -4,6 +4,7 @@ import type {
   DrugSearchQuery,
   PillIdentSearchQuery,
   RecallListQuery,
+  SafetyLetterListQuery,
 } from "./types";
 
 export const queryKeys = {
@@ -31,6 +32,12 @@ export const queryKeys = {
       ["drugs", "detail", itemSeq, "price-history", { ediCode }] as const,
     alternatives: (itemSeq: string, params: DrugAlternativesQuery) =>
       ["drugs", "detail", itemSeq, "alternatives", params] as const,
+    bundles: (itemSeq: string) => ["drugs", "detail", itemSeq, "bundles"] as const,
+    patents: (itemSeq: string) => ["drugs", "detail", itemSeq, "patents"] as const,
+    revaluations: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "revaluations"] as const,
+    safetyLetters: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "safety-letters"] as const,
     dur: (itemSeq: string) => ["drugs", "detail", itemSeq, "dur"] as const,
     durComboDrugs: (itemSeq: string, params: DrugDurComboDrugsQuery) =>
       ["drugs", "detail", itemSeq, "dur-combo-drugs", params] as const,
@@ -58,5 +65,10 @@ export const queryKeys = {
 
   recalls: {
     list: (params: RecallListQuery) => ["recalls", "list", params] as const,
+  },
+
+  safetyLetters: {
+    list: (params: SafetyLetterListQuery) =>
+      ["safety-letters", "list", params] as const,
   },
 } as const;

@@ -40,7 +40,8 @@ _DETAIL_COLS = (
     "d.recall_count, d.has_active_recall, d.latest_recall_date, "
     "d.has_renal_info, d.has_hepatic_info, d.parsed_main_ingr_count, "
     "d.additive_count, d.dur_combo_count, d.disease_link_count, "
-    "d.monograph_count, d.has_monograph, d.rank_score"
+    "d.monograph_count, d.has_monograph, "
+    "d.bundle_count, d.patent_count, d.reval_count, d.safety_letter_count, d.rank_score"
 )
 
 _ETC_OTC_ALIASES = {

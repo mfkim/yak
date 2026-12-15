@@ -367,6 +367,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drugs/{item_seq}/bundles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 묶음의약품(위수탁·동일 제조소 대표 및 쌍둥이약 클러스터) 조회 */
+        get: operations["get_drug_bundles_api_v1_drugs__item_seq__bundles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/patents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 식약처 등재특허 · 국내 특허현황 및 존속만료일 조회 */
+        get: operations["get_drug_patents_api_v1_drugs__item_seq__patents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/revaluations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 식약처 의약품 재평가(문헌·생동·임상) 결과 이력 조회 */
+        get: operations["get_drug_revaluations_api_v1_drugs__item_seq__revaluations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/safety-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 품목 연관 식약처 의약품 안전성 서한·속보 조회 */
+        get: operations["get_drug_safety_letters_api_v1_drugs__item_seq__safety_letters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ident/search": {
         parameters: {
             query?: never;
@@ -452,10 +520,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/safety-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 식약처 의약품 안전성 서한·속보 전체 목록 및 키워드 검색 */
+        get: operations["list_safety_letters_api_v1_safety_letters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ApiResponse[DrugBundlesResponse] */
+        ApiResponse_DrugBundlesResponse_: {
+            data: components["schemas"]["DrugBundlesResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugByCodeResponse] */
         ApiResponse_DrugByCodeResponse_: {
             data: components["schemas"]["DrugByCodeResponse"];
@@ -496,6 +586,11 @@ export interface components {
             data: components["schemas"]["DrugPackagesResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[DrugPatentsResponse] */
+        ApiResponse_DrugPatentsResponse_: {
+            data: components["schemas"]["DrugPatentsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugPriceHistoryResponse] */
         ApiResponse_DrugPriceHistoryResponse_: {
             data: components["schemas"]["DrugPriceHistoryResponse"];
@@ -504,6 +599,16 @@ export interface components {
         /** ApiResponse[DrugRecallsResponse] */
         ApiResponse_DrugRecallsResponse_: {
             data: components["schemas"]["DrugRecallsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[DrugRevaluationsResponse] */
+        ApiResponse_DrugRevaluationsResponse_: {
+            data: components["schemas"]["DrugRevaluationsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[DrugSafetyLettersResponse] */
+        ApiResponse_DrugSafetyLettersResponse_: {
+            data: components["schemas"]["DrugSafetyLettersResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /** ApiResponse[DrugSectionsResponse] */
@@ -687,6 +792,11 @@ export interface components {
              * @default false
              */
             alt_is_comp_drug: boolean;
+            /**
+             * Alt Is Same Bundle
+             * @default false
+             */
+            alt_is_same_bundle: boolean;
             /** Alt Hira Ingr Summary */
             alt_hira_ingr_summary?: string | null;
             /** Source Max Price */
@@ -737,6 +847,75 @@ export interface components {
             edi_code?: string | null;
             /** Item Image */
             item_image?: string | null;
+        };
+        /** DrugBundleMemberItem */
+        DrugBundleMemberItem: {
+            /** Cluster Trust Seq */
+            cluster_trust_seq: string;
+            /** Member Item Seq */
+            member_item_seq: string;
+            /**
+             * Member Role
+             * @description TRUST(수탁 제조원 대표) | CONSIGN(위탁)
+             */
+            member_role: string;
+            /**
+             * Is Self
+             * @default false
+             */
+            is_self: boolean;
+            /** Manuf Name */
+            manuf_name?: string | null;
+            /** Trust Main Ingr */
+            trust_main_ingr?: string | null;
+            /** Member Item Name */
+            member_item_name?: string | null;
+            /** Member Entp Name */
+            member_entp_name?: string | null;
+            /** Member Etc Otc Name */
+            member_etc_otc_name?: string | null;
+            /** Member Edi Code */
+            member_edi_code?: string | null;
+            /** Member Pay Type */
+            member_pay_type?: string | null;
+            /** Member Pay Type Label */
+            member_pay_type_label: string;
+            /** Member Max Price */
+            member_max_price?: number | null;
+            /** Member Permit Date */
+            member_permit_date?: string | null;
+            /** Member Cancel Status */
+            member_cancel_status?: string | null;
+            /**
+             * Member Is Active Permit
+             * @default false
+             */
+            member_is_active_permit: boolean;
+            /**
+             * Member Is Bioeq
+             * @default false
+             */
+            member_is_bioeq: boolean;
+            /**
+             * Member Is Comp Drug
+             * @default false
+             */
+            member_is_comp_drug: boolean;
+            /** Member Item Image */
+            member_item_image?: string | null;
+        };
+        /** DrugBundlesResponse */
+        DrugBundlesResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Cluster Trust Seq */
+            cluster_trust_seq?: string | null;
+            /** Manuf Name */
+            manuf_name?: string | null;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DrugBundleMemberItem"][];
         };
         /** DrugByCodeMatch */
         DrugByCodeMatch: {
@@ -1294,16 +1473,18 @@ export interface components {
         DrugPackageItem: {
             /** Kd Barcode */
             kd_barcode?: string | null;
+            /** Rep Kd Barcode */
+            rep_kd_barcode?: string | null;
             /** Edi Code */
             edi_code?: string | null;
             /** Std Name */
             std_name?: string | null;
+            /** Drug Spec */
+            drug_spec?: string | null;
             /** Pack Total Qty */
             pack_total_qty?: number | null;
-            /** Kpis Max Price */
-            kpis_max_price?: number | null;
-            /** Kpis Pay Type Code */
-            kpis_pay_type_code?: string | null;
+            /** Pack Form */
+            pack_form?: string | null;
             /** Hira Pay Type */
             hira_pay_type?: string | null;
             /** Hira Pay Type Label */
@@ -1320,6 +1501,8 @@ export interface components {
             sell_expect_date?: string | null;
             /** Low Price Ess Type */
             low_price_ess_type?: string | null;
+            /** Special Mgmt Type */
+            special_mgmt_type?: string | null;
             /**
              * Is Safety Otc
              * @default false
@@ -1343,6 +1526,48 @@ export interface components {
             total: number;
             /** Items */
             items: components["schemas"]["DrugPackageItem"][];
+        };
+        /** DrugPatentItem */
+        DrugPatentItem: {
+            /** Record Key */
+            record_key: string;
+            /** Patent No */
+            patent_no?: string | null;
+            /** Page Category */
+            page_category?: string | null;
+            /** Patent Type */
+            patent_type?: string | null;
+            /** Invention Title */
+            invention_title?: string | null;
+            /** Patentee */
+            patentee?: string | null;
+            /** Patent Status */
+            patent_status?: string | null;
+            /** Patent Reg Date */
+            patent_reg_date?: string | null;
+            /** Patent End Date */
+            patent_end_date?: string | null;
+            /** Pms End Date */
+            pms_end_date?: string | null;
+            /**
+             * Is Active Patent
+             * @default false
+             */
+            is_active_patent: boolean;
+        };
+        /** DrugPatentsResponse */
+        DrugPatentsResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Total */
+            total: number;
+            /**
+             * Active Count
+             * @default 0
+             */
+            active_count: number;
+            /** Items */
+            items: components["schemas"]["DrugPatentItem"][];
         };
         /** DrugPriceHistoryItem */
         DrugPriceHistoryItem: {
@@ -1438,6 +1663,34 @@ export interface components {
             /** Items */
             items: components["schemas"]["DrugRecallItem"][];
         };
+        /** DrugRevaluationItem */
+        DrugRevaluationItem: {
+            /** Reval Key */
+            reval_key: string;
+            /** Reeval Year */
+            reeval_year?: number | null;
+            /** Reeval Type */
+            reeval_type?: string | null;
+            /** Result Date */
+            result_date?: string | null;
+            /** Class Name */
+            class_name?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Permit Date */
+            permit_date?: string | null;
+        };
+        /** DrugRevaluationsResponse */
+        DrugRevaluationsResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DrugRevaluationItem"][];
+        };
         /** DrugSafetyBrief */
         DrugSafetyBrief: {
             /**
@@ -1481,6 +1734,42 @@ export interface components {
              * @default false
              */
             has_monograph: boolean;
+        };
+        /** DrugSafetyLetterItem */
+        DrugSafetyLetterItem: {
+            /** Letter No */
+            letter_no: string;
+            /** Matched Term */
+            matched_term: string;
+            /** Match Type */
+            match_type: string;
+            /** Title */
+            title: string;
+            /** Notice No */
+            notice_no?: string | null;
+            /** Div Name */
+            div_name?: string | null;
+            /** Notice Date */
+            notice_date?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Content */
+            content?: string | null;
+            /** Action Detail */
+            action_detail?: string | null;
+            /** Dept Name */
+            dept_name?: string | null;
+            /** Attach File Url */
+            attach_file_url?: string | null;
+        };
+        /** DrugSafetyLettersResponse */
+        DrugSafetyLettersResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DrugSafetyLetterItem"][];
         };
         /** DrugSearchFacets */
         DrugSearchFacets: {
@@ -1802,6 +2091,26 @@ export interface components {
              * @default 0
              */
             monograph_count: number;
+            /**
+             * Bundle Count
+             * @default 0
+             */
+            bundle_count: number;
+            /**
+             * Patent Count
+             * @default 0
+             */
+            patent_count: number;
+            /**
+             * Reval Count
+             * @default 0
+             */
+            reval_count: number;
+            /**
+             * Safety Letter Count
+             * @default 0
+             */
+            safety_letter_count: number;
         };
         /** DurCheckComboAlert */
         DurCheckComboAlert: {
@@ -2259,6 +2568,38 @@ export interface components {
              * @description 응답 생성 시각 (KST)
              */
             timestamp?: string;
+        };
+        /** SafetyLetterItem */
+        SafetyLetterItem: {
+            /** Letter No */
+            letter_no: string;
+            /** Title */
+            title: string;
+            /** Notice No */
+            notice_no?: string | null;
+            /** Div Name */
+            div_name?: string | null;
+            /** Notice Date */
+            notice_date?: string | null;
+            /** Open Start Date */
+            open_start_date?: string | null;
+            /** Summary */
+            summary?: string | null;
+            /** Content */
+            content?: string | null;
+            /** Action Detail */
+            action_detail?: string | null;
+            /** Dept Name */
+            dept_name?: string | null;
+            /** Attach File Url */
+            attach_file_url?: string | null;
+        };
+        /** SafetyLetterListResponse */
+        SafetyLetterListResponse: {
+            /** Data */
+            data: components["schemas"]["SafetyLetterItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** ValidationError */
         ValidationError: {
@@ -2987,6 +3328,134 @@ export interface operations {
             };
         };
     };
+    get_drug_bundles_api_v1_drugs__item_seq__bundles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugBundlesResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_patents_api_v1_drugs__item_seq__patents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugPatentsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_revaluations_api_v1_drugs__item_seq__revaluations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugRevaluationsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_safety_letters_api_v1_drugs__item_seq__safety_letters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugSafetyLettersResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_pill_ident_api_v1_ident_search_get: {
         parameters: {
             query?: {
@@ -3158,6 +3627,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecallListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_safety_letters_api_v1_safety_letters_get: {
+        parameters: {
+            query?: {
+                /** @description 제목·요약·본문 키워드 검색 */
+                q?: string | null;
+                /** @description 페이지 번호 */
+                page?: number;
+                /** @description 페이지당 건수 (최대 50) */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyLetterListResponse"];
                 };
             };
             /** @description Validation Error */

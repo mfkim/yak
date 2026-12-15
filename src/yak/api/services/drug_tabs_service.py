@@ -12,14 +12,22 @@ from yak.api.schemas.common import PaginationMeta
 from yak.api.schemas.drug_tabs import (
     DrugAlternativeCounts,
     DrugAlternativeItem,
+    DrugBundleMemberItem,
+    DrugBundlesResponse,
     DrugDiseaseItem,
     DrugMonographItem,
     DrugMonographsResponse,
     DrugOrganDosingResponse,
     DrugPackageItem,
     DrugPackagesResponse,
+    DrugPatentItem,
+    DrugPatentsResponse,
     DrugPriceHistoryItem,
     DrugPriceHistoryResponse,
+    DrugRevaluationItem,
+    DrugRevaluationsResponse,
+    DrugSafetyLetterItem,
+    DrugSafetyLettersResponse,
     DrugSectionItem,
     DrugSectionsResponse,
     FdaSpecificPopulationRef,
@@ -455,6 +463,134 @@ def get_drug_monographs(
             nlm=_NLM_ATTRIBUTION,
             openfda=_OPENFDA_ATTRIBUTION,
         ),
+    )
+    cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
+    return model, False
+
+
+def get_drug_bundles(
+    conn: Connection,
+    *,
+    cache: CacheClient,
+    settings: ApiSettings,
+    item_seq: str,
+) -> tuple[DrugBundlesResponse, bool]:
+    key = cache.build_key("drug:bundles", item_seq)
+    cached = cache.get_json(key)
+    if cached == NOT_FOUND_SENTINEL:
+        raise DrugNotFoundError(item_seq)
+    if cached is not None:
+        return DrugBundlesResponse.model_validate(cached), True
+
+    if not drug_repo.drug_exists(conn, item_seq):
+        cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
+        raise DrugNotFoundError(item_seq)
+
+    rows = drug_tabs_repo.get_drug_bundles(conn, item_seq)
+    items = [
+        DrugBundleMemberItem(
+            **r,
+            is_self=(str(r["member_item_seq"]) == item_seq),
+            member_pay_type_label=_pay_label(r.get("member_pay_type")),
+        )
+        for r in rows
+    ]
+    cluster_seq = items[0].cluster_trust_seq if items else None
+    manuf = next((i.manuf_name for i in items if i.manuf_name), None)
+    model = DrugBundlesResponse(
+        item_seq=item_seq,
+        cluster_trust_seq=cluster_seq,
+        manuf_name=manuf,
+        total=len(items),
+        items=items,
+    )
+    cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
+    return model, False
+
+
+def get_drug_patents(
+    conn: Connection,
+    *,
+    cache: CacheClient,
+    settings: ApiSettings,
+    item_seq: str,
+) -> tuple[DrugPatentsResponse, bool]:
+    key = cache.build_key("drug:patents", item_seq)
+    cached = cache.get_json(key)
+    if cached == NOT_FOUND_SENTINEL:
+        raise DrugNotFoundError(item_seq)
+    if cached is not None:
+        return DrugPatentsResponse.model_validate(cached), True
+
+    if not drug_repo.drug_exists(conn, item_seq):
+        cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
+        raise DrugNotFoundError(item_seq)
+
+    rows = drug_tabs_repo.get_drug_patents(conn, item_seq)
+    items = [DrugPatentItem.model_validate(r) for r in rows]
+    model = DrugPatentsResponse(
+        item_seq=item_seq,
+        total=len(items),
+        active_count=sum(1 for i in items if i.is_active_patent),
+        items=items,
+    )
+    cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
+    return model, False
+
+
+def get_drug_revaluations(
+    conn: Connection,
+    *,
+    cache: CacheClient,
+    settings: ApiSettings,
+    item_seq: str,
+) -> tuple[DrugRevaluationsResponse, bool]:
+    key = cache.build_key("drug:revaluations", item_seq)
+    cached = cache.get_json(key)
+    if cached == NOT_FOUND_SENTINEL:
+        raise DrugNotFoundError(item_seq)
+    if cached is not None:
+        return DrugRevaluationsResponse.model_validate(cached), True
+
+    if not drug_repo.drug_exists(conn, item_seq):
+        cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
+        raise DrugNotFoundError(item_seq)
+
+    rows = drug_tabs_repo.get_drug_revaluations(conn, item_seq)
+    items = [DrugRevaluationItem.model_validate(r) for r in rows]
+    model = DrugRevaluationsResponse(
+        item_seq=item_seq,
+        total=len(items),
+        items=items,
+    )
+    cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
+    return model, False
+
+
+def get_drug_safety_letters(
+    conn: Connection,
+    *,
+    cache: CacheClient,
+    settings: ApiSettings,
+    item_seq: str,
+) -> tuple[DrugSafetyLettersResponse, bool]:
+    key = cache.build_key("drug:safety_letters", item_seq)
+    cached = cache.get_json(key)
+    if cached == NOT_FOUND_SENTINEL:
+        raise DrugNotFoundError(item_seq)
+    if cached is not None:
+        return DrugSafetyLettersResponse.model_validate(cached), True
+
+    if not drug_repo.drug_exists(conn, item_seq):
+        cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
+        raise DrugNotFoundError(item_seq)
+
+    rows = drug_tabs_repo.get_drug_safety_letters(conn, item_seq)
+    items = [DrugSafetyLetterItem.model_validate(r) for r in rows]
+    model = DrugSafetyLettersResponse(
+        item_seq=item_seq,
+        total=len(items),
+        items=items,
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
     return model, False
