@@ -304,7 +304,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_ext.set_defaults(func=_cmd_sync)
 
     p_atc = sync_sub.add_parser(
-        "atc", help="WHO ATC 계층 분류 사전 수집 (NLM RxClass L1~4 + Wikidata CC0 L5)"
+        "atc", help="WHO ATC Level 1~4 계층 분류 사전 수집 (NIH NLM RxClass)"
     )
     p_atc.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_atc.set_defaults(func=_cmd_sync)

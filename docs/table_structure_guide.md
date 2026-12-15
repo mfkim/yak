@@ -171,7 +171,7 @@ flowchart TD
 | --- | ---: | --- | --- |
 | `ext_ingr_global_map` | 3,872 | `raw_ingr_norm` | 국내 영문 주성분 → RxNorm(`rxcui`) / FDA(`unii`) 매핑 캐시 및 실패 상태. 재실행 시 기처리 성분 API 중복 호출 방지 |
 | `ext_ingr_monographs` | 1,248 | `monograph_key` | OpenFDA 공식 라벨 원문 19개 임상 섹션(블랙박스 경고·작용기전·약동학·약력학·임상시험·특수집단 등) |
-| `ext_atc_classes` | 5,330 | `atc_code` | WHO ATC 계층 분류 사전 (Level 1~4: NIH NLM RxClass, Level 5 보강: Wikidata CC0 1.0) |
+| `ext_atc_classes` | 1,319 | `atc_code` | WHO ATC Level 1~4 계층 분류 사전 (NIH NLM RxClass ATC1-4 공식 원천) |
 
 ---
 
@@ -270,7 +270,7 @@ flowchart LR
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_price_history` | 보험코드별 약가·급여 변동 시계열 (SCD Type 2 이력) |
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_production` | **[신규]** 연도별 완제의약품 생산실적 시계열 (`prod_amount_thousand`) |
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_change_history` | **[신규]** 품목별·문서별(`ALL`/`EE`/`UD`/`NB`) 허가 변경이력 타임라인 |
-| 코드 · 계층 탐색 (1) | `v_atc_hierarchy` | **[신규]** WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 RxClass + 5단계 HIRA 우선 / Wikidata CC0 폴백) |
+| 코드 · 계층 탐색 (1) | `v_atc_hierarchy` | **[신규]** WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 NIH NLM RxClass + 5단계 심평원 HIRA) |
 | 약가 · 코드 · 생산 · 이력 · 대체 (5) | `v_drug_alternatives` | 4단계 상호배타 대체약(심평원 9자리 → 4자리 → ATC 7자리 → 5자리 + 생산실적 랭킹). ※ API에서 `WHERE source_item_seq = :seq` + `LIMIT` 필수 |
 | DUR 안전성 (3) | `v_drug_dur_details` | 품목 단위 DUR 7종 상세 규칙 |
 | DUR 안전성 (3) | `v_drug_dur_combo` | 품목별 병용금기 상대 성분 목록 |

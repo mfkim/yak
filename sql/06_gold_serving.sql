@@ -1584,7 +1584,7 @@ WHERE NOT is_deleted
   AND item_seq IS NOT NULL;
 
 
--- [3-22] gold.v_atc_hierarchy : WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 RxClass + 5단계 HIRA 우선 / Wikidata 폴백)
+-- [3-22] gold.v_atc_hierarchy : WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 NLM RxClass + 5단계 HIRA)
 CREATE OR REPLACE VIEW gold.v_atc_hierarchy AS
 SELECT
     atc_code::VARCHAR(20) AS atc_code,
@@ -1595,7 +1595,6 @@ SELECT
     source_system
 FROM src.ext_atc_classes
 WHERE NOT is_deleted
-  AND atc_level BETWEEN 1 AND 4
 
 UNION ALL
 
@@ -1617,28 +1616,6 @@ FROM (
       AND atc_name IS NOT NULL
       AND BTRIM(atc_name) <> ''
     ORDER BY atc_code, edi_code
-) AS lvl5
-
-UNION ALL
-
-SELECT
-    e.atc_code::VARCHAR(20) AS atc_code,
-    5::SMALLINT AS atc_level,
-    e.parent_code::VARCHAR(20) AS parent_code,
-    e.atc_name_en,
-    e.atc_name_ko,
-    e.source_system
-FROM src.ext_atc_classes e
-WHERE NOT e.is_deleted
-  AND e.atc_level = 5
-  AND NOT EXISTS (
-      SELECT 1
-      FROM src.hira_atc_master h
-      WHERE NOT h.is_deleted
-        AND LENGTH(h.atc_code) = 7
-        AND h.atc_name IS NOT NULL
-        AND BTRIM(h.atc_name) <> ''
-        AND h.atc_code = e.atc_code
-  );
+) AS lvl5;
 
 COMMIT;

@@ -143,7 +143,7 @@ flowchart LR
 | `GET` | `/api/v1/drugs/{item_seq}/sections` | `v_drug_sections` | 허가 원문 구조화 문단 아코디언 (`doc_type=EE/UD/NB/PN`, `organ_only` 필터 지원) |
 | `GET` | `/api/v1/drugs/{item_seq}/nedrug-docs` | `v_drug_nedrug_docs` | **[신규 · 안전나라]** `nh3` 살균 허가원문 HTML(`ee_html`·`ud_html`·`nb_html`, 표 보존) 및 보강 메타(단위총중량·세부포장·동영상/PDF URL) |
 | `GET` | `/api/v1/drugs/{item_seq}/change-history` | `v_drug_change_history` | **[신규 · 안전나라]** 품목별·문서별 허가 변경이력 타임라인 (`doc_scope=ALL/EE/UD/NB`, `counts_by_scope`, 페이징 `size<=100`) |
-| `GET` | `/api/v1/atc/{atc_code}/hierarchy` | `v_atc_hierarchy` | **[신규 · ATC]** WHO ATC 1~5단계 계층 구조 조회 (1~4단계 RxClass + 5단계 HIRA 우선 / Wikidata CC0 폴백, 가변 1~5단계·Redis 캐시) |
+| `GET` | `/api/v1/atc/{atc_code}/hierarchy` | `v_atc_hierarchy` | **[신규 · ATC]** WHO ATC 1~5단계 계층 구조 조회 (1~4단계 NIH NLM RxClass + 5단계 심평원 HIRA, 가변 1~5단계·Redis 캐시) |
 | `GET` | `/api/v1/drugs/{item_seq}/organ-dosing` | `v_drug_organ_dosing`, `v_drug_monographs` | **[플러스알파]** 신장애·간장애 투여 주의 자동 발췌 + FDA 특수환자군 참고 |
 | `GET` | `/api/v1/drugs/{item_seq}/ingredients` | `v_drug_main_ingrs`, `v_drug_ingredients`, `v_drug_materials` | 공식 주성분 + 파싱 주성분·첨가제 + 원료약품 및 분량 표 3단 통합 |
 | `GET` | `/api/v1/drugs/{item_seq}/monographs` | `v_drug_monographs` | **[유료 성분정보 대체]** OpenFDA 19개 임상 섹션 아코디언 배열 + `boxed_warning` + `summary_kor` (`summary_only=true` 경량 모드 지원) |
@@ -187,7 +187,7 @@ flowchart LR
 | **M3. 임상 · 약가 · 대체 · 모노그래프** | `/sections`, `/organ-dosing`, `/packages`, `/price-history`, `/alternatives`, `/dur`, `/dur/combo-drugs`, `/diseases`, `/recalls`, `/monographs` | 탭 분리 건수 · `LIMIT` 가드 · 결과 내 재검색 통합 테스트 |
 | **M4. 역검색 · 처방점검 · 캐시 연동** | `/ident/search`, `/diseases/search`, `/diseases/{disease_code}/drugs`, `POST /dur/check`, `/recalls` + `yak refresh` 종료 시 `INCR yak:cache:ver` 연동 | 다제 병용금기 교차 판정 테스트 + 캐시 HIT/무효화 E2E 검증 |
 | **M5. 의약품안전나라(`nedrug`) 보강** | `/nedrug-docs`, `/production`, `/change-history` 3종 추가 + 생산실적 랭킹(`prod_desc`, `relevance`·`alternatives` 타이브레이커) + `is_rmp_target` 필터 + `redis-py 6` 무경고 정리 | 전체 61개 테스트 `pytest -W error` 0 warnings 통과 + OpenAPI 29개 경로 전수 검증 |
-| **M6. WHO ATC 계층 탐색** | `GET /api/v1/atc/{atc_code}/hierarchy` 추가 + `src.ext_atc_classes`(NLM RxClass L1~4 · Wikidata CC0 L5) + `gold.v_atc_hierarchy` + React 계층 모달·동일 계열 검색 연동 | 전체 68개 테스트 `pytest -W error` 0 warnings 통과 + OpenAPI 30개 경로 전수 검증 |
+| **M6. WHO ATC 계층 탐색** | `GET /api/v1/atc/{atc_code}/hierarchy` 추가 + `src.ext_atc_classes`(NIH NLM RxClass L1~4) + `gold.v_atc_hierarchy`(HIRA L5 통합) + React 계층 모달·동일 계열 검색 연동 | 전체 68개 테스트 `pytest -W error` 0 warnings 통과 + OpenAPI 30개 경로 전수 검증 |
 
 ---
 

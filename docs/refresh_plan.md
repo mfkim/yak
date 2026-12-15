@@ -1,6 +1,6 @@
 # yak 운영 데이터 갱신계획서 (Refresh Plan)
 
-> **최종 동기화:** 2026-12-14 23:30:38 KST · `src/yak/cli.py` 및 PostgreSQL 18 실DB(물리 테이블 35 + 마트 5 = 40종) 검증 완료
+> **최종 동기화:** 2026-12-15 09:42:29 KST · `src/yak/cli.py` 및 PostgreSQL 18 실DB(물리 테이블 35 + 마트 5 = 40종) 검증 완료
 > **한 줄 요약:** 국내 공공 원천 21종 · 의약품안전나라(`nedrug`) 보강 3종 · 해외 모노그래프 2종 · 파생 `core` 6종 · `gold` 마트 5종을 **일간(증분) · 주간(정합성 대조) · 월간(약가/마스터) · 해외(모노그래프) · 안전나라(독립 증분)** 5계층 주기로 무중단 갱신합니다.
 > **설계 원칙:** 매일 4.2만 건 전체를 긁지 않고 **바뀐 데이터만 차등 적재(`row_hash` Zero-WAL · `cache_update_ts` 스킵)**하며, API 등록 시차와 장애 오삭제를 이중 가드로 차단합니다.
 
@@ -175,7 +175,7 @@ flowchart TD
 | `src` | `hira_atc_master`, `hira_disease_master` (2) | 월간 | 전량 스캔 (odcloud JSON) | 전량 대조 Soft Delete + WAP 가드 | |
 | `src` | `kpis_standard_codes` (1) | 월간 | 로컬 CSV 스트리밍 전량 | 전량 대조 Soft Delete + WAP 가드 | `data/raw/StdCdList.csv` 수동 갱신 |
 | `src` | `ext_ingr_global_map`, `ext_ingr_monographs` (2) | 월간 (해외) | 미매핑 신규 성분 증분 | 캐시 누적 (`--retry-errors` 재시도) | OpenFDA 키 유무로 `--workers` 조절 |
-| `src` | `ext_atc_classes` (1) | 월간 / 연 1회 개정 (`yak sync atc` · `external` 통합) | 전량 Hash-Diff UPSERT (NLM RxClass L1~4 + Wikidata CC0 L5) | WAP 가드 통과 후 미등장 코드 Soft Delete | `gold.v_atc_hierarchy` 즉시 반영 (마트 재갱신 불필요) |
+| `src` | `ext_atc_classes` (1) | 월간 / 연 1회 개정 (`yak sync atc` · `external` 통합) | 전량 Hash-Diff UPSERT (NIH NLM RxClass ATC1-4) | WAP 가드 통과 후 미등장 코드 Soft Delete | `gold.v_atc_hierarchy` 즉시 반영 (마트 재갱신 불필요) |
 | `core` | `drug_sections`, `drug_ingredients`, `drug_materials` (3) | 일간 + 주간 | 대상 `item_seq` 부분 재파싱 | `pg_temp` 대조 Stale Pruning | 변경 품목만 정밀 삭제·갱신 |
 | `core` | `drug_disease_links` (1) | 일간 + 주간 + 월간 | 일/주 부분 + 월간 전량 재매핑 | Stale Pruning | KCD 상병 사전 갱신 시 전량 반영 |
 | `core` | `drug_monograph_links` (1) | 일간 + 주간 + 해외 | 일/주 부분 + 해외 전량 재구축 | Stale Pruning | |

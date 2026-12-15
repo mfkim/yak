@@ -24,7 +24,7 @@ flowchart LR
 | `ops` | `etl_watermarks` | Table | 7 | 26 | 40 kB | 원천별 마지막 성공 실행 ID·증분 기준일·직전 건수(WAP 급감 가드 기준) |
 | `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1328 kB | 국내 영문 주성분 → RxNorm(rxcui)/FDA(unii) 매핑 캐시 및 실패 상태 |
 | `src` | `ext_ingr_monographs` | Table | 42 | 1,248 | 31 MB | OpenFDA 공식 의약품 라벨 19개 임상 섹션 원문 |
-| `src` | `ext_atc_classes` | Table | 11 | 5,330 | 1264 kB | WHO ATC 계층 분류 사전 (Level 1~4: NLM RxClass, Level 5 보강: Wikidata CC0 1.0) |
+| `src` | `ext_atc_classes` | Table | 11 | 1,319 | 384 kB | WHO ATC Level 1~4 계층 분류 사전 (NIH NLM RxClass ATC1-4 공식 원천) |
 | `src` | `hira_atc_master` | Table | 16 | 21,967 | 7776 kB | 보험코드별 WHO ATC 7자리 분류 코드 및 약효군명 |
 | `src` | `hira_dgamt` | Table | 24 | 94,433 | 30 MB | 심평원 약가기준정보 SCD Type 2 이력(급여·상한가·주성분코드·변경전후 EDI) |
 | `src` | `hira_disease_master` | Table | 19 | 44,846 | 34 MB | KCD-8 한국표준질병사인분류 사전(한글/영문명·완전코드·감염병 구분) |
@@ -62,7 +62,7 @@ flowchart LR
 | `gold` | `mv_dur_ingr_drugs` | Materialized View | 2 | 15,674 | 2112 kB | [마트 Step 2] DUR 성분코드(Dxxxxxx) → 국내 품목 역매핑 인덱스 |
 | `gold` | `v_drug_alternatives` | View | 21 | - | - | [서빙 뷰] 4단계 상호배타 대체약 (WHERE source_item_seq + LIMIT 필수) |
 | `gold` | `v_drug_change_history` | View | 8 | - | - | [서빙 뷰] 품목별·문서별 허가 변경이력 타임라인 |
-| `gold` | `v_atc_hierarchy` | View | 6 | - | - | [서빙 뷰] WHO ATC 1~5단계 통합 계층 조회 (RxClass L1~4 + HIRA 우선 / Wikidata CC0 폴백) |
+| `gold` | `v_atc_hierarchy` | View | 6 | - | - | [서빙 뷰] WHO ATC 1~5단계 통합 계층 조회 (NIH NLM RxClass L1~4 + 심평원 HIRA L5) |
 | `gold` | `v_drug_code_packages` | View | 18 | - | - | [서빙 뷰] 포장별 표준코드(바코드)·EDI·급여·약가 목록 |
 | `gold` | `v_drug_detail` | View | 104 | - | - | [서빙 뷰] 상세 페이지 1:1 종합(LATERAL LIMIT 1 팬아웃 차단) |
 | `gold` | `v_drug_diseases` | View | 11 | - | - | [서빙 뷰] 허가 효능 기반 KCD-8 연관 상병코드 |
@@ -282,17 +282,17 @@ flowchart LR
 
 ### `src.ext_atc_classes`
 
-> **유형:** Table · **컬럼:** 11개 · **적재 건수:** 5,330건 · **용량:** 1264 kB
-> **설명:** WHO ATC 계층 분류 사전 (Level 1~4: NIH NLM RxClass, Level 5 보강: Wikidata CC0 1.0)
+> **유형:** Table · **컬럼:** 11개 · **적재 건수:** 1,319건 · **용량:** 384 kB
+> **설명:** WHO ATC Level 1~4 계층 분류 사전 (NIH NLM RxClass ATC1-4 공식 원천)
 
 | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 |---|---|---|---|---|
-| `atc_code` | `character varying(10)` | NO | `-` | ATC 분류 코드 (1/3/4/5/7자리) |
-| `atc_level` | `smallint` | NO | `-` | ATC 계층 단계 (1: 해부학적 주군, 2: 치료학적 부군, 3: 약리학적 소군, 4: 화학적 소군, 5: 화학물질명) |
+| `atc_code` | `character varying(10)` | NO | `-` | ATC 분류 코드 (1/3/4/5자리) |
+| `atc_level` | `smallint` | NO | `-` | ATC 계층 단계 (1: 해부학적 주군, 2: 치료학적 부군, 3: 약리학적 소군, 4: 화학적 소군) |
 | `parent_code` | `character varying(10)` | YES | `-` | 직계 상위 ATC 코드 (Level 1은 NULL) |
-| `atc_name_en` | `text` | NO | `-` | 영문 분류명 |
+| `atc_name_en` | `text` | NO | `-` | WHO 공식 영문 분류명 |
 | `atc_name_ko` | `text` | YES | `-` | 국문 분류명 (향후 확장용) |
-| `source_system` | `character varying(30)` | NO | `'NLM_RXCLASS'::character varying` | 수집 원천 식별자 (NLM_RXCLASS | WIKIDATA) |
+| `source_system` | `character varying(30)` | NO | `'NLM_RXCLASS'::character varying` | 수집 원천 식별자 (NLM_RXCLASS) |
 | `row_hash` | `character varying(64)` | NO | `-` | - |
 | `first_seen_at` | `timestamp with time zone` | NO | `now()` | - |
 | `updated_at` | `timestamp with time zone` | NO | `now()` | - |
@@ -303,7 +303,7 @@ flowchart LR
 
 | 제약명 | 유형 | 정의 |
 |---|---|---|
-| `ck_ext_atc_classes_level` | CHECK | `CHECK (((atc_level >= 1) AND (atc_level <= 5)))` |
+| `ck_ext_atc_classes_level` | CHECK | `CHECK (((atc_level >= 1) AND (atc_level <= 4)))` |
 | `ck_ext_atc_classes_row_hash` | CHECK | `CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))` |
 | `ck_ext_atc_classes_soft_del` | CHECK | `CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))` |
 | `ext_atc_classes_atc_code_not_null` | n | `NOT NULL atc_code` |
@@ -2665,7 +2665,7 @@ flowchart LR
 
 > **유형:** View · **컬럼:** 6개
 > **의존 원천 (`pg_depend`):** `src.ext_atc_classes`, `src.hira_atc_master`
-> **설명:** WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 NLM RxClass + 5단계 HIRA 우선 / Wikidata CC0 1.0 폴백)
+> **설명:** WHO ATC 1~5단계 통합 계층 조회 뷰 (1~4단계 NIH NLM RxClass + 5단계 심평원 HIRA)
 
 | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 |---|---|---|---|---|

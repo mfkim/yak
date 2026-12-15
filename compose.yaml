@@ -42,6 +42,7 @@ services:
       - data
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
       TZ: Asia/Seoul
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"

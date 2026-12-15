@@ -1,6 +1,5 @@
 -- =============================================================================
--- 04c_src_ext_atc.sql : WHO ATC 계층 분류 사전
---                       Level 1~4 (NIH NLM RxClass) + Level 5 보강 (Wikidata CC0 1.0)
+-- 04c_src_ext_atc.sql : WHO ATC Level 1~4 계층 분류 사전 (NIH NLM RxClass 원천)
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/04c_src_ext_atc.sql
@@ -28,20 +27,20 @@ CREATE TABLE IF NOT EXISTS src.ext_atc_classes (
     deleted_at      TIMESTAMPTZ
 );
 
-COMMENT ON TABLE  src.ext_atc_classes               IS 'WHO ATC 계층 분류 사전 (Level 1~4: NLM RxClass, Level 5 보강: Wikidata CC0 1.0)';
-COMMENT ON COLUMN src.ext_atc_classes.atc_code      IS 'ATC 분류 코드 (1/3/4/5/7자리)';
-COMMENT ON COLUMN src.ext_atc_classes.atc_level     IS 'ATC 계층 단계 (1: 해부학적 주군, 2: 치료학적 부군, 3: 약리학적 소군, 4: 화학적 소군, 5: 화학물질명)';
+COMMENT ON TABLE  src.ext_atc_classes               IS 'WHO ATC Level 1~4 계층 분류 사전 (NIH NLM RxClass ATC1-4 원천)';
+COMMENT ON COLUMN src.ext_atc_classes.atc_code      IS 'ATC 분류 코드 (1/3/4/5자리)';
+COMMENT ON COLUMN src.ext_atc_classes.atc_level     IS 'ATC 계층 단계 (1: 해부학적 주군, 2: 치료학적 부군, 3: 약리학적 소군, 4: 화학적 소군)';
 COMMENT ON COLUMN src.ext_atc_classes.parent_code   IS '직계 상위 ATC 코드 (Level 1은 NULL)';
-COMMENT ON COLUMN src.ext_atc_classes.atc_name_en   IS '영문 분류명';
+COMMENT ON COLUMN src.ext_atc_classes.atc_name_en   IS 'WHO 공식 영문 분류명';
 COMMENT ON COLUMN src.ext_atc_classes.atc_name_ko   IS '국문 분류명 (향후 확장용)';
-COMMENT ON COLUMN src.ext_atc_classes.source_system IS '수집 원천 식별자 (NLM_RXCLASS | WIKIDATA)';
+COMMENT ON COLUMN src.ext_atc_classes.source_system IS '수집 원천 식별자 (NLM_RXCLASS)';
 
 ALTER TABLE src.ext_atc_classes
     DROP CONSTRAINT IF EXISTS ck_ext_atc_classes_level;
 
 ALTER TABLE src.ext_atc_classes
     ADD CONSTRAINT ck_ext_atc_classes_level
-    CHECK (atc_level BETWEEN 1 AND 5) NOT VALID;
+    CHECK (atc_level BETWEEN 1 AND 4) NOT VALID;
 
 DO $$
 BEGIN

@@ -10,7 +10,7 @@ class AtcLevelNode(BaseModel):
     parent_code: str | None = Field(None, description="직계 상위 ATC 코드")
     atc_name_en: str | None = Field(None, description="WHO/HIRA 영문 분류명")
     atc_name_ko: str | None = Field(None, description="국문 분류명")
-    source_system: str = Field(..., description="데이터 출처 (NLM_RXCLASS | HIRA_ATC | WIKIDATA)")
+    source_system: str = Field(..., description="데이터 출처 (NLM_RXCLASS | HIRA_ATC)")
     is_current: bool = Field(..., description="요청한 ATC 코드와 일치 여부")
 
 

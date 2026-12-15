@@ -3,10 +3,10 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from yak.api.main import app
-from yak.etl.ext_atc import transform_rxclass_atc, transform_wikidata_atc
+from yak.etl.ext_atc import transform_rxclass_atc
 
 
-def test_transform_rxclass_and_wikidata_atc() -> None:
+def test_transform_rxclass_atc_levels_and_invalid() -> None:
     l1 = transform_rxclass_atc({"classId": "n", "className": "NERVOUS SYSTEM"})
     assert l1 is not None
     assert l1["atc_code"] == "N"
@@ -21,22 +21,9 @@ def test_transform_rxclass_and_wikidata_atc() -> None:
     assert transform_rxclass_atc({"classId": "N02BE51", "className": "skip"}) is None
     assert transform_rxclass_atc({"classId": "", "className": "empty"}) is None
 
-    l5 = transform_wikidata_atc(
-        {"code": {"value": "g04be08"}, "label": {"value": "tadalafil"}}
-    )
-    assert l5 is not None
-    assert l5["atc_code"] == "G04BE08"
-    assert l5["atc_level"] == 5
-    assert l5["parent_code"] == "G04BE"
-    assert l5["source_system"] == "WIKIDATA"
 
-    assert transform_wikidata_atc({"code": {"value": "G04BE"}, "label": {"value": "short"}}) is None
-    assert transform_wikidata_atc({"code": {"value": "G04BE08"}, "label": {"value": ""}}) is None
-
-
-def test_atc_hierarchy_hira_priority_and_wikidata_fallback() -> None:
+def test_atc_hierarchy_full_5_levels_and_lowercase() -> None:
     with TestClient(app) as client:
-        # HIRA 급여 품목: Level 5는 HIRA_ATC 우선
         r = client.get("/api/v1/atc/c10aa05/hierarchy")
         assert r.status_code == 200
         d = r.json()["data"]
@@ -53,19 +40,10 @@ def test_atc_hierarchy_hira_priority_and_wikidata_fallback() -> None:
         assert d["levels"][-1]["is_current"] is True
         assert d["levels"][-1]["source_system"] == "HIRA_ATC"
 
-        # HIRA 미등록 비급여 단일성분(타다라필): Level 5는 WIKIDATA 폴백
-        r_wd = client.get("/api/v1/atc/G04BE08/hierarchy")
-        assert r_wd.status_code == 200
-        dw = r_wd.json()["data"]
-        assert dw["atc_code"] == "G04BE08"
-        assert dw["exact_match"] is True
-        assert len(dw["levels"]) == 5
-        assert dw["levels"][-1]["source_system"] == "WIKIDATA"
-        assert dw["levels"][-1]["atc_name_en"]
 
-
-def test_atc_hierarchy_variable_levels_and_partial_lvl5() -> None:
+def test_atc_hierarchy_variable_levels_and_non_hira_lvl5() -> None:
     with TestClient(app) as client:
+        # Level 4 요청 (4단계 반환)
         r4 = client.get("/api/v1/atc/C10AA/hierarchy")
         assert r4.status_code == 200
         d4 = r4.json()["data"]
@@ -73,20 +51,22 @@ def test_atc_hierarchy_variable_levels_and_partial_lvl5() -> None:
         assert len(d4["levels"]) == 4
         assert d4["levels"][-1]["is_current"] is True
 
+        # Level 2 요청 (2단계 반환, atc_lvl4는 None)
         r2 = client.get("/api/v1/atc/C10/hierarchy")
         assert r2.status_code == 200
         d2 = r2.json()["data"]
         assert d2["atc_lvl4"] is None
         assert len(d2["levels"]) == 2
 
-        # HIRA/Wikidata 모두 미등록인 복합제 Level 5 -> 상위 4단계 정상 반환
-        r_partial = client.get("/api/v1/atc/N02BE51/hierarchy")
-        assert r_partial.status_code == 200
-        dp = r_partial.json()["data"]
-        assert dp["atc_code"] == "N02BE51"
-        assert dp["atc_lvl4"] == "N02BE"
-        assert dp["exact_match"] is False
-        assert len(dp["levels"]) == 4
+        # 심평원 급여 목록 미등재 Level 5 -> 상위 4단계 정상 반환 (exact_match=False)
+        for code, lvl4 in (("N02BE51", "N02BE"), ("G04BE08", "G04BE")):
+            r_partial = client.get(f"/api/v1/atc/{code}/hierarchy")
+            assert r_partial.status_code == 200
+            dp = r_partial.json()["data"]
+            assert dp["atc_code"] == code
+            assert dp["atc_lvl4"] == lvl4
+            assert dp["exact_match"] is False
+            assert len(dp["levels"]) == 4
 
 
 def test_atc_hierarchy_validation_and_not_found() -> None:
