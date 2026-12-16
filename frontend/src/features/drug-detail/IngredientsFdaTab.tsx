@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon,
@@ -7,7 +7,6 @@ import {
   FlaskConical,
   Globe,
   Info,
-  Sparkles,
 } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -22,210 +21,14 @@ interface IngredientsFdaTabProps {
   itemSeq: string;
 }
 
-interface StructuredSummaryKor {
-  ingrNameKor: string | null;
-  drugClassKor: string | null;
-  oneLineSummary: string | null;
-  boxedWarningKor: string | null;
-  indicationsKor: string[];
-  dosageHighlightsKor: string | null;
-  mechanismKor: string | null;
-  contraindicationsWarningsKor: string[];
-  adverseReactionsKor: string | null;
-  interactionsPopulationsKor: string | null;
-}
-
-function readStr(obj: Record<string, unknown>, key: string): string | null {
-  const val = obj[key];
-  if (typeof val === "string") {
-    const trimmed = val.trim();
-    return trimmed.length > 0 ? trimmed : null;
-  }
-  return null;
-}
-
-function readStrList(obj: Record<string, unknown>, key: string): string[] {
-  const val = obj[key];
-  if (Array.isArray(val)) {
-    const cleaned = val
-      .filter((x): x is string => typeof x === "string")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    return Array.from(new Set(cleaned));
-  }
-  if (typeof val === "string" && val.trim()) {
-    return [val.trim()];
-  }
-  return [];
-}
-
-function parseSummaryKor(raw: unknown): {
-  structured: StructuredSummaryKor | null;
-  plainText: string | null;
-} {
+function renderSummaryKor(raw: unknown): string | null {
   if (!raw) {
-    return { structured: null, plainText: null };
+    return null;
   }
   if (typeof raw === "string") {
-    const trimmed = raw.trim();
-    return { structured: null, plainText: trimmed || null };
+    return raw.trim() || null;
   }
-  if (typeof raw === "object" && !Array.isArray(raw)) {
-    const rec = raw as Record<string, unknown>;
-    const structured: StructuredSummaryKor = {
-      ingrNameKor: readStr(rec, "ingr_name_kor"),
-      drugClassKor: readStr(rec, "drug_class_kor"),
-      oneLineSummary: readStr(rec, "one_line_summary"),
-      boxedWarningKor: readStr(rec, "boxed_warning_kor"),
-      indicationsKor: readStrList(rec, "indications_kor"),
-      dosageHighlightsKor: readStr(rec, "dosage_highlights_kor"),
-      mechanismKor: readStr(rec, "mechanism_kor"),
-      contraindicationsWarningsKor: readStrList(
-        rec,
-        "contraindications_warnings_kor",
-      ),
-      adverseReactionsKor: readStr(rec, "adverse_reactions_kor"),
-      interactionsPopulationsKor: readStr(rec, "interactions_populations_kor"),
-    };
-    const hasContent = Boolean(
-      structured.oneLineSummary ||
-        structured.indicationsKor.length > 0 ||
-        structured.dosageHighlightsKor ||
-        structured.mechanismKor,
-    );
-    if (hasContent) {
-      return { structured, plainText: null };
-    }
-    const fallbackText =
-      readStr(rec, "summary") ?? readStr(rec, "text") ?? readStr(rec, "content");
-    return { structured: null, plainText: fallbackText };
-  }
-  return { structured: null, plainText: null };
-}
-
-function renderSummaryKorCard(
-  rawSummary: unknown,
-  modelName?: string | null,
-): ReactNode {
-  const { structured, plainText } = parseSummaryKor(rawSummary);
-  if (!structured && !plainText) {
-    return null;
-  }
-
-  if (plainText && !structured) {
-    return (
-      <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4 text-xs leading-relaxed text-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="inline-flex items-center gap-1.5 font-bold text-brand-800">
-            <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-            FDA 라벨 국문 임상 요약
-          </p>
-          {modelName && <Badge variant="blue">{modelName}</Badge>}
-        </div>
-        <p className="mt-1.5 whitespace-pre-line">{plainText}</p>
-      </div>
-    );
-  }
-
-  if (!structured) {
-    return null;
-  }
-
-  return (
-    <div className="space-y-3.5 rounded-xl border border-brand-200 bg-brand-50/40 p-4 text-xs leading-relaxed text-slate-800">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-800">
-            <Sparkles className="h-4 w-4 text-brand-600" />
-            FDA 라벨 국문 핵심 요약
-            {structured.ingrNameKor ? ` · ${structured.ingrNameKor}` : ""}
-          </span>
-          {structured.drugClassKor && (
-            <Badge variant="blue">{structured.drugClassKor}</Badge>
-          )}
-        </div>
-        {modelName && (
-          <Badge variant="slate" className="font-mono text-[11px]">
-            AI 요약 ({modelName})
-          </Badge>
-        )}
-      </div>
-
-      {structured.boxedWarningKor && (
-        <div className="rounded-lg border border-rose-300 bg-rose-50/90 px-3.5 py-2.5 text-rose-950">
-          <p className="flex items-center gap-1.5 font-bold text-rose-700">
-            <AlertOctagon className="h-3.5 w-3.5 shrink-0" />
-            블랙박스 핵심 경고 (국문 요약)
-          </p>
-          <p className="mt-1 whitespace-pre-line">{structured.boxedWarningKor}</p>
-        </div>
-      )}
-
-      {structured.oneLineSummary && (
-        <p className="rounded-lg bg-white/85 px-3.5 py-2.5 font-semibold text-slate-900">
-          {structured.oneLineSummary}
-        </p>
-      )}
-
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        {structured.indicationsKor.length > 0 && (
-          <div className="rounded-lg border border-brand-100 bg-white/90 p-3">
-            <p className="font-bold text-brand-800">주요 승인 적응증</p>
-            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-700">
-              {structured.indicationsKor.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {structured.contraindicationsWarningsKor.length > 0 && (
-          <div className="rounded-lg border border-amber-200/80 bg-white/90 p-3">
-            <p className="font-bold text-amber-800">금기 및 핵심 주의사항</p>
-            <ul className="mt-1.5 list-disc space-y-1 pl-4 text-slate-700">
-              {structured.contraindicationsWarningsKor.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {structured.dosageHighlightsKor && (
-          <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3">
-            <p className="font-bold text-slate-800">용법 · 용량 핵심</p>
-            <p className="mt-1 text-slate-700">{structured.dosageHighlightsKor}</p>
-          </div>
-        )}
-
-        {structured.mechanismKor && (
-          <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3">
-            <p className="font-bold text-slate-800">작용기전 · 약동학</p>
-            <p className="mt-1 text-slate-700">{structured.mechanismKor}</p>
-          </div>
-        )}
-
-        {structured.adverseReactionsKor && (
-          <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3">
-            <p className="font-bold text-slate-800">주요 이상반응</p>
-            <p className="mt-1 text-slate-700">{structured.adverseReactionsKor}</p>
-          </div>
-        )}
-
-        {structured.interactionsPopulationsKor && (
-          <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3">
-            <p className="font-bold text-slate-800">상호작용 · 특수환자군</p>
-            <p className="mt-1 text-slate-700">
-              {structured.interactionsPopulationsKor}
-            </p>
-          </div>
-        )}
-      </div>
-
-      <p className="text-[11px] text-slate-500">
-        ※ 본 국문 요약은 미국 FDA 영문 라벨 원문을 바탕으로 AI가 구조화한 참고 자료이며, 실제 처방·복약 지도 시 국내 식약처 허가사항과 하단 FDA 영문 원문을 반드시 확인하시기 바랍니다.
-      </p>
-    </div>
-  );
+  return JSON.stringify(raw, null, 2);
 }
 
 export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
@@ -435,10 +238,7 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
           ) : (
             <div className="space-y-6">
               {monoQuery.data.items.map((mono) => {
-                const summaryNode = renderSummaryKorCard(
-                  mono.summary_kor,
-                  mono.summary_model_name,
-                );
+                const summaryText = renderSummaryKor(mono.summary_kor);
                 return (
                   <div
                     key={mono.monograph_key}
@@ -488,7 +288,12 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
                     )}
 
                     {/* 국문 요약 (존재 시) */}
-                    {summaryNode}
+                    {summaryText && (
+                      <div className="rounded-xl border border-brand-200 bg-brand-50/50 p-4 text-xs leading-relaxed text-slate-800">
+                        <p className="font-bold text-brand-800">국문 임상 요약</p>
+                        <p className="mt-1.5 whitespace-pre-line">{summaryText}</p>
+                      </div>
+                    )}
 
                     {/* 19섹션 아코디언 */}
                     <div className="divide-y divide-slate-100 rounded-xl border border-line bg-white">

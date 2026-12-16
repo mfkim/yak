@@ -8,8 +8,9 @@ from urllib.parse import unquote
 
 from dotenv import load_dotenv
 
+load_dotenv()
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(PROJECT_ROOT / ".env")
 
 
 @dataclass(frozen=True)
@@ -22,8 +23,6 @@ class Settings:
     http_timeout: float = 30.0
     http_max_retries: int = 4
     wap_max_drop_ratio: float = 0.15
-    gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
 
 
 @lru_cache(maxsize=1)
@@ -37,10 +36,4 @@ def get_settings() -> Settings:
             os.environ.get("YAK_BRONZE_DIR", PROJECT_ROOT / "data" / "bronze")
         ),
         raw_dir=Path(os.environ.get("YAK_RAW_DIR", PROJECT_ROOT / "data" / "raw")),
-        gemini_api_key=(
-            os.environ.get("GEMINI_API_KEY", "").strip()
-            or os.environ.get("GOOGLE_API_KEY", "").strip()
-            or None
-        ),
-        gemini_model=(os.environ.get("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"),
     )

@@ -286,17 +286,5 @@ def run_external_pipeline(
         refresh_days=refresh_days,
     )
     rebuild_drug_monograph_links(run_mode="full", run_date=today)
-    from yak.config import get_settings as _get_ext_settings
-
-    if _get_ext_settings().gemini_api_key:
-        from yak.etl.summarize_monographs import sync_monograph_summaries
-
-        sync_monograph_summaries(
-            run_mode="external", run_date=today, workers=workers, bump_cache=False
-        )
-    else:
-        print(
-            "  [안내] GEMINI_API_KEY 미설정으로 모노그래프 국문 요약 단계를 건너뜁니다."
-        )
     if refresh_gold:
         refresh_matviews(concurrent=True)

@@ -219,17 +219,6 @@ def _cmd_sync(args: argparse.Namespace) -> None:
             refresh_days=args.refresh_days,
             refresh_gold=not args.no_refresh,
         )
-    elif args.sync_cmd == "summaries":
-        from yak.etl.summarize_monographs import sync_monograph_summaries
-
-        sync_monograph_summaries(
-            run_date=args.run_date,
-            limit=args.limit,
-            workers=args.workers,
-            rpm=args.rpm,
-            model=args.model,
-            force=args.force,
-        )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -320,24 +309,6 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_ext.add_argument("--no-refresh", action="store_true")
     p_ext.set_defaults(func=_cmd_sync)
-
-    p_sum = sync_sub.add_parser(
-        "summaries",
-        help="FDA 모노그래프 Gemini 국문 핵심 임상 요약 생성 (core.ingr_monograph_summaries)",
-    )
-    p_sum.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
-    p_sum.add_argument(
-        "--limit", type=int, default=None, help="생성 건수 상한 (스모크/분할용)"
-    )
-    p_sum.add_argument("--workers", type=int, default=4, help="병렬 워커 수 (기본: 4)")
-    p_sum.add_argument(
-        "--rpm", type=float, default=60.0, help="분당 최대 요청 수 RPM (기본: 60)"
-    )
-    p_sum.add_argument(
-        "--model", default=None, help="Gemini 모델명 (기본: GEMINI_MODEL)"
-    )
-    p_sum.add_argument("--force", action="store_true", help="기존 요약도 강제 재생성")
-    p_sum.set_defaults(func=_cmd_sync)
 
     return parser
 
