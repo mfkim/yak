@@ -17,32 +17,37 @@ import { YakLogo } from "./YakLogo";
 const TOOL_LINKS = [
   {
     to: "/ident",
-    label: "약품 식별 검색",
-    desc: "모양·색상·각인 역검색",
+    label: "식별",
+    menuLabel: "약품 식별",
+    desc: "모양·색상·각인으로 찾기",
     icon: Pill,
   },
   {
     to: "/dur",
-    label: "다제 DUR 점검",
-    desc: "병용금기·효능중복 분석",
+    label: "DUR",
+    menuLabel: "DUR 점검",
+    desc: "병용금기·효능중복 확인",
     icon: ShieldAlert,
   },
   {
     to: "/compare",
-    label: "의약품 비교",
-    desc: "2~5품목 나란히 비교",
+    label: "비교",
+    menuLabel: "약품 비교",
+    desc: "여러 품목 정보 비교",
     icon: GitCompareArrows,
   },
   {
     to: "/diseases",
-    label: "상병코드 역검색",
-    desc: "KCD-8 질환별 치료약",
+    label: "상병",
+    menuLabel: "상병 검색",
+    desc: "질환별 연관 의약품",
     icon: Stethoscope,
   },
   {
     to: "/recalls",
-    label: "회수·안전성서한",
-    desc: "위해의약품 회수 · 안전성 서한",
+    label: "안전",
+    menuLabel: "안전 알림",
+    desc: "회수·안전성 서한",
     icon: AlertOctagon,
   },
 ] as const;
@@ -88,7 +93,7 @@ export function TopHeader() {
       className={cn(
         "sticky top-0 z-40 border-b transition-colors",
         isHome
-          ? "border-transparent bg-white/85 backdrop-blur-xl"
+          ? "border-transparent bg-white/85 backdrop-blur-xl dark:border-line"
           : "border-line bg-white/95 backdrop-blur-xl",
       )}
     >
@@ -112,14 +117,14 @@ export function TopHeader() {
         )}
 
         <div className="flex items-center gap-1 sm:gap-2">
-          <nav aria-label="주요 도구" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="주요 도구" className="hidden shrink-0 items-center gap-0.5 lg:flex">
             {TOOL_LINKS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
-                    "rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
+                    "whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition",
                     isActive ||
                     (item.to === "/recalls" && location.pathname === "/safety-letters")
                       ? "bg-brand-50 text-brand-700"
@@ -173,7 +178,7 @@ export function TopHeader() {
                         </span>
                         <span className="min-w-0">
                           <span className="block text-sm font-semibold text-slate-800">
-                            {item.label}
+                            {item.menuLabel}
                           </span>
                           <span className="block truncate text-xs text-slate-500">
                             {item.desc}

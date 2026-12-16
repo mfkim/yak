@@ -5,6 +5,7 @@ import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import type { TrayDrugItem } from "@/stores/useTrayStore";
@@ -76,13 +77,13 @@ export function DrugQuickPicker({
         )}
       >
         <Search className="h-4 w-4 shrink-0 text-slate-400" />
-        <input
+        <ImeInput
           type="text"
           value={query}
           disabled={isFull}
           onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value);
+          onValueChange={(value) => {
+            setQuery(value);
             setOpen(true);
           }}
           placeholder={

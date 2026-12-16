@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
@@ -103,12 +104,12 @@ export function DiseaseSearchPage() {
         <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
-            <input
+            <ImeInput
               type="search"
               value={inputQ}
-              onChange={(e) => setInputQ(e.target.value)}
+              onValueChange={setInputQ}
               placeholder="상병코드(E11, I10) 또는 질환명(당뇨, 고혈압, 고지혈증) 입력"
-              className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-3 text-sm text-slate-900 focus:border-brand-500 focus:bg-white focus:outline-none"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-surface-card pl-10 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
             />
           </div>
           <Button type="submit" variant="primary" size="md">

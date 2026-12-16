@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -165,12 +166,14 @@ export function PillIdentPage() {
             </label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
+              <ImeInput
                 type="search"
                 value={printText}
-                onChange={(e) => update({ print_text: e.target.value || null })}
+                onValueChange={(value) =>
+                  update({ print_text: value || null })
+                }
                 placeholder="예: TY, 500, LP, G10 등 알약 표면 문자 입력"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-surface-card pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
               />
             </div>
           </div>

@@ -6,6 +6,7 @@ import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { isCodeQuery } from "@/lib/format";
@@ -128,14 +129,13 @@ export function SearchAutocompleteBox({
             : "h-10 rounded-full border-slate-200 bg-slate-50/80 px-1.5 focus-within:border-brand-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-brand-100 dark:border-line dark:bg-surface-card dark:focus-within:bg-surface-card",
         )}
       >
-        {/* 리뉴얼 드러그인포 AI/스마트 검색 모드 pill 스위치 */}
         <button
           type="button"
           role="switch"
           aria-checked={smartMode}
-          aria-label="스마트 검색"
+          aria-label="연관 검색"
           onClick={() => setSmartMode((prev) => !prev)}
-          title="스마트 검색 모드: 질환명(고혈압·고지혈증·당뇨) 및 효능군까지 확장 검색"
+          title="질환명과 효능군까지 검색 범위를 넓힙니다"
           className={cn(
             "flex shrink-0 items-center gap-1.5 rounded-full transition",
             isHero ? "px-3 py-1.5" : "px-2 py-1",
@@ -161,7 +161,7 @@ export function SearchAutocompleteBox({
                 : "hidden text-xs sm:inline",
             )}
           >
-            스마트 검색
+            연관 검색
           </span>
           <span
             aria-hidden="true"
@@ -193,12 +193,12 @@ export function SearchAutocompleteBox({
           )}
         />
 
-        <input
+        <ImeInput
           type="text"
           value={query}
           onFocus={() => setOpen(true)}
-          onChange={(e) => {
-            setQuery(e.target.value);
+          onValueChange={(value) => {
+            setQuery(value);
             setActiveIdx(-1);
             setOpen(true);
           }}
@@ -206,7 +206,7 @@ export function SearchAutocompleteBox({
           autoComplete="off"
           placeholder={
             smartMode
-              ? "질환명(고지혈증·고혈압·당뇨), 효능군, 약품명을 입력하세요."
+              ? "질환명·효능군·약품명을 입력하세요."
               : "약품명, 성분명, 보험코드(9자리), 표준바코드(13자리)를 입력하세요."
           }
           className={cn(
@@ -321,7 +321,7 @@ export function SearchAutocompleteBox({
               >
                 <span>
                   &ldquo;{trimmed}&rdquo; 전체 검색 결과 보기
-                  {smartMode ? " (스마트 검색)" : ""}
+                  {smartMode ? " (연관 검색)" : ""}
                 </span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </button>

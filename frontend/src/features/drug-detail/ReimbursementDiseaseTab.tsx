@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -422,15 +423,15 @@ export function ReimbursementDiseaseTab({
 
           <div className="relative w-full sm:w-64">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
+            <ImeInput
               type="search"
               value={diseaseQ}
-              onChange={(e) => {
-                setDiseaseQ(e.target.value);
+              onValueChange={(value) => {
+                setDiseaseQ(value);
                 setDiseasePage(1);
               }}
               placeholder="상병코드(E11)·상병명 재검색"
-              className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-xs focus:border-brand-500 focus:bg-white focus:outline-none"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-surface-card pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
             />
           </div>
         </div>

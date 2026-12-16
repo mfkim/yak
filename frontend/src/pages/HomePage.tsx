@@ -83,12 +83,15 @@ export function HomePage() {
       <section className="mx-auto max-w-5xl px-4 pb-12 pt-14 text-center sm:px-6 sm:pt-20">
         <YakLogo size="lg" className="mb-5 justify-center" />
         <h1 className="text-2xl font-bold leading-snug tracking-tight text-slate-900 sm:text-3xl">
-          의약품 검색과 정보 확인을
+          필요한 의약품 정보를
           <br />
-          더 빠르고 정확하게
+          한 곳에서 빠르게
         </h1>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-500 sm:text-base">
+          제품명과 성분명부터 질환별 정보와 안전 알림까지 간편하게 찾아보세요.
+        </p>
 
-        <div className="mt-8 rounded-[28px] border border-line bg-white/95 p-4 text-left shadow-[var(--shadow-search)] backdrop-blur-sm sm:mt-10 sm:p-6">
+        <div className="mt-7 rounded-3xl border border-line bg-white/95 p-4 text-left shadow-[var(--shadow-search)] backdrop-blur-sm sm:mt-9 sm:p-6">
           <SearchAutocompleteBox variant="hero" />
 
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -125,7 +128,7 @@ export function HomePage() {
               className="inline-flex items-center gap-1 rounded-full border border-brand-200/80 bg-white px-3 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50"
             >
               <Sparkles className="h-3 w-3" />
-              고지혈증(스마트)
+              고지혈증 연관 검색
             </Link>
           </div>
         </div>

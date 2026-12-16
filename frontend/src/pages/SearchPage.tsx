@@ -8,6 +8,7 @@ import type { DrugSearchQuery } from "@/api/types";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { CodeLookupBanner } from "@/features/search/CodeLookupBanner";
@@ -235,11 +236,11 @@ export function SearchPage() {
 
           <label className="flex items-center gap-2 text-xs font-medium text-slate-500">
             <span>ATC 코드</span>
-            <input
+            <ImeInput
               type="text"
               value={atcLvl4}
-              onChange={(event) =>
-                updateParams({ atc_lvl4: event.target.value || null })
+              onValueChange={(value) =>
+                updateParams({ atc_lvl4: value || null })
               }
               placeholder="C10AA"
               aria-label="ATC 4단계 코드"
@@ -298,7 +299,7 @@ export function SearchPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-4 py-2.5 text-xs text-brand-800">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-            <strong>&ldquo;{q.trim()}&rdquo;</strong> 스마트 검색 적용 중 — 효능군·ATC 분류·KCD-8
+            <strong>&ldquo;{q.trim()}&rdquo;</strong> 연관 검색 적용 중 — 효능군·ATC 분류·KCD-8
             연관 상병까지 확장 조회했습니다.
           </span>
           <button
@@ -306,7 +307,7 @@ export function SearchPage() {
             onClick={() => updateParams({ mode: null })}
             className="font-semibold underline underline-offset-2 hover:text-brand-950"
           >
-            일반 검색으로 전환
+            기본 검색으로 전환
           </button>
         </div>
       )}
@@ -420,7 +421,7 @@ export function SearchPage() {
             description={
               statusTab === "active" && (facets?.inactive_permit ?? 0) > 0
                 ? `현재 유통 중인 품목은 없지만, 유통 중지 품목 ${formatNumber(facets?.inactive_permit)}건이 존재합니다.`
-                : "검색어 철자를 확인하거나 스마트 검색 모드(질환명·효능군 확장)를 켜서 다시 시도해 보세요."
+                : "검색어를 확인하거나 연관 검색(질환명·효능군 확장)을 켜서 다시 시도해 보세요."
             }
             action={
               <div className="flex flex-wrap justify-center gap-2">
@@ -440,7 +441,7 @@ export function SearchPage() {
                     onClick={() => updateParams({ mode: "smart" })}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-                    스마트 검색으로 확장
+                    연관 검색으로 확장
                   </Button>
                 )}
                 {hasActiveFilter && (
@@ -512,7 +513,7 @@ export function SearchPage() {
             표준바코드(KD)로도 바로 검색할 수 있습니다.
           </li>
           <li>
-            <strong>스마트 검색</strong>을 켜면 &ldquo;고지혈증&rdquo;, &ldquo;고혈압&rdquo;,
+            <strong>연관 검색</strong>을 켜면 &ldquo;고지혈증&rdquo;, &ldquo;고혈압&rdquo;,
             &ldquo;당뇨&rdquo; 등 질환명과 효능군·ATC 분류까지 함께 조회됩니다.
           </li>
           <li>

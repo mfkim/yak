@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ImeInput } from "@/components/ui/ImeInput";
 import {
   SEARCH_FLAG_FILTERS,
   type SearchFlagKey,
@@ -207,12 +208,10 @@ export function AdvancedDrugSearchPage() {
                   {field.label}
                 </span>
                 <span>
-                  <input
+                  <ImeInput
                     type="text"
                     value={fields[field.key]}
-                    onChange={(event) =>
-                      updateField(field.key, event.target.value)
-                    }
+                    onValueChange={(value) => updateField(field.key, value)}
                     placeholder={field.placeholder}
                     className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100/70"
                   />
@@ -228,10 +227,10 @@ export function AdvancedDrugSearchPage() {
                 ATC 코드
               </span>
               <span>
-                <input
+                <ImeInput
                   type="text"
                   value={fields.atcCode}
-                  onChange={(event) => updateField("atcCode", event.target.value)}
+                  onValueChange={(value) => updateField("atcCode", value)}
                   placeholder="ATC 4단계 코드 (5자리)"
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100/70"
                 />
