@@ -259,6 +259,7 @@ def run_core_pipeline(
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
     sync_parsed_mfds_text(run_mode="full", run_date=today)
     sync_drug_disease_links(run_mode="full", run_date=today)
+    sync_safety_letter_links(run_mode="full", run_date=today)
     rebuild_drug_monograph_links(run_mode="full", run_date=today)
     if refresh_gold:
         refresh_matviews(concurrent=True)

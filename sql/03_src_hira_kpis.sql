@@ -1,5 +1,6 @@
 -- =============================================================================
--- 03_src_hira_kpis.sql : 국내 심평원 Open API 4종 + KPIS CSV 1종 (src 스키마, 총 99컬럼)
+-- 03_src_hira_kpis.sql : 국내 심평원 Open API 원천 테이블 4종 (src 스키마)
+--   ※ 심평원 약가마스터 의약품표준코드 마스터는 03b_src_hira_std_codes.sql 에서 생성
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/03_src_hira_kpis.sql
@@ -7,7 +8,7 @@
 -- =============================================================================
 
 -- =============================================================================
--- PHASE 1 : 테이블 5종 · 주석 · NOT VALID 제약 · 트리거
+-- PHASE 1 : 테이블 4종 · 주석 · NOT VALID 제약 · 트리거
 -- =============================================================================
 BEGIN;
 
@@ -101,7 +102,7 @@ COMMENT ON COLUMN src.hira_ingr_master.route         IS '원천: injcPthCdNm (�
 COMMENT ON COLUMN src.hira_ingr_master.form_name     IS '원천: fomnTpCdNm (제형명)';
 
 -- -----------------------------------------------------------------------------
--- [3] src.hira_atc_master : 심평원 WHO ATC 코드 매핑 (15118958 odcloud)
+-- [3] src.hira_atc_master : 심평원 ATC 코드 매핑 (15118958 odcloud)
 --     API 7키 + GENERATED 4 + 증분메타 5 = 16컬럼
 -- -----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS src.hira_atc_master (
@@ -124,7 +125,7 @@ CREATE TABLE IF NOT EXISTS src.hira_atc_master (
     PRIMARY KEY (edi_code, atc_code)
 );
 
-COMMENT ON TABLE  src.hira_atc_master IS '심평원 의약품 주성분별 WHO ATC 코드 매핑 (odcloud 15118958)';
+COMMENT ON TABLE  src.hira_atc_master IS '심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958)';
 COMMENT ON COLUMN src.hira_atc_master.edi_code    IS '원천: 제품코드 (9자리 zfill 복원)';
 COMMENT ON COLUMN src.hira_atc_master.atc_code    IS '원천: ATC코드 (5자리 또는 7자리)';
 COMMENT ON COLUMN src.hira_atc_master.meft_div_no IS '원천: 식약분류 (3자리)';
@@ -167,37 +168,7 @@ COMMENT ON COLUMN src.hira_disease_master.med_type          IS '원천: 양한�
 COMMENT ON COLUMN src.hira_disease_master.infect_type       IS '원천: 법정감염병구분';
 
 -- -----------------------------------------------------------------------------
---     CSV/파생 18키 + 증분메타 5 = 23컬럼
--- -----------------------------------------------------------------------------
-    kd_barcode              VARCHAR(13) NOT NULL,
-    apply_start_date        DATE        NOT NULL,
-    apply_end_date          DATE        NOT NULL,
-    edi_code                VARCHAR(9)  NOT NULL,
-    item_seq                VARCHAR(20) NOT NULL,
-    std_name                TEXT        NOT NULL,
-    transfer_start_date     DATE,
-    transfer_end_date       DATE,
-    pack_total_qty          INTEGER,
-    max_price               BIGINT,
-    pay_type_code           VARCHAR(2),
-    is_safety_otc           BOOLEAN,
-    etc_otc_code            VARCHAR(2),
-    is_special_drug         BOOLEAN,
-    mfds_cancel_date        DATE,
-    serial_excl_code        VARCHAR(2),
-    serial_excl_reason_code VARCHAR(4),
-    reader_type_code        VARCHAR(2),
-    row_hash                VARCHAR(64) NOT NULL,
-    first_seen_at           TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    is_deleted              BOOLEAN     NOT NULL DEFAULT FALSE,
-    deleted_at              TIMESTAMPTZ,
-    PRIMARY KEY (kd_barcode, apply_start_date)
-);
-
-
--- -----------------------------------------------------------------------------
--- 공통 및 도메인 CHECK 제약조건 NOT VALID 등록 (15개: 공통 10 + 도메인 5)
+-- 공통 및 도메인 CHECK 제약조건 NOT VALID 등록 (11개: 공통 8 + 도메인 3)
 -- -----------------------------------------------------------------------------
 DO $do$
 DECLARE
@@ -206,7 +177,7 @@ DECLARE
     r       RECORD;
 BEGIN
     FOREACH t IN ARRAY ARRAY[
-        'hira_dgamt', 'hira_ingr_master', 'hira_atc_master',
+        'hira_dgamt', 'hira_ingr_master', 'hira_atc_master', 'hira_disease_master'
     ]
     LOOP
         tbl_oid := to_regclass(format('%I.%I', 'src', t));
@@ -230,7 +201,7 @@ BEGIN
         SELECT * FROM (VALUES
             ('hira_dgamt',          'ck_hira_dgamt_max_price',  $c$CHECK (max_price IS NULL OR max_price >= 0)$c$),
             ('hira_dgamt',          'ck_hira_dgamt_add_price',  $c$CHECK (low_price_ess_add_price IS NULL OR low_price_ess_add_price >= 0)$c$),
-            ('hira_disease_master', 'ck_hira_disease_aliases',  $c$CHECK (alias_count >= 0)$c$),
+            ('hira_disease_master', 'ck_hira_disease_aliases',  $c$CHECK (alias_count >= 0)$c$)
         ) AS x(tbl, cname, def)
     LOOP
         tbl_oid := to_regclass(format('%I.%I', 'src', r.tbl));
@@ -242,7 +213,7 @@ END
 $do$;
 
 -- -----------------------------------------------------------------------------
--- 공통 updated_at 자동 갱신 트리거 (5종)
+-- 공통 updated_at 자동 갱신 트리거 (4종, GENERATED 컬럼 제외 비교)
 -- -----------------------------------------------------------------------------
 DO $do$
 DECLARE
@@ -251,7 +222,7 @@ DECLARE
     when_cond TEXT;
 BEGIN
     FOREACH t IN ARRAY ARRAY[
-        'hira_dgamt', 'hira_ingr_master', 'hira_atc_master',
+        'hira_dgamt', 'hira_ingr_master', 'hira_atc_master', 'hira_disease_master'
     ]
     LOOP
         tbl_oid := to_regclass(format('%I.%I', 'src', t));
@@ -261,7 +232,6 @@ BEGIN
               AND tgname  = 'trg_' || t || '_updated_at'
               AND NOT tgisinternal
         ) THEN
-            -- GENERATED 컬럼(STORED/VIRTUAL)과 updated_at을 제외한 실제 데이터 컬럼만 비교
             SELECT string_agg(
                 format('OLD.%I IS DISTINCT FROM NEW.%I', attname, attname),
                 ' OR '
@@ -302,7 +272,7 @@ WHERE NOT i.indisvalid
       'src.hira_dgamt'::regclass,
       'src.hira_ingr_master'::regclass,
       'src.hira_atc_master'::regclass,
-      'src.hira_disease_master'::regclass,
+      'src.hira_disease_master'::regclass
   )
   AND NOT EXISTS (SELECT 1 FROM pg_stat_progress_create_index p WHERE p.relid = i.indrelid)
 \gexec
@@ -326,7 +296,6 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_cat3       ON src.hira_
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_kor_trgm   ON src.hira_disease_master USING GIN (disease_kor_name gin_trgm_ops);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_eng_trgm   ON src.hira_disease_master USING GIN (disease_eng_name gin_trgm_ops);
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_hira_disease_syn_trgm   ON src.hira_disease_master USING GIN (synonyms_kor gin_trgm_ops);
-
 
 SET lock_timeout = '5s';
 

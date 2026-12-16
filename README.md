@@ -11,6 +11,7 @@
 ## 주요 실행 및 검증 명령어
 
 ```bash
+uv run yak init-db
 uv run yak status
 uv run yak refresh
 uv run ruff check src/ tests/

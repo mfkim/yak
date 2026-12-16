@@ -176,6 +176,17 @@ def _bump_api_cache_version() -> int | None:
         return None
 
 
+def _cmd_init_db(args: argparse.Namespace) -> None:
+    from yak.bootstrap import init_database
+
+    print("[yak PostgreSQL 18 스키마 부트스트랩 시작]")
+    init_database(
+        include_gold=not args.skip_gold,
+        setup_api_role=not args.skip_api_role,
+    )
+    print("[yak 스키마 부트스트랩 완료]")
+
+
 def _cmd_refresh(args: argparse.Namespace) -> None:
     refresh_matviews(concurrent=not args.blocking)
     if not args.quiet:
@@ -219,6 +230,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_status = sub.add_parser("status", help="4-Schema 전체 테이블·마트 적재 현황 확인")
     p_status.set_defaults(func=lambda _args: print_status())
 
+    p_init = sub.add_parser(
+        "init-db", help="초기 4-Schema DDL(00~07) 순서대로 일괄 반영"
+    )
+    p_init.add_argument(
+        "--skip-gold", action="store_true", help="gold 뷰/마트(06) 생성 생략"
+    )
+    p_init.add_argument(
+        "--skip-api-role", action="store_true", help="yak_api 계정 설정(07) 생략"
+    )
+    p_init.set_defaults(func=_cmd_init_db)
+
     p_refresh = sub.add_parser("refresh", help="gold Materialized View 무중단 갱신")
     p_refresh.add_argument("--blocking", action="store_true", help="일반 REFRESH 실행")
     p_refresh.add_argument(
@@ -230,7 +252,7 @@ def build_parser() -> argparse.ArgumentParser:
     sync_sub = p_sync.add_subparsers(dest="sync_cmd", required=True)
 
     p_dom = sync_sub.add_parser(
-        "full-domestic", help="국내 원천 21종 + core + gold 일괄 적재"
+        "full-domestic", help="국내 원천 26종 + core + gold 일괄 적재"
     )
     p_dom.add_argument("--run-date", default=None, help="기준 배치일 YYYYMMDD")
     p_dom.add_argument("--skip", default=None, help="건너뛸 소스명 (쉼표 구분)")
@@ -254,7 +276,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_weekly.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_weekly.set_defaults(func=_cmd_sync)
 
-    p_monthly = sync_sub.add_parser("monthly", help="월간 심평원/KPIS 갱신")
+    p_monthly = sync_sub.add_parser(
+        "monthly", help="월간 심평원 5종(약가·성분·ATC·상병·표준코드) 무인 갱신"
+    )
     p_monthly.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_monthly.add_argument(
         "--hira-date", default=None, help="심평원 약가 증분 적용시작일 YYYYMMDD"
@@ -262,7 +286,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_monthly.set_defaults(func=_cmd_sync)
 
     p_core = sync_sub.add_parser(
-        "core", help="core 파생 5종 전체 재구축 + gold 마트 갱신"
+        "core", help="core 파생 6종 전체 재구축 + gold 마트 갱신"
     )
     p_core.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_core.add_argument("--no-refresh", action="store_true")

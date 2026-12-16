@@ -27,7 +27,7 @@ CREATE SCHEMA IF NOT EXISTS core;
 CREATE SCHEMA IF NOT EXISTS gold;
 
 COMMENT ON SCHEMA ops  IS '파이프라인 실행 감사 로그 · 증분 워터마크 · WAP 품질 제어 계층';
-COMMENT ON SCHEMA src  IS 'Silver 원천 계층 — 외부 API/파일 1:1 정형 테이블 (23종, 표준 영문 네이밍 + Soft Delete)';
+COMMENT ON SCHEMA src  IS 'Silver 원천 계층 — 외부 API/파일 1:1 정형 테이블 (28종, 표준 영문 네이밍 + Soft Delete)';
 COMMENT ON SCHEMA core IS '파생·정규화 계층 — 허가 원문 섹션 파싱 · KCD 상병 매핑 · FDA 모노그래프 브릿지·번역';
 COMMENT ON SCHEMA gold IS '서빙 계층 — FastAPI 전용 Materialized View 및 표준 서빙 뷰 (앱 계정은 gold SELECT만 부여)';
 
