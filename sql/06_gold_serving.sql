@@ -1,5 +1,5 @@
 -- =============================================================================
--- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 5 + 서빙 뷰 18)
+-- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 5 + 서빙 뷰 23 = 32)
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+ (pg_trgm 확장 필수)
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/06_gold_serving.sql
@@ -1001,7 +1001,7 @@ CREATE INDEX idx_gold_mv_drug_flags_monograph
 ANALYZE gold.mv_drug_flags;
 
 -- =============================================================================
--- [PART 3] FastAPI 서빙 뷰 (18종)
+-- [PART 3] FastAPI 서빙 뷰 (23종)
 -- =============================================================================
 
 -- [3-1] gold.v_drug_master : 검색·목록·필터용 통합 마스터 서빙 뷰
@@ -1800,5 +1800,15 @@ FROM core.drug_safety_letter_links l
 JOIN src.mfds_safety_letters s
   ON s.letter_no = l.letter_no
  AND NOT s.is_deleted;
+
+-- yak_api 읽기 전용 계정이 이미 존재하는 경우 서빙 뷰 재생성 즉시 권한 자동 복원
+DO $do$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'yak_api') THEN
+        GRANT USAGE ON SCHEMA gold TO yak_api;
+        GRANT SELECT ON ALL TABLES IN SCHEMA gold TO yak_api;
+    END IF;
+END
+$do$;
 
 COMMIT;

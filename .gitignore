@@ -21,3 +21,4 @@ data/bronze/
 /logs/
 *.dump
 migration.log
+*.session.sql
