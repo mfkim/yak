@@ -99,7 +99,6 @@ def split_sql_statements(
             i += 1
             continue
 
-        # 한 줄 주석 (-- ...)
         if ch == "-" and i + 1 < n and text[i + 1] == "-":
             nl = text.find("\n", i + 2)
             if nl == -1:
@@ -108,7 +107,6 @@ def split_sql_statements(
             buf.append("\n")
             continue
 
-        # 블록 주석 (/* ... */)
         if ch == "/" and i + 1 < n and text[i + 1] == "*":
             end_idx = text.find("*/", i + 2)
             i = n if end_idx == -1 else end_idx + 2
@@ -206,8 +204,8 @@ def init_database(
     results: list[tuple[str, int, float]] = []
     engine = get_engine()
     raw_conn = engine.raw_connection()
+    pg = raw_conn.driver_connection
     try:
-        pg = raw_conn.driver_connection
         pg.autocommit = True
         for rel_path in targets:
             t0 = time.perf_counter()
@@ -218,5 +216,12 @@ def init_database(
             print(f"  - {rel_path:<32s}: {cnt:>3d} statements ({elapsed:.2f}s)")
             results.append((rel_path, cnt, elapsed))
     finally:
-        raw_conn.close()
+        try:
+            if not pg.closed:
+                if pg.info.transaction_status != pq.TransactionStatus.IDLE:
+                    pg.execute("ROLLBACK")
+                pg.autocommit = False
+        finally:
+            raw_conn.close()
+            engine.dispose()
     return results
