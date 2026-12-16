@@ -36,14 +36,14 @@ export function Footer() {
             </nav>
           </div>
           <p className="text-xs font-medium text-slate-500">
-            공공데이터 출처: 식약처(MFDS) · 심평원(HIRA) · KPIS · KCD-8 · U.S. NLM · openFDA
+            공공데이터 출처: 식약처(MFDS) · 심평원(HIRA) · KPIS · KCD · U.S. NLM · openFDA
           </p>
         </div>
 
         <div className="mt-4 space-y-1.5 border-t border-slate-100 pt-4 text-[11px] leading-relaxed text-slate-400">
           <p>
             국내 허가·낱알·DUR·회수·약가·표준코드·상병 정보는 식품의약품안전처,
-            건강보험심사평가원, 의약품관리종합정보센터(KPIS) 및 통계청(KCD-8)이 개방한
+            건강보험심사평가원, 의약품관리종합정보센터(KPIS) 및 통계청(KCD)이 개방한
             공공저작물(공공누리)을 출처 표시 조건에 따라 활용합니다.
           </p>
           <p>

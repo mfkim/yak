@@ -408,12 +408,12 @@ export function ReimbursementDiseaseTab({
         </div>
       </Card>
 
-      {/* 3. KCD-8 연관 상병코드 (결과 내 재검색 + 페이징) */}
+      {/* 3. 연관 상병코드 (결과 내 재검색 + 페이징) */}
       <Card>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <Stethoscope className="h-4 w-4 text-brand-600" />
-            KCD-8 연관 상병코드
+            연관 상병코드
             {diseasesQuery.data && (
               <Badge variant="blue">
                 {formatNumber(diseasesQuery.data.pagination.total)}건

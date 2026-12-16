@@ -299,8 +299,7 @@ export function SearchPage() {
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-4 py-2.5 text-xs text-brand-800">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <Sparkles className="h-3.5 w-3.5 text-brand-600" />
-            <strong>&ldquo;{q.trim()}&rdquo;</strong> 연관 검색 적용 중 — 효능군·ATC 분류·KCD-8
-            연관 상병까지 확장 조회했습니다.
+            <strong>&ldquo;{q.trim()}&rdquo;</strong> 연관 검색 적용 중 — 효능군·ATC 분류·연관 상병까지 확장 조회했습니다.
           </span>
           <button
             type="button"

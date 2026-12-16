@@ -245,7 +245,7 @@ def get_drug_dur_combo_drugs(
 @router.get(
     "/{item_seq}/diseases",
     response_model=DrugDiseasesResponse,
-    summary="KCD-8 연관 상병코드 (결과 내 재검색 + 페이징)",
+    summary="연관 상병코드 (결과 내 재검색 + 페이징)",
 )
 def get_drug_diseases(
     request: Request,

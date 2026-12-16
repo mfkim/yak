@@ -88,13 +88,13 @@ export function DiseaseSearchPage() {
       <div>
         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600">
           <Stethoscope className="h-4 w-4" />
-          KCD-8 상병코드 기반 역조회
+          상병코드 기반 역조회
         </span>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
           상병코드 의약품 역검색
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          KCD-8 상병코드(예: E11, I10) 또는 질환명으로 검색해 연관된 국내 허가 의약품을
+          상병코드(예: E11, I10) 또는 질환명으로 검색해 연관된 국내 허가 의약품을
           조회합니다.
         </p>
       </div>
@@ -143,7 +143,7 @@ export function DiseaseSearchPage() {
         <div className="lg:col-span-5">
           <Card className="h-full">
             <h2 className="text-sm font-bold text-slate-900">
-              KCD-8 상병 목록
+              상병 목록
               {diseaseSearchQuery.data && (
                 <span className="ml-1.5 text-brand-600">
                   ({formatNumber(diseaseSearchQuery.data.pagination.total)}건)
@@ -271,7 +271,7 @@ export function DiseaseSearchPage() {
                 <EmptyState
                   icon={<Stethoscope className="h-6 w-6 text-slate-400" />}
                   title="좌측에서 상병코드를 선택해 주세요"
-                  description="선택한 KCD-8 상병코드에 매핑된 국내 허가 의약품을 연관도 순으로 표시합니다."
+                  description="선택한 상병코드에 매핑된 국내 허가 의약품을 연관도 순으로 표시합니다."
                 />
               ) : drugsQuery.isError ? (
                 <ErrorBanner

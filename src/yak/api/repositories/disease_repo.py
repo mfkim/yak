@@ -17,7 +17,7 @@ def search_diseases(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """KCD-8 상병코드·상병명 검색 (연관 의약품 수 집계 포함)."""
+    """상병코드·상병명 검색 (연관 의약품 수 집계 포함)."""
     q_clean = q.strip()
     esc = _escape_like(q_clean)
     params: dict[str, Any] = {
@@ -91,7 +91,7 @@ def get_drugs_by_disease(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """특정 KCD-8 상병코드에 연결된 의약품 역조회."""
+    """특정 상병코드에 연결된 의약품 역조회."""
     active_clause = "AND m.is_active_permit " if active_only else ""
     params: dict[str, Any] = {"code": disease_code.strip()}
 
