@@ -245,7 +245,7 @@ def get_drug_dur_combo_drugs(
 @router.get(
     "/{item_seq}/diseases",
     response_model=DrugDiseasesResponse,
-    summary="연관 상병코드 (결과 내 재검색 + 페이징)",
+    summary="연관 상병코드 (대표 상병 + 하위 세부코드 계층 펼침 · 재검색)",
 )
 def get_drug_diseases(
     request: Request,
@@ -256,24 +256,35 @@ def get_drug_diseases(
         str, Path(min_length=4, max_length=20, description="품목기준코드")
     ],
     q: Annotated[
-        str | None, Query(max_length=80, description="결과 내 재검색 (상병코드/상병명)")
+        str | None,
+        Query(max_length=80, description="결과 내 재검색 (상병코드/상병명/하위부위명)"),
+    ] = None,
+    parent_code: Annotated[
+        str | None,
+        Query(
+            max_length=20, description="특정 대표 상병코드의 하위 세부코드 펼침 조회"
+        ),
     ] = None,
     page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
     size: Annotated[
         int, Query(ge=1, le=100, description="페이지당 건수 (최대 100)")
     ] = 20,
 ) -> DrugDiseasesResponse:
-    items, pagination, cached = drug_tabs_service.get_drug_diseases(
-        conn,
-        cache=cache,
-        settings=request.app.state.settings,
-        item_seq=item_seq,
-        q=q,
-        page=page,
-        size=size,
+    items, total_with_subcodes, pagination, cached = (
+        drug_tabs_service.get_drug_diseases(
+            conn,
+            cache=cache,
+            settings=request.app.state.settings,
+            item_seq=item_seq,
+            q=q,
+            parent_code=parent_code,
+            page=page,
+            size=size,
+        )
     )
     return DrugDiseasesResponse(
         data=items,
+        total_with_subcodes=total_with_subcodes,
         pagination=pagination,
         meta=_build_meta(request, response, cached=cached),
     )

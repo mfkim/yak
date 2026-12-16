@@ -11,6 +11,7 @@ class DiseaseSearchItem(BaseModel):
     disease_kor_name: str | None = None
     disease_eng_name: str | None = None
     drug_count: int = Field(..., ge=0, description="연관 국내 의약품 수")
+    is_complete_code: bool = True
 
 
 class DiseaseSearchResponse(BaseModel):
@@ -34,6 +35,8 @@ class DiseaseDrugItem(BaseModel):
     matched_term: str | None = None
     match_source: str | None = None
     match_score: int | None = None
+    matched_disease_code: str | None = None
+    is_direct_match: bool = True
 
 
 class DiseaseDrugsResponse(BaseModel):

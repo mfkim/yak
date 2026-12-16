@@ -174,10 +174,16 @@ class DrugDiseaseItem(BaseModel):
     complete_flag: str | None = None
     main_disease_flag: str | None = None
     infect_type: str | None = None
+    is_complete_code: bool = True
+    is_main_disease: bool = True
+    subcode_count: int = 0
+    parent_code: str | None = None
+    is_subcode: bool = False
 
 
 class DrugDiseasesResponse(BaseModel):
     data: list[DrugDiseaseItem]
+    total_with_subcodes: int = 0
     pagination: PaginationMeta
     meta: ResponseMeta
 

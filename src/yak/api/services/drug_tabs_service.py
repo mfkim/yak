@@ -345,14 +345,16 @@ def get_drug_diseases(
     settings: ApiSettings,
     item_seq: str,
     q: str | None,
+    parent_code: str | None = None,
     page: int,
     size: int,
-) -> tuple[list[DrugDiseaseItem], PaginationMeta, bool]:
+) -> tuple[list[DrugDiseaseItem], int, PaginationMeta, bool]:
     key = cache.build_key(
         "drug:diseases",
         {
             "item_seq": item_seq,
             "q": q.strip() if q else None,
+            "parent_code": parent_code.strip().upper() if parent_code else None,
             "page": page,
             "size": size,
         },
@@ -363,14 +365,20 @@ def get_drug_diseases(
     if cached is not None:
         items = [DrugDiseaseItem.model_validate(x) for x in cached["items"]]
         pagination = PaginationMeta.model_validate(cached["pagination"])
-        return items, pagination, True
+        total_with_sub = int(cached.get("total_with_subcodes") or pagination.total)
+        return items, total_with_sub, pagination, True
 
     if not drug_repo.drug_exists(conn, item_seq):
         cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
         raise DrugNotFoundError(item_seq)
 
-    rows, total = drug_tabs_repo.get_drug_diseases(
-        conn, item_seq=item_seq, q=q, page=page, size=size
+    rows, total, total_with_subcodes = drug_tabs_repo.get_drug_diseases(
+        conn,
+        item_seq=item_seq,
+        q=q,
+        parent_code=parent_code,
+        page=page,
+        size=size,
     )
     items = [DrugDiseaseItem.model_validate(r) for r in rows]
     pagination = PaginationMeta.from_total(page=page, size=size, total=total)
@@ -378,11 +386,12 @@ def get_drug_diseases(
         key,
         {
             "items": [i.model_dump(mode="json") for i in items],
+            "total_with_subcodes": total_with_subcodes,
             "pagination": pagination.model_dump(mode="json"),
         },
         ttl=settings.ttl_detail,
     )
-    return items, pagination, False
+    return items, total_with_subcodes, pagination, False
 
 
 def get_drug_monographs(

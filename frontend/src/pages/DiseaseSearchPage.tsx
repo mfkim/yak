@@ -188,11 +188,22 @@ export function DiseaseSearchPage() {
                         )}
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono text-xs font-extrabold text-brand-700">
                               {d.disease_code}
                             </span>
-                            <Badge variant="slate">
+                            <Badge
+                              variant={
+                                d.is_complete_code !== false
+                                  ? "emerald"
+                                  : "slate"
+                              }
+                            >
+                              {d.is_complete_code !== false
+                                ? "완전코드"
+                                : "상위분류"}
+                            </Badge>
+                            <Badge variant="blue">
                               의약품 {formatNumber(d.drug_count)}건
                             </Badge>
                           </div>
@@ -271,7 +282,7 @@ export function DiseaseSearchPage() {
                 <EmptyState
                   icon={<Stethoscope className="h-6 w-6 text-slate-400" />}
                   title="좌측에서 상병코드를 선택해 주세요"
-                  description="선택한 상병코드에 매핑된 국내 허가 의약품을 연관도 순으로 표시합니다."
+                  description="선택한 상병코드(하위 세부코드 및 상위 대표분류 포함)에 매핑된 국내 허가 의약품을 표시합니다."
                 />
               ) : drugsQuery.isError ? (
                 <ErrorBanner
@@ -306,13 +317,28 @@ export function DiseaseSearchPage() {
                           </p>
                           <p className="mt-0.5 truncate text-[11px] text-slate-500">
                             {drug.entp_name ?? "-"}
-                            {drug.main_ingr_kor
-                              ? ` · ${drug.main_ingr_kor}`
-                              : ""}
+                            {drug.matched_term
+                              ? ` · 허가효능: ${drug.matched_term}`
+                              : drug.main_ingr_kor
+                                ? ` · ${drug.main_ingr_kor}`
+                                : ""}
                           </p>
                         </div>
                         <div className="flex shrink-0 flex-col items-end gap-1">
                           <div className="flex items-center gap-1">
+                            {drug.etc_otc_name && (
+                              <Badge
+                                variant={
+                                  drug.etc_otc_name === "전문의약품"
+                                    ? "blue"
+                                    : "sky"
+                                }
+                              >
+                                {drug.etc_otc_name === "전문의약품"
+                                  ? "전문"
+                                  : "일반"}
+                              </Badge>
+                            )}
                             <Badge
                               variant={
                                 drug.pay_type_label === "급여"
@@ -322,10 +348,6 @@ export function DiseaseSearchPage() {
                             >
                               {drug.pay_type_label}
                             </Badge>
-                            {drug.match_score !== null &&
-                              drug.match_score !== undefined && (
-                                <Badge variant="sky">{drug.match_score}점</Badge>
-                              )}
                           </div>
                           {drug.max_price && drug.max_price > 0 && (
                             <span className="text-[11px] font-semibold text-slate-700">

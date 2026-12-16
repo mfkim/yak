@@ -285,52 +285,247 @@ def get_drug_alternatives(
     return rows, counts
 
 
+def _enrich_disease_flags(row: dict[str, Any]) -> dict[str, Any]:
+    c_flag = str(row.get("complete_flag") or "").strip().upper()
+    m_flag = str(row.get("main_disease_flag") or "").strip().upper()
+    row["is_complete_code"] = c_flag != "N"
+    row["is_main_disease"] = m_flag != "N"
+    row["subcode_count"] = int(row.get("subcode_count") or 0)
+    row["is_subcode"] = bool(row.get("is_subcode", False))
+    return row
+
+
 def get_drug_diseases(
     conn: Connection,
     *,
     item_seq: str,
     q: str | None,
+    parent_code: str | None = None,
     page: int,
     size: int,
-) -> tuple[list[dict[str, Any]], int]:
-    """품목별 연관 상병코드 (결과 내 재검색 + 페이징)."""
-    clauses = ["item_seq = :seq"]
-    params: dict[str, Any] = {"seq": item_seq}
-
-    if q and q.strip():
-        esc = _escape_like(q.strip())
-        params["q_prefix"] = f"{esc}%"
-        params["q_like"] = f"%{esc}%"
-        clauses.append(
-            "(disease_code ILIKE :q_prefix ESCAPE '\\' "
-            "OR disease_kor_name ILIKE :q_like ESCAPE '\\' "
-            "OR disease_eng_name ILIKE :q_like ESCAPE '\\' "
-            "OR matched_term ILIKE :q_like ESCAPE '\\')"
+) -> tuple[list[dict[str, Any]], int, int]:
+    """품목별 대표 상병코드 + 하위 세부코드 계층 펼침/통합 재검색 (코드 계층순 정렬)."""
+    rep_rows = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT disease_code, disease_cat3, disease_kor_name, disease_eng_name,
+                       matched_term, match_source, match_score, complete_flag,
+                       main_disease_flag, infect_type
+                FROM gold.v_drug_diseases
+                WHERE item_seq = :seq
+                ORDER BY disease_code ASC
+                """
+            ),
+            {"seq": item_seq},
         )
+        .mappings()
+        .all()
+    ]
+    if not rep_rows:
+        return [], 0, 0
 
-    where_sql = "WHERE " + " AND ".join(clauses)
+    rep_by_code = {str(r["disease_code"]): r for r in rep_rows}
+    rep_codes = [c for c in rep_by_code if len(c) >= 3]
+    rep_cat3s = sorted({c[:3] for c in rep_codes})
+
+    # 1) 특정 대표 상병의 하위 세부코드 인라인 펼침 조회 (parent_code 지정 시)
+    if parent_code and parent_code.strip():
+        p_clean = parent_code.strip().upper()
+        matched_anc = next(
+            (
+                rc
+                for rc in sorted(rep_codes, key=len, reverse=True)
+                if p_clean.startswith(rc)
+            ),
+            None,
+        )
+        if matched_anc is None or len(p_clean) < 3:
+            return [], 0, 0
+
+        anc_term = rep_by_code[matched_anc].get("matched_term")
+        sub_params: dict[str, Any] = {
+            "cat3": p_clean[:3],
+            "p_exact": p_clean,
+            "p_like": f"{_escape_like(p_clean)}%",
+        }
+        total = int(
+            conn.execute(
+                text(
+                    """
+                    SELECT COUNT(*)
+                    FROM gold.v_disease_master dm
+                    WHERE dm.disease_cat3 = :cat3
+                      AND dm.disease_code <> :p_exact
+                      AND dm.disease_code LIKE :p_like ESCAPE '\'
+                    """
+                ),
+                sub_params,
+            ).scalar_one()
+        )
+        if total == 0:
+            return [], 0, 0
+
+        sub_params["limit"] = size
+        sub_params["offset"] = (page - 1) * size
+        sub_rows = [
+            _enrich_disease_flags(
+                {
+                    **dict(r),
+                    "matched_term": anc_term,
+                    "match_source": "SUBCODE",
+                    "match_score": None,
+                    "subcode_count": 0,
+                    "parent_code": p_clean,
+                    "is_subcode": True,
+                }
+            )
+            for r in conn.execute(
+                text(
+                    """
+                    SELECT dm.disease_code, dm.disease_cat3, dm.disease_kor_name, dm.disease_eng_name,
+                           dm.complete_flag, dm.main_disease_flag, dm.infect_type
+                    FROM gold.v_disease_master dm
+                    WHERE dm.disease_cat3 = :cat3
+                      AND dm.disease_code <> :p_exact
+                      AND dm.disease_code LIKE :p_like ESCAPE '\'
+                    ORDER BY dm.disease_code ASC
+                    LIMIT :limit OFFSET :offset
+                    """
+                ),
+                sub_params,
+            )
+            .mappings()
+            .all()
+        ]
+        return sub_rows, total, total
+
+    # 같은 cat3 내 모든 활성 KCD 코드를 1회 조회하여 대표코드별 하위 세부코드 수 및 전체 포괄 건수 산출
+    cat_codes = (
+        [
+            str(r[0])
+            for r in conn.execute(
+                text(
+                    "SELECT disease_code FROM gold.v_disease_master "
+                    "WHERE disease_cat3 = ANY(:cat3s)"
+                ),
+                {"cat3s": rep_cat3s},
+            ).all()
+        ]
+        if rep_cat3s
+        else []
+    )
+    sub_cnt_map: dict[str, int] = {rc: 0 for rc in rep_codes}
+    covered_codes: set[str] = set(rep_by_code.keys())
+    for cc in cat_codes:
+        for rc in rep_codes:
+            if cc.startswith(rc):
+                covered_codes.add(cc)
+                if cc != rc:
+                    sub_cnt_map[rc] += 1
+    total_with_subcodes = len(covered_codes)
+
+    # 2) 기본 목록 (q 미입력): 노이즈 없는 대표 상병코드만 상병코드 오름차순(ASC) 반환
+    if not q or not q.strip():
+        total = len(rep_rows)
+        sliced = rep_rows[(page - 1) * size : page * size]
+        out = [
+            _enrich_disease_flags(
+                {
+                    **r,
+                    "subcode_count": sub_cnt_map.get(str(r["disease_code"]), 0),
+                    "parent_code": None,
+                    "is_subcode": False,
+                }
+            )
+            for r in sliced
+        ]
+        return out, total, total_with_subcodes
+
+    # 3) 결과 내 재검색 (q 입력): 대표 상병 + 하위 세부코드(동의어 포함) 통합 검색
+    esc = _escape_like(q.strip())
+    search_sql = """
+        WITH rep AS (
+            SELECT disease_code, disease_cat3, disease_kor_name, disease_eng_name,
+                   matched_term, match_source, match_score, complete_flag,
+                   main_disease_flag, infect_type
+            FROM gold.v_drug_diseases
+            WHERE item_seq = :seq
+        ),
+        expanded AS (
+            SELECT r.disease_code, r.disease_cat3, r.disease_kor_name, r.disease_eng_name,
+                   r.matched_term, r.match_source, r.match_score, r.complete_flag,
+                   r.main_disease_flag, r.infect_type,
+                   NULL::VARCHAR(20) AS parent_code,
+                   FALSE AS is_subcode
+            FROM rep r
+            WHERE r.disease_code ILIKE :q_prefix ESCAPE '\'
+               OR r.disease_kor_name ILIKE :q_like ESCAPE '\'
+               OR r.disease_eng_name ILIKE :q_like ESCAPE '\'
+               OR r.matched_term ILIKE :q_like ESCAPE '\'
+            UNION ALL
+            SELECT dm.disease_code, dm.disease_cat3, dm.disease_kor_name, dm.disease_eng_name,
+                   r.matched_term, 'SUBCODE'::VARCHAR(10) AS match_source, NULL::SMALLINT AS match_score,
+                   dm.complete_flag, dm.main_disease_flag, dm.infect_type,
+                   r.disease_code AS parent_code,
+                   TRUE AS is_subcode
+            FROM rep r
+            JOIN gold.v_disease_master dm
+              ON dm.disease_cat3 = r.disease_cat3
+             AND LENGTH(r.disease_code) >= 3
+             AND dm.disease_code <> r.disease_code
+             AND dm.disease_code LIKE r.disease_code || '%'
+            WHERE dm.disease_code ILIKE :q_prefix ESCAPE '\'
+               OR dm.disease_kor_name ILIKE :q_like ESCAPE '\'
+               OR dm.disease_eng_name ILIKE :q_like ESCAPE '\'
+               OR dm.synonyms_kor ILIKE :q_like ESCAPE '\'
+               OR r.matched_term ILIKE :q_like ESCAPE '\'
+        ),
+        dedup AS (
+            SELECT DISTINCT ON (disease_code)
+                   disease_code, disease_cat3, disease_kor_name, disease_eng_name,
+                   matched_term, match_source, match_score, complete_flag,
+                   main_disease_flag, infect_type, parent_code, is_subcode
+            FROM expanded
+            ORDER BY disease_code ASC, is_subcode ASC, LENGTH(COALESCE(parent_code, '')) DESC
+        )
+    """
+    q_params: dict[str, Any] = {
+        "seq": item_seq,
+        "q_prefix": f"{esc}%",
+        "q_like": f"%{esc}%",
+        "limit": size,
+        "offset": (page - 1) * size,
+    }
     total = int(
         conn.execute(
-            text(f"SELECT COUNT(*) FROM gold.v_drug_diseases {where_sql}"),
-            params,
+            text(search_sql + "SELECT COUNT(*) FROM dedup"), q_params
         ).scalar_one()
     )
     if total == 0:
-        return [], 0
+        return [], 0, total_with_subcodes
 
-    params["limit"] = size
-    params["offset"] = (page - 1) * size
-    sql = (
-        "SELECT disease_code, disease_cat3, disease_kor_name, disease_eng_name, "
-        "       matched_term, match_source, match_score, complete_flag, "
-        "       main_disease_flag, infect_type "
-        "FROM gold.v_drug_diseases "
-        f"{where_sql} "
-        "ORDER BY match_score DESC NULLS LAST, disease_code ASC "
-        "LIMIT :limit OFFSET :offset"
-    )
-    rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
-    return rows, total
+    rows = [
+        _enrich_disease_flags(
+            {
+                **dict(r),
+                "subcode_count": (
+                    0 if r["is_subcode"] else sub_cnt_map.get(str(r["disease_code"]), 0)
+                ),
+            }
+        )
+        for r in conn.execute(
+            text(
+                search_sql
+                + "SELECT * FROM dedup ORDER BY is_subcode ASC, disease_code ASC LIMIT :limit OFFSET :offset"
+            ),
+            q_params,
+        )
+        .mappings()
+        .all()
+    ]
+    return rows, total, total_with_subcodes
 
 
 def get_drug_monographs(
