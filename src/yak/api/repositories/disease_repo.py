@@ -17,65 +17,129 @@ def search_diseases(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """상병코드·상병명 검색 (연관 의약품 수 집계 포함)."""
+    """상병코드·상병명·동의어 계층 검색 (하위/상위 매핑 의약품이 존재하는 활성 상병 사전 조회)."""
     q_clean = q.strip()
     esc = _escape_like(q_clean)
+    cte_sql = """
+        WITH mapped_codes AS (
+            SELECT disease_code,
+                   disease_cat3,
+                   COUNT(*)::INTEGER AS direct_cnt
+            FROM gold.v_drug_diseases
+            GROUP BY disease_code, disease_cat3
+        ),
+        matched_dm AS (
+            SELECT dm.disease_code,
+                   dm.disease_cat3,
+                   dm.disease_kor_name,
+                   dm.disease_eng_name,
+                   (COALESCE(dm.complete_flag, 'Y') <> 'N') AS is_complete_code,
+                   COALESCE(mc_exact.direct_cnt, 0) AS direct_cnt
+            FROM gold.v_disease_master dm
+            LEFT JOIN mapped_codes mc_exact
+              ON mc_exact.disease_code = dm.disease_code
+            WHERE (
+                dm.disease_code ILIKE :q_prefix ESCAPE '\'
+                OR dm.disease_kor_name ILIKE :q_like ESCAPE '\'
+                OR dm.disease_eng_name ILIKE :q_like ESCAPE '\'
+                OR dm.synonyms_kor ILIKE :q_like ESCAPE '\'
+            )
+              AND LENGTH(dm.disease_code) >= 3
+              AND EXISTS (
+                  SELECT 1
+                  FROM mapped_codes mc
+                  WHERE mc.disease_cat3 = dm.disease_cat3
+                    AND (
+                        mc.disease_code LIKE dm.disease_code || '%'
+                        OR (LENGTH(mc.disease_code) >= 3 AND dm.disease_code LIKE mc.disease_code || '%')
+                    )
+              )
+        )
+    """
     params: dict[str, Any] = {
+        "q_exact": q_clean.upper(),
         "q_prefix": f"{esc}%",
         "q_like": f"%{esc}%",
+        "limit": size,
+        "offset": (page - 1) * size,
     }
-    where_sql = (
-        "WHERE disease_code ILIKE :q_prefix ESCAPE '\\' "
-        "   OR disease_kor_name ILIKE :q_like ESCAPE '\\' "
-        "   OR disease_eng_name ILIKE :q_like ESCAPE '\\'"
-    )
 
     total = int(
         conn.execute(
-            text(
-                f"SELECT COUNT(DISTINCT disease_code) "
-                f"FROM gold.v_drug_diseases {where_sql}"
-            ),
-            params,
+            text(cte_sql + "SELECT COUNT(*) FROM matched_dm"), params
         ).scalar_one()
     )
     if total == 0:
         return [], 0
 
-    params["limit"] = size
-    params["offset"] = (page - 1) * size
-    sql = (
-        "SELECT disease_code, "
-        "       MAX(disease_cat3) AS disease_cat3, "
-        "       MAX(disease_kor_name) AS disease_kor_name, "
-        "       MAX(disease_eng_name) AS disease_eng_name, "
-        "       COUNT(DISTINCT item_seq) AS drug_count "
-        "FROM gold.v_drug_diseases "
-        f"{where_sql} "
-        "GROUP BY disease_code "
-        "ORDER BY CASE WHEN disease_code ILIKE :q_prefix ESCAPE '\\' THEN 0 ELSE 1 END ASC, "
-        "         COUNT(DISTINCT item_seq) DESC, disease_code ASC "
-        "LIMIT :limit OFFSET :offset"
+    page_sql = (
+        cte_sql
+        + """
+        , paged AS (
+            SELECT *
+            FROM matched_dm
+            ORDER BY
+                CASE
+                    WHEN UPPER(disease_code) = :q_exact THEN 0
+                    WHEN disease_code ILIKE :q_prefix ESCAPE '\' THEN 1
+                    WHEN direct_cnt > 0 THEN 2
+                    ELSE 3
+                END ASC,
+                (direct_cnt > 0) DESC,
+                LENGTH(disease_code) ASC,
+                direct_cnt DESC,
+                disease_code ASC
+            LIMIT :limit OFFSET :offset
+        )
+        SELECT p.disease_code,
+               p.disease_cat3,
+               p.disease_kor_name,
+               p.disease_eng_name,
+               p.is_complete_code,
+               COUNT(DISTINCT d.item_seq)::INTEGER AS drug_count
+        FROM paged p
+        JOIN gold.v_drug_diseases d
+          ON d.disease_cat3 = p.disease_cat3
+         AND (
+             d.disease_code LIKE p.disease_code || '%'
+             OR (LENGTH(d.disease_code) >= 3 AND p.disease_code LIKE d.disease_code || '%')
+         )
+        GROUP BY p.disease_code, p.disease_cat3, p.disease_kor_name,
+                 p.disease_eng_name, p.is_complete_code, p.direct_cnt
+        ORDER BY
+            CASE
+                WHEN UPPER(p.disease_code) = :q_exact THEN 0
+                WHEN p.disease_code ILIKE :q_prefix ESCAPE '\' THEN 1
+                WHEN p.direct_cnt > 0 THEN 2
+                ELSE 3
+            END ASC,
+            (p.direct_cnt > 0) DESC,
+            LENGTH(p.disease_code) ASC,
+            p.direct_cnt DESC,
+            p.disease_code ASC
+        """
     )
-    rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
+    rows = [dict(r) for r in conn.execute(text(page_sql), params).mappings().all()]
     return rows, total
 
 
 def get_disease_info(conn: Connection, disease_code: str) -> dict[str, Any] | None:
+    clean_code = disease_code.strip().upper()
+    if len(clean_code) < 3:
+        return None
     row = (
         conn.execute(
             text(
                 """
-            SELECT disease_code,
-                   MAX(disease_kor_name) AS disease_kor_name,
-                   MAX(disease_eng_name) AS disease_eng_name
-            FROM gold.v_drug_diseases
-            WHERE UPPER(disease_code) = UPPER(:code)
-            GROUP BY disease_code
-            LIMIT 1
-            """
+                SELECT disease_code,
+                       disease_kor_name,
+                       disease_eng_name
+                FROM gold.v_disease_master
+                WHERE UPPER(disease_code) = :code
+                LIMIT 1
+                """
             ),
-            {"code": disease_code.strip()},
+            {"code": clean_code},
         )
         .mappings()
         .one_or_none()
@@ -91,36 +155,85 @@ def get_drugs_by_disease(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """특정 상병코드에 연결된 의약품 역조회."""
-    active_clause = "AND m.is_active_permit " if active_only else ""
-    params: dict[str, Any] = {"code": disease_code.strip()}
+    """특정 상병코드(하위 세부코드 및 상위 대표분류 양방향 계층 포함) 연관 의약품 역조회."""
+    clean_code = disease_code.strip().upper()
+    if len(clean_code) < 3:
+        return [], 0
 
+    active_clause = "AND m.is_active_permit " if active_only else ""
+    cte_sql = f"""
+        WITH matched_links AS (
+            SELECT DISTINCT ON (m.item_seq)
+                   m.item_seq,
+                   m.item_name,
+                   m.entp_name,
+                   m.etc_otc_name,
+                   m.is_active_permit,
+                   m.pay_type,
+                   m.max_price,
+                   m.item_image,
+                   m.main_ingr_kor,
+                   m.main_ingr_eng,
+                   m.rank_score,
+                   d.disease_code AS matched_disease_code,
+                   d.matched_term,
+                   d.match_source,
+                   d.match_score,
+                   (UPPER(d.disease_code) = :code) AS is_direct_match,
+                   CASE
+                       WHEN UPPER(d.disease_code) = :code THEN 1
+                       WHEN UPPER(d.disease_code) LIKE :code || '%' THEN 2
+                       ELSE 3
+                   END AS match_tier
+            FROM gold.v_drug_diseases d
+            JOIN gold.v_drug_master m ON m.item_seq = d.item_seq
+            WHERE d.disease_cat3 = :cat3
+              AND (
+                  UPPER(d.disease_code) LIKE :code || '%'
+                  OR (LENGTH(d.disease_code) >= 3 AND :code LIKE UPPER(d.disease_code) || '%')
+              )
+              {active_clause}
+            ORDER BY m.item_seq,
+                     CASE
+                         WHEN UPPER(d.disease_code) = :code THEN 1
+                         WHEN UPPER(d.disease_code) LIKE :code || '%' THEN 2
+                         ELSE 3
+                     END ASC,
+                     LENGTH(d.disease_code) DESC
+        )
+    """
+    params: dict[str, Any] = {
+        "code": clean_code,
+        "cat3": clean_code[:3],
+        "limit": size,
+        "offset": (page - 1) * size,
+    }
     total = int(
         conn.execute(
-            text(
-                "SELECT COUNT(*) "
-                "FROM gold.v_drug_diseases d "
-                "JOIN gold.v_drug_master m ON m.item_seq = d.item_seq "
-                f"WHERE UPPER(d.disease_code) = UPPER(:code) {active_clause}"
-            ),
-            params,
+            text(cte_sql + "SELECT COUNT(*) FROM matched_links"), params
         ).scalar_one()
     )
     if total == 0:
         return [], 0
 
-    params["limit"] = size
-    params["offset"] = (page - 1) * size
-    sql = (
-        "SELECT m.item_seq, m.item_name, m.entp_name, m.etc_otc_name, "
-        "       m.is_active_permit, m.pay_type, m.max_price, m.item_image, "
-        "       m.main_ingr_kor, m.main_ingr_eng, "
-        "       d.matched_term, d.match_source, d.match_score "
-        "FROM gold.v_drug_diseases d "
-        "JOIN gold.v_drug_master m ON m.item_seq = d.item_seq "
-        f"WHERE UPPER(d.disease_code) = UPPER(:code) {active_clause}"
-        "ORDER BY d.match_score DESC NULLS LAST, m.is_active_permit DESC, m.item_name ASC "
-        "LIMIT :limit OFFSET :offset"
-    )
-    rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                cte_sql
+                + """
+                SELECT item_seq, item_name, entp_name, etc_otc_name,
+                       is_active_permit, pay_type, max_price, item_image,
+                       main_ingr_kor, main_ingr_eng, matched_term, match_source,
+                       match_score, matched_disease_code, is_direct_match
+                FROM matched_links
+                ORDER BY match_tier ASC, is_active_permit DESC, rank_score DESC, item_name ASC
+                LIMIT :limit OFFSET :offset
+                """
+            ),
+            params,
+        )
+        .mappings()
+        .all()
+    ]
     return rows, total

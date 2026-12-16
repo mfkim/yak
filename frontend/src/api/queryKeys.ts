@@ -41,8 +41,20 @@ export const queryKeys = {
     dur: (itemSeq: string) => ["drugs", "detail", itemSeq, "dur"] as const,
     durComboDrugs: (itemSeq: string, params: DrugDurComboDrugsQuery) =>
       ["drugs", "detail", itemSeq, "dur-combo-drugs", params] as const,
-    diseases: (itemSeq: string, q?: string, page = 1, size = 20) =>
-      ["drugs", "detail", itemSeq, "diseases", { q, page, size }] as const,
+    diseases: (
+      itemSeq: string,
+      q?: string,
+      page = 1,
+      size = 20,
+      parentCode?: string,
+    ) =>
+      [
+        "drugs",
+        "detail",
+        itemSeq,
+        "diseases",
+        { q, page, size, parentCode },
+      ] as const,
     recalls: (itemSeq: string) => ["drugs", "detail", itemSeq, "recalls"] as const,
     monographs: (itemSeq: string, summaryOnly = false) =>
       ["drugs", "detail", itemSeq, "monographs", { summaryOnly }] as const,

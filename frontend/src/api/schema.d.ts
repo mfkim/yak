@@ -323,7 +323,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 연관 상병코드 (결과 내 재검색 + 페이징) */
+        /** 연관 상병코드 (대표 상병 + 하위 세부코드 계층 펼침 · 재검색) */
         get: operations["get_drug_diseases_api_v1_drugs__item_seq__diseases_get"];
         put?: never;
         post?: never;
@@ -672,6 +672,13 @@ export interface components {
             match_source?: string | null;
             /** Match Score */
             match_score?: number | null;
+            /** Matched Disease Code */
+            matched_disease_code?: string | null;
+            /**
+             * Is Direct Match
+             * @default true
+             */
+            is_direct_match: boolean;
         };
         /** DiseaseDrugsResponse */
         DiseaseDrugsResponse: {
@@ -701,6 +708,11 @@ export interface components {
              * @description 연관 국내 의약품 수
              */
             drug_count: number;
+            /**
+             * Is Complete Code
+             * @default true
+             */
+            is_complete_code: boolean;
         };
         /** DiseaseSearchResponse */
         DiseaseSearchResponse: {
@@ -1208,11 +1220,38 @@ export interface components {
             main_disease_flag?: string | null;
             /** Infect Type */
             infect_type?: string | null;
+            /**
+             * Is Complete Code
+             * @default true
+             */
+            is_complete_code: boolean;
+            /**
+             * Is Main Disease
+             * @default true
+             */
+            is_main_disease: boolean;
+            /**
+             * Subcode Count
+             * @default 0
+             */
+            subcode_count: number;
+            /** Parent Code */
+            parent_code?: string | null;
+            /**
+             * Is Subcode
+             * @default false
+             */
+            is_subcode: boolean;
         };
         /** DrugDiseasesResponse */
         DrugDiseasesResponse: {
             /** Data */
             data: components["schemas"]["DrugDiseaseItem"][];
+            /**
+             * Total With Subcodes
+             * @default 0
+             */
+            total_with_subcodes: number;
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
         };
@@ -3300,8 +3339,10 @@ export interface operations {
     get_drug_diseases_api_v1_drugs__item_seq__diseases_get: {
         parameters: {
             query?: {
-                /** @description 결과 내 재검색 (상병코드/상병명) */
+                /** @description 결과 내 재검색 (상병코드/상병명/하위부위명) */
                 q?: string | null;
+                /** @description 특정 대표 상병코드의 하위 세부코드 펼침 조회 */
+                parent_code?: string | null;
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 100) */

@@ -1,5 +1,5 @@
 -- =============================================================================
--- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 4 + 마트 5 + 서빙 뷰 23 = 32)
+-- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 5 + 마트 5 + 서빙 뷰 23 = 33)
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+ (pg_trgm 확장 필수)
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/06_gold_serving.sql
@@ -72,11 +72,12 @@ DROP MATERIALIZED VIEW IF EXISTS
 DROP VIEW IF EXISTS
     gold.v_dur_combo_bidirectional,
     gold.v_dur_rules_all,
+    gold.v_disease_master,
     gold.v_hira_dgamt_latest,
     gold.v_hira_std_latest_codes;
 
 -- =============================================================================
--- [PART 1] 보조 정규화 · 스냅샷 뷰 (4종)
+-- [PART 1] 보조 정규화 · 스냅샷 뷰 (5종)
 -- =============================================================================
 
 -- [1-1] gold.v_hira_std_latest_codes : 심평원 약가마스터 의약품표준코드(kd_barcode) 활성 스냅샷
@@ -271,6 +272,24 @@ ORDER BY
     is_forward DESC,
     notice_date DESC NULLS LAST,
     combo_key ASC;
+
+-- [1-5] gold.v_disease_master : 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용)
+CREATE VIEW gold.v_disease_master AS
+SELECT disease_code,
+       disease_cat3,
+       disease_kor_name,
+       disease_eng_name,
+       synonyms_kor,
+       synonyms_eng,
+       complete_flag,
+       main_disease_flag,
+       sex_type,
+       min_age,
+       max_age,
+       med_type,
+       infect_type
+FROM src.hira_disease_master
+WHERE NOT is_deleted;
 
 -- =============================================================================
 -- [PART 2] 고속 Materialized View + 운영 인덱스 + ANALYZE
