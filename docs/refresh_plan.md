@@ -11,7 +11,7 @@
 | --- | --- | --- | --- |
 | 일간 (`daily`) | `uv run yak sync daily` | 매일 03:00 | 허가 변경(2일)+신규(7일) 증분 + 단건 주성분 + **긴급 회수 & 안전성 서한 전량** + `core` 부분 재파싱 + 마트 갱신 |
 | 주간 (`weekly`) | `uv run yak sync weekly` | 매주 일 04:00 | 허가목록 전량(`List-Diff`) + 주성분 30일 백필 + 부가 4종 + DUR 8종 + **묶음의약품 · 등재특허 2종 · 재평가 · 안전성 서한 전량** + 마트 갱신 |
-| 월간 (`monthly`) | `uv run yak sync monthly` | 매월 2일 05:00 | 심평원 약가(SCD2) + 성분약효 + ATC 매핑 + KCD-8 상병마스터 + **심평원 약가마스터 의약품표준코드 API(최신 UDDI 자동 탐색)** + 전체 상병 재매핑 + 마트 갱신 |
+| 월간 (`monthly`) | `uv run yak sync monthly` | 매월 2일 05:00 | 심평원 약가(SCD2) + 성분약효 + ATC 매핑 + 상병마스터 + **심평원 약가마스터 의약품표준코드 API(최신 UDDI 자동 탐색)** + 전체 상병 재매핑 + 마트 갱신 |
 | 해외 (`external`) | `uv run yak sync external --workers 4 --refresh-days 180` | 매월 첫 토 02:00 | 신규 영문 주성분 + 180일 경과 성분의 비독점 NIH RxNorm · FDA openFDA 모노그래프 갱신 |
 
 ---

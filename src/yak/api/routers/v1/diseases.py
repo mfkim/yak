@@ -26,7 +26,7 @@ def _build_meta(request: Request, response: Response, *, cached: bool) -> Respon
 @router.get(
     "/search",
     response_model=DiseaseSearchResponse,
-    summary="KCD-8 상병코드 · 상병명 검색",
+    summary="상병코드 · 상병명 검색",
 )
 def search_diseases(
     request: Request,
@@ -57,7 +57,7 @@ def search_diseases(
 @router.get(
     "/{disease_code}/drugs",
     response_model=DiseaseDrugsResponse,
-    summary="특정 KCD-8 상병코드의 연관 의약품 역조회",
+    summary="특정 상병코드의 연관 의약품 역조회",
 )
 def get_drugs_by_disease(
     request: Request,
@@ -65,7 +65,7 @@ def get_drugs_by_disease(
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
     disease_code: Annotated[
-        str, Path(min_length=2, max_length=15, description="KCD-8 상병코드")
+        str, Path(min_length=2, max_length=15, description="상병코드")
     ],
     active_only: Annotated[bool, Query(description="유통 중(정상 허가)만 조회")] = True,
     page: Annotated[int, Query(ge=1, le=200)] = 1,

@@ -323,7 +323,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** KCD-8 연관 상병코드 (결과 내 재검색 + 페이징) */
+        /** 연관 상병코드 (결과 내 재검색 + 페이징) */
         get: operations["get_drug_diseases_api_v1_drugs__item_seq__diseases_get"];
         put?: never;
         post?: never;
@@ -459,7 +459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** KCD-8 상병코드 · 상병명 검색 */
+        /** 상병코드 · 상병명 검색 */
         get: operations["search_diseases_api_v1_diseases_search_get"];
         put?: never;
         post?: never;
@@ -476,7 +476,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 특정 KCD-8 상병코드의 연관 의약품 역조회 */
+        /** 특정 상병코드의 연관 의약품 역조회 */
         get: operations["get_drugs_by_disease_api_v1_diseases__disease_code__drugs_get"];
         put?: never;
         post?: never;
@@ -3619,7 +3619,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description KCD-8 상병코드 */
+                /** @description 상병코드 */
                 disease_code: string;
             };
             cookie?: never;

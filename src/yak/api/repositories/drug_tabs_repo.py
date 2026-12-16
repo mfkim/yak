@@ -293,7 +293,7 @@ def get_drug_diseases(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """품목별 KCD-8 연관 상병코드 (결과 내 재검색 + 페이징)."""
+    """품목별 연관 상병코드 (결과 내 재검색 + 페이징)."""
     clauses = ["item_seq = :seq"]
     params: dict[str, Any] = {"seq": item_seq}
 

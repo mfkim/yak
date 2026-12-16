@@ -58,7 +58,7 @@
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/drugs/{item_seq}/dur` | `v_drug_dur_details`, `v_drug_dur_combo` | 품목 단위 DUR 7종 상세 규칙 + 병용금기 상대 성분 요약 |
 | `GET` | `/api/v1/drugs/{item_seq}/dur/combo-drugs` | `v_drug_dur_combo_drugs` | 병용금기 상대 성분의 실제 국내 의약품 (`target_ingr_code`, `q`) |
-| `GET` | `/api/v1/drugs/{item_seq}/diseases` | `v_drug_diseases` | KCD-8 연관 상병 (`q` 결과 내 재검색 + 페이징) |
+| `GET` | `/api/v1/drugs/{item_seq}/diseases` | `v_drug_diseases` | 연관 상병 (`q` 결과 내 재검색 + 페이징) |
 | `GET` | `/api/v1/drugs/{item_seq}/recalls` | `v_drug_recalls` | 품목별 위해의약품 회수·판매중지 이력 (`is_active` 실시간 판정) |
 | `GET` | `/api/v1/drugs/{item_seq}/safety-letters` | `v_drug_safety_letters` | **[신규]** 품목 연관 식약처 의약품 안전성 서한·속보 및 원문 첨부파일 다운로드 |
 | `GET` | `/api/v1/drugs/{item_seq}/patents` | `v_drug_patents` | **[신규]** 식약처 등재특허 · 국내 특허현황 통합 (특허번호·발명명칭·특허권자·등록~만료일) |
@@ -69,8 +69,8 @@
 | 메서드 | 엔드포인트 | 매핑 `gold` 뷰 | 설명 |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/ident/search` | `v_drug_ident`, `v_drug_master` | 알약 외형 역검색 (`shape`, `color`, `print_text`, `line`, `dosage_form`) |
-| `GET` | `/api/v1/diseases/search` | `v_drug_diseases` | KCD-8 상병코드·한글/영문 상병명 사전 검색 (`q`) |
-| `GET` | `/api/v1/diseases/{disease_code}/drugs` | `v_drug_diseases`, `v_drug_master` | 특정 KCD-8 상병코드의 치료약 역검색 (`active_only`) |
+| `GET` | `/api/v1/diseases/search` | `v_drug_diseases` | 상병코드·한글/영문 상병명 사전 검색 (`q`) |
+| `GET` | `/api/v1/diseases/{disease_code}/drugs` | `v_drug_diseases`, `v_drug_master` | 특정 상병코드의 치료약 역검색 (`active_only`) |
 | `POST` | `/api/v1/dur/check` | `v_drug_dur_details`, `v_drug_dur_combo_drugs`, `v_drug_master` | `item_seqs` 2~20개 다제 병용금기·주성분 중복·효능군 중복·개별 DUR 통합 판정 |
 | `GET` | `/api/v1/recalls` | `v_drug_recalls`, `v_drug_master` | 최근 활성 회수 전체 목록 (`active_only`, `only_finished_drugs`, `q`) |
 | `GET` | `/api/v1/safety-letters` | `v_safety_letters` | **[신규]** 식약처 의약품 안전성 서한·속보 전체 목록 및 키워드 검색 (`q`) |
