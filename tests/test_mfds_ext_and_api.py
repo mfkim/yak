@@ -79,3 +79,62 @@ def test_mfds_ext_live_api_endpoints() -> None:
             r_tab = client.get(f"/api/v1/drugs/200410090/{sub_ep}")
             assert r_tab.status_code == 200
             assert "data" in r_tab.json()
+
+
+def test_track1_public_data_search_filters_and_compare() -> None:
+    from yak.api.core.database import create_api_engine
+
+    settings = replace(get_api_settings(), app_env="development")
+    engine = create_api_engine(settings)
+    app = create_app(settings)
+    app.state.db_engine = engine
+    try:
+        with TestClient(app) as client:
+            # 1) 신규 검색 필터 4종(안전상비약 · 위수탁 묶음 · 등재특허 · 안전성 서한) 검증
+            r_otc = client.get(
+                "/api/v1/drugs", params={"is_safety_otc": "true", "size": 10}
+            )
+            assert r_otc.status_code == 200
+            otc_body = r_otc.json()
+            assert otc_body["pagination"]["total"] >= 10
+            assert all(item["is_safety_otc"] is True for item in otc_body["data"])
+
+            r_bundle = client.get(
+                "/api/v1/drugs", params={"has_bundle": "true", "size": 5}
+            )
+            assert r_bundle.status_code == 200
+            assert r_bundle.json()["pagination"]["total"] > 100
+            assert all(item["bundle_count"] > 0 for item in r_bundle.json()["data"])
+
+            r_patent = client.get(
+                "/api/v1/drugs", params={"has_patent": "true", "size": 5}
+            )
+            assert r_patent.status_code == 200
+            assert r_patent.json()["pagination"]["total"] > 100
+            assert all(item["patent_count"] > 0 for item in r_patent.json()["data"])
+
+            r_sletter = client.get(
+                "/api/v1/drugs", params={"has_safety_letter": "true", "size": 5}
+            )
+            assert r_sletter.status_code == 200
+            assert r_sletter.json()["pagination"]["total"] > 100
+            assert all(
+                item["safety_letter_count"] > 0 for item in r_sletter.json()["data"]
+            )
+
+            # 2) 다중 비교 확장 필드(안전상비약 · 묶음 클러스터 · 특허 · 재평가 · 안전성 서한) 검증
+            bundle_seq = r_bundle.json()["data"][0]["item_seq"]
+            r_cmp = client.post(
+                "/api/v1/drugs/compare",
+                json={"item_seqs": ["202106092", "200410090", bundle_seq]},
+            )
+            assert r_cmp.status_code == 200
+            cmp_items = {i["item_seq"]: i for i in r_cmp.json()["data"]["items"]}
+            assert cmp_items["202106092"]["special_flags"]["is_safety_otc"] is True
+            assert cmp_items[bundle_seq]["bundle_count"] > 0
+            assert cmp_items[bundle_seq]["bundle_trust_seq"] is not None
+            assert cmp_items[bundle_seq]["bundle_role"] in {"TRUST", "CONSIGN"}
+            assert "patent_count" in cmp_items["200410090"]
+            assert "safety_letter_count" in cmp_items["200410090"]["safety_brief"]
+    finally:
+        engine.dispose()

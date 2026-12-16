@@ -154,6 +154,12 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
               활성 회수·판매중지
             </Badge>
           )}
+          {(drug.safety_letter_count ?? 0) > 0 && (
+            <Badge variant="amber">
+              안전성 서한 {drug.safety_letter_count}건
+            </Badge>
+          )}
+          {drug.is_safety_otc && <Badge variant="emerald">안전상비약</Badge>}
           {drug.is_comp_drug && <Badge variant="violet">대조약</Badge>}
           {drug.is_bioeq && <Badge variant="emerald">생동성 인정</Badge>}
           {drug.is_rare_drug && <Badge variant="amber">희귀의약품</Badge>}
@@ -163,6 +169,12 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
             <Badge variant="slate">
               DUR {drug.dur_rule_count + drug.dur_combo_count}건
             </Badge>
+          )}
+          {(drug.bundle_count ?? 0) > 0 && (
+            <Badge variant="blue">위수탁 묶음 {drug.bundle_count}</Badge>
+          )}
+          {(drug.patent_count ?? 0) > 0 && (
+            <Badge variant="violet">등재특허 {drug.patent_count}</Badge>
           )}
           {drug.has_monograph && <Badge variant="sky">FDA 모노그래프</Badge>}
           {drug.has_easy_guide && <Badge variant="slate">e약은요</Badge>}

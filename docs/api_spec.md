@@ -21,7 +21,7 @@
 
 | 메서드 | 엔드포인트 | 매핑 `gold` 뷰 | 설명 및 주요 파라미터 |
 | --- | --- | --- | --- |
-| `GET` | `/api/v1/drugs` | `v_drug_master`, `v_drug_diseases`, `v_drug_code_packages` | 통합 검색(`q`, `mode=standard/smart`) + 임상 필터 + 정렬(`relevance`/`name_asc`/`name_desc`/`price_asc`/`price_desc`/`permit_date_desc`) + `facets` |
+| `GET` | `/api/v1/drugs` (`is_safety_otc`, `has_bundle`, `has_patent`, `has_safety_letter` 포함) | `v_drug_master`, `v_drug_diseases`, `v_drug_code_packages` | 통합 검색(`q`, `mode=standard/smart`) + 임상 필터 + 정렬(`relevance`/`name_asc`/`name_desc`/`price_asc`/`price_desc`/`permit_date_desc`) + `facets` |
 | `GET` | `/api/v1/drugs/autocomplete` | `v_drug_master` | 검색창 자동완성 (`q` 최소 2글자, `limit<=15`, `active_only`, 공정 `rank_score` 타이브레이커) |
 | `GET` | `/api/v1/drugs/by-code/{code}` | `v_drug_code_packages`, `v_drug_master` | 13자리 표준바코드(`kd_barcode`) · 9자리 보험코드(`edi_code`) · 품목코드 역조회 |
 | `POST` | `/api/v1/drugs/compare` | `v_drug_detail`, `v_drug_code_packages` | 2~5개 `item_seqs` 나란히 비교 |

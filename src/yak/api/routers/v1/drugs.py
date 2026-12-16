@@ -89,6 +89,18 @@ def search_drugs(
     has_monograph: Annotated[
         bool | None, Query(description="해외 FDA 모노그래프 보유 여부")
     ] = None,
+    is_safety_otc: Annotated[
+        bool | None, Query(description="편의점 안전상비의약품 지정 여부")
+    ] = None,
+    has_bundle: Annotated[
+        bool | None, Query(description="위수탁·동일 제조소 묶음 품목 보유 여부")
+    ] = None,
+    has_patent: Annotated[
+        bool | None, Query(description="식약처 등재특허 보유 여부")
+    ] = None,
+    has_safety_letter: Annotated[
+        bool | None, Query(description="식약처 안전성 서한·속보 연관 여부")
+    ] = None,
     sort: Annotated[SortOption, Query(description="정렬 기준")] = "relevance",
     page: Annotated[int, Query(ge=1, le=500, description="페이지 번호")] = 1,
     size: Annotated[
@@ -111,6 +123,10 @@ def search_drugs(
         is_narcotic=is_narcotic,
         is_rare_drug=is_rare_drug,
         has_monograph=has_monograph,
+        is_safety_otc=is_safety_otc,
+        has_bundle=has_bundle,
+        has_patent=has_patent,
+        has_safety_letter=has_safety_letter,
         sort=sort,
         page=page,
         size=size,

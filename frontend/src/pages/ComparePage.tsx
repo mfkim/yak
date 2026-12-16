@@ -5,7 +5,9 @@ import {
   AlertOctagon,
   Check,
   Copy,
+  Factory,
   GitCompareArrows,
+  Megaphone,
   Trash2,
   X,
 } from "lucide-react";
@@ -19,7 +21,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { DrugQuickPicker } from "@/features/common/DrugQuickPicker";
-import { formatPrice } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 import { MAX_COMPARE_ITEMS, useTrayStore } from "@/stores/useTrayStore";
 
 function parseItemsParam(raw: string | null): string[] {
@@ -83,6 +85,17 @@ export function ComparePage() {
     .filter((p): p is number => typeof p === "number" && p > 0);
   const minPrice = validPrices.length > 0 ? Math.min(...validPrices) : null;
 
+  // 비교 품목 간 동일 제조소 묶음(쌍둥이약) 클러스터 자동 감지
+  const bundleClusterFreq = new Map<string, number>();
+  for (const d of items) {
+    if (d.bundle_trust_seq) {
+      bundleClusterFreq.set(
+        d.bundle_trust_seq,
+        (bundleClusterFreq.get(d.bundle_trust_seq) ?? 0) + 1,
+      );
+    }
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -95,8 +108,8 @@ export function ComparePage() {
             의약품 나란히 비교
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            최대 {MAX_COMPARE_ITEMS}개 의약품의 주성분, 상한가, 생동성·대조약 여부,
-            DUR 경고와 FDA 라벨 연동 현황을 한눈에 비교합니다.
+            최대 {MAX_COMPARE_ITEMS}개 의약품의 주성분, 상한가, 위수탁 제조소(묶음),
+            등재특허·재평가, DUR·안전성 서한을 한눈에 비교합니다.
           </p>
         </div>
 
@@ -207,7 +220,7 @@ export function ComparePage() {
         <EmptyState
           icon={<GitCompareArrows className="h-6 w-6 text-brand-600" />}
           title="비교할 의약품을 2개 이상 담아 주세요"
-          description="동일성분 제네릭과 오리지널 대조약의 약가·생동성·DUR 경고를 나란히 비교할 수 있습니다."
+          description="동일성분 제네릭과 오리지널 대조약의 약가·위수탁 제조소·특허·DUR 경고를 나란히 비교할 수 있습니다."
           action={
             <Link to="/drugs">
               <Button variant="primary" size="sm">
@@ -260,7 +273,7 @@ export function ComparePage() {
               <tbody className="divide-y divide-slate-100 bg-white">
                 <tr>
                   <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
-                    구분 · 유통상태
+                    구분 · 허가/유통
                   </th>
                   {items.map((d) => (
                     <td key={d.item_seq} className="px-4 py-3">
@@ -278,6 +291,11 @@ export function ComparePage() {
                           {d.is_active_permit ? "유통 중" : "유통 중지"}
                         </Badge>
                       </div>
+                      {d.permit_date && (
+                        <p className="mt-1 font-mono text-[11px] text-slate-400">
+                          허가일 {formatDate(d.permit_date)}
+                        </p>
+                      )}
                     </td>
                   ))}
                 </tr>
@@ -359,6 +377,56 @@ export function ComparePage() {
 
                 <tr>
                   <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                    위수탁 묶음 · 제조원
+                  </th>
+                  {items.map((d) => {
+                    const isSharedBundle = Boolean(
+                      d.bundle_trust_seq &&
+                        (bundleClusterFreq.get(d.bundle_trust_seq) ?? 0) >= 2,
+                    );
+                    const manufLabel =
+                      d.bundle_manuf_name ?? d.consign_manufacturer;
+                    const peerCount = d.bundle_count ?? 0;
+
+                    return (
+                      <td key={d.item_seq} className="px-4 py-3">
+                        <div className="space-y-1.5">
+                          <div className="flex flex-wrap gap-1">
+                            {isSharedBundle && (
+                              <Badge variant="blue">
+                                <Factory className="h-3 w-3" />
+                                비교 품목 간 동일제조
+                              </Badge>
+                            )}
+                            {d.bundle_role === "TRUST" && (
+                              <Badge variant="violet">수탁(제조원 대표)</Badge>
+                            )}
+                            {d.bundle_role === "CONSIGN" && (
+                              <Badge variant="slate">위탁 품목</Badge>
+                            )}
+                            {peerCount > 0 && (
+                              <Badge variant="blue">묶음 {peerCount}품목</Badge>
+                            )}
+                          </div>
+                          {manufLabel ? (
+                            <p className="text-[11px] leading-snug text-slate-600">
+                              제조소: <strong className="text-slate-800">{manufLabel}</strong>
+                            </p>
+                          ) : (
+                            peerCount === 0 && (
+                              <span className="text-slate-400">
+                                단독 허가 / 묶음 없음
+                              </span>
+                            )
+                          )}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                <tr>
+                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
                     생동성 · 특수지정
                   </th>
                   {items.map((d) => (
@@ -371,7 +439,13 @@ export function ComparePage() {
                           <Badge variant="emerald">생동성 인정</Badge>
                         )}
                         {d.special_flags.is_safety_otc && (
-                          <Badge variant="emerald">안전상비</Badge>
+                          <Badge variant="emerald">편의점 안전상비</Badge>
+                        )}
+                        {d.special_flags.is_new_drug && (
+                          <Badge variant="violet">신약</Badge>
+                        )}
+                        {d.special_flags.is_imported && (
+                          <Badge variant="sky">수입</Badge>
                         )}
                         {d.special_flags.is_rare_drug && (
                           <Badge variant="amber">희귀</Badge>
@@ -384,12 +458,20 @@ export function ComparePage() {
                             {d.special_flags.subst_possible_type}
                           </Badge>
                         )}
+                        {d.special_flags.low_price_ess_type && (
+                          <Badge variant="blue">
+                            {d.special_flags.low_price_ess_type}
+                          </Badge>
+                        )}
                         {!d.special_flags.is_comp_drug &&
                           !d.special_flags.is_bioeq &&
                           !d.special_flags.is_safety_otc &&
+                          !d.special_flags.is_new_drug &&
+                          !d.special_flags.is_imported &&
                           !d.special_flags.is_rare_drug &&
                           !d.special_flags.is_narcotic &&
-                          !d.special_flags.subst_possible_type && (
+                          !d.special_flags.subst_possible_type &&
+                          !d.special_flags.low_price_ess_type && (
                             <span className="text-slate-400">특이 지정 없음</span>
                           )}
                       </div>
@@ -399,19 +481,90 @@ export function ComparePage() {
 
                 <tr>
                   <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                    등재특허 · 재평가
+                  </th>
+                  {items.map((d) => {
+                    const patentCnt = d.patent_count ?? 0;
+                    const activePatentCnt = d.active_patent_count ?? 0;
+                    const revalCnt = d.reval_count ?? 0;
+                    const hasProtect = Boolean(
+                      d.special_flags.data_protect_end_date ||
+                        d.special_flags.reexam_target,
+                    );
+
+                    return (
+                      <td key={d.item_seq} className="px-4 py-3">
+                        {patentCnt === 0 && revalCnt === 0 && !hasProtect ? (
+                          <span className="text-slate-400">해당 없음</span>
+                        ) : (
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap gap-1">
+                              {patentCnt > 0 && (
+                                <Badge
+                                  variant={
+                                    activePatentCnt > 0 ? "violet" : "slate"
+                                  }
+                                >
+                                  특허 {patentCnt}건
+                                  {activePatentCnt > 0
+                                    ? ` (존속 ${activePatentCnt})`
+                                    : ""}
+                                </Badge>
+                              )}
+                              {revalCnt > 0 && (
+                                <Badge variant="slate">재평가 {revalCnt}건</Badge>
+                              )}
+                              {d.special_flags.reexam_target && (
+                                <Badge variant="amber">재심사 대상</Badge>
+                              )}
+                            </div>
+                            {d.latest_patent_end_date && (
+                              <p className="font-mono text-[11px] text-slate-500">
+                                최장 만료 {formatDate(d.latest_patent_end_date)}
+                              </p>
+                            )}
+                            {d.special_flags.data_protect_end_date && (
+                              <p className="font-mono text-[11px] text-amber-700">
+                                자료보호 ~{" "}
+                                {formatDate(
+                                  d.special_flags.data_protect_end_date,
+                                )}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                <tr>
+                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
                     DUR · 안전성 요약
                   </th>
                   {items.map((d) => {
                     const durTypes = d.safety_brief.dur_type_names ?? [];
+                    const sLetterCnt =
+                      d.safety_letter_count ??
+                      d.safety_brief.safety_letter_count ??
+                      0;
                     return (
                       <td key={d.item_seq} className="px-4 py-3">
                         <div className="space-y-1.5">
-                          {d.safety_brief.has_active_recall && (
-                            <Badge variant="rose">
-                              <AlertOctagon className="h-3 w-3" />
-                              활성 회수
-                            </Badge>
-                          )}
+                          <div className="flex flex-wrap gap-1">
+                            {d.safety_brief.has_active_recall && (
+                              <Badge variant="rose">
+                                <AlertOctagon className="h-3 w-3" />
+                                활성 회수
+                              </Badge>
+                            )}
+                            {sLetterCnt > 0 && (
+                              <Badge variant="amber">
+                                <Megaphone className="h-3 w-3" />
+                                안전성 서한 {sLetterCnt}건
+                              </Badge>
+                            )}
+                          </div>
                           <p className="font-semibold text-slate-800">
                             DUR 규칙 {d.safety_brief.dur_rule_count}건 · 병용금기{" "}
                             {d.safety_brief.dur_combo_count}건

@@ -130,6 +130,14 @@ export function App() {
             }
           />
           <Route
+            path="safety-letters"
+            element={
+              <LazyPage>
+                <RecallsPage />
+              </LazyPage>
+            }
+          />
+          <Route
             path="*"
             element={
               <LazyPage>
