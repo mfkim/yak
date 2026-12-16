@@ -68,16 +68,24 @@ export function SearchPage() {
     : 20;
 
   const isBioeq = searchParams.get("bioeq") === "1";
+  const isSafetyOtc = searchParams.get("safety_otc") === "1";
+  const hasBundle = searchParams.get("bundle") === "1";
+  const hasPatent = searchParams.get("patent") === "1";
   const hasMonograph = searchParams.get("monograph") === "1";
   const hasPregnancy = searchParams.get("pregnancy") === "1";
+  const hasSafetyLetter = searchParams.get("safety_letter") === "1";
   const hasRecall = searchParams.get("recall") === "1";
   const isRare = searchParams.get("rare") === "1";
   const isNarcotic = searchParams.get("narcotic") === "1";
 
   const flagValues: Record<SearchFlagKey, boolean> = {
     bioeq: isBioeq,
+    safety_otc: isSafetyOtc,
+    bundle: hasBundle,
+    patent: hasPatent,
     monograph: hasMonograph,
     pregnancy: hasPregnancy,
+    safety_letter: hasSafetyLetter,
     recall: hasRecall,
     rare: isRare,
     narcotic: isNarcotic,
@@ -92,8 +100,12 @@ export function SearchPage() {
     is_active_permit:
       statusTab === "active" ? true : statusTab === "inactive" ? false : undefined,
     is_bioeq: isBioeq ? true : undefined,
+    is_safety_otc: isSafetyOtc ? true : undefined,
+    has_bundle: hasBundle ? true : undefined,
+    has_patent: hasPatent ? true : undefined,
     has_monograph: hasMonograph ? true : undefined,
     has_dur_pregnancy: hasPregnancy ? true : undefined,
+    has_safety_letter: hasSafetyLetter ? true : undefined,
     has_active_recall: hasRecall ? true : undefined,
     is_rare_drug: isRare ? true : undefined,
     is_narcotic: isNarcotic ? true : undefined,

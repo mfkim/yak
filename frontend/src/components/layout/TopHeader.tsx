@@ -41,8 +41,8 @@ const TOOL_LINKS = [
   },
   {
     to: "/recalls",
-    label: "회수·판매중지",
-    desc: "식약처 위해의약품 알림",
+    label: "회수·안전성서한",
+    desc: "위해의약품 회수 · 안전성 서한",
     icon: AlertOctagon,
   },
 ] as const;
@@ -113,14 +113,15 @@ export function TopHeader() {
 
         <div className="flex items-center gap-1 sm:gap-2">
           <nav aria-label="주요 도구" className="hidden items-center gap-1 lg:flex">
-            {TOOL_LINKS.slice(0, 4).map((item) => (
+            {TOOL_LINKS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
                   cn(
                     "rounded-lg px-2.5 py-1.5 text-xs font-medium transition",
-                    isActive
+                    isActive ||
+                    (item.to === "/recalls" && location.pathname === "/safety-letters")
                       ? "bg-brand-50 text-brand-700"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                   )

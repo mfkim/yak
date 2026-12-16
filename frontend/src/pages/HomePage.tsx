@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   AlertOctagon,
   ArrowRight,
+  Megaphone,
   Pill,
   Search,
   ShieldAlert,
@@ -54,6 +55,17 @@ export function HomePage() {
       ),
   });
 
+  const safetyLettersQuery = useQuery({
+    queryKey: queryKeys.safetyLetters.list({ page: 1, size: 3 }),
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/safety-letters", {
+          params: { query: { page: 1, size: 3 } },
+        }),
+      ),
+  });
+
   const suggested = metaQuery.data?.suggested_queries ?? [
     "타이레놀",
     "리피토",
@@ -62,6 +74,9 @@ export function HomePage() {
     "게보린",
     "나프록센",
   ];
+
+  const recallList = recallsQuery.data?.data ?? [];
+  const safetyLetterList = safetyLettersQuery.data?.data ?? [];
 
   return (
     <div className="hero-radial-bg pb-16">
@@ -125,7 +140,8 @@ export function HomePage() {
         )}
       </section>
 
-      <section className="mx-auto max-w-5xl px-4 pb-12 sm:px-6">
+      <section className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 pb-12 sm:px-6 lg:grid-cols-2">
+        {/* 1) 회수·판매중지 알림 */}
         <div className="rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
@@ -137,7 +153,7 @@ export function HomePage() {
                   회수·판매중지 알림
                 </h2>
                 <p className="text-xs text-slate-500">
-                  식약처 위해의약품 최신 정보
+                  식약처 위해의약품 최신 명령
                 </p>
               </div>
               {recallsQuery.data && (
@@ -171,9 +187,9 @@ export function HomePage() {
                 </div>
               ))}
             </div>
-          ) : recallsQuery.data.data.length > 0 ? (
+          ) : recallList.length > 0 ? (
             <div className="mt-3 divide-y divide-slate-100">
-              {recallsQuery.data.data.map((recall) => {
+              {recallList.map((recall) => {
                 const content = (
                   <>
                     <p className="truncate text-sm font-semibold text-slate-800 group-hover:text-brand-700">
@@ -184,7 +200,7 @@ export function HomePage() {
                         {recall.entp_name ?? "업체 정보 없음"} ·{" "}
                         {recall.recall_reason ?? "회수·판매중지"}
                       </span>
-                      <span className="shrink-0">
+                      <span className="shrink-0 font-mono">
                         {formatDate(recall.command_date)}
                       </span>
                     </p>
@@ -212,6 +228,82 @@ export function HomePage() {
           ) : (
             <p className="mt-4 border-t border-line pt-4 text-sm text-slate-500">
               현재 활성 회수·판매중지 정보가 없습니다.
+            </p>
+          )}
+        </div>
+
+        {/* 2) 식약처 안전성 서한·속보 */}
+        <div className="rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                <Megaphone className="h-4 w-4" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  의약품 안전성 서한·속보
+                </h2>
+                <p className="text-xs text-slate-500">
+                  식약처 공식 안전성 긴급 공지
+                </p>
+              </div>
+              {safetyLettersQuery.data && (
+                <Badge variant="amber">
+                  총 {formatNumber(safetyLettersQuery.data.pagination.total)}건
+                </Badge>
+              )}
+            </div>
+            <Link
+              to="/safety-letters"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 transition hover:text-brand-600"
+            >
+              전체 보기
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {safetyLettersQuery.isError ? (
+            <div className="mt-4">
+              <ErrorBanner
+                error={safetyLettersQuery.error}
+                onRetry={() => void safetyLettersQuery.refetch()}
+              />
+            </div>
+          ) : safetyLettersQuery.isPending ? (
+            <div className="mt-3 space-y-3">
+              {Array.from({ length: 2 }).map((_, index) => (
+                <div key={index} className="border-t border-line pt-3">
+                  <Skeleton className="h-4 w-3/4" />
+                  <Skeleton className="mt-2 h-3 w-1/2" />
+                </div>
+              ))}
+            </div>
+          ) : safetyLetterList.length > 0 ? (
+            <div className="mt-3 divide-y divide-slate-100">
+              {safetyLetterList.map((sl) => (
+                <Link
+                  key={sl.letter_no}
+                  to={`/safety-letters?q=${encodeURIComponent(sl.title.slice(0, 24))}`}
+                  className="group block py-3 first:pt-1"
+                >
+                  <p className="truncate text-sm font-semibold text-slate-800 group-hover:text-brand-700">
+                    {sl.title}
+                  </p>
+                  <p className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-500">
+                    <span className="min-w-0 truncate">
+                      {sl.div_name ?? "안전성서한"}
+                      {sl.dept_name ? ` · ${sl.dept_name}` : ""}
+                    </span>
+                    <span className="shrink-0 font-mono">
+                      {formatDate(sl.notice_date)}
+                    </span>
+                  </p>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 border-t border-line pt-4 text-sm text-slate-500">
+              등록된 의약품 안전성 서한·속보가 없습니다.
             </p>
           )}
         </div>

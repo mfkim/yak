@@ -976,6 +976,10 @@ export interface components {
             etc_otc_name?: string | null;
             /** Is Active Permit */
             is_active_permit: boolean;
+            /** Permit Date */
+            permit_date?: string | null;
+            /** Consign Manufacturer */
+            consign_manufacturer?: string | null;
             /** Item Image */
             item_image?: string | null;
             /** Main Ingr Summary */
@@ -1006,6 +1010,39 @@ export interface components {
             atc_code?: string | null;
             /** Atc Name */
             atc_name?: string | null;
+            /**
+             * Bundle Count
+             * @default 0
+             */
+            bundle_count: number;
+            /** Bundle Trust Seq */
+            bundle_trust_seq?: string | null;
+            /** Bundle Role */
+            bundle_role?: string | null;
+            /** Bundle Manuf Name */
+            bundle_manuf_name?: string | null;
+            /**
+             * Patent Count
+             * @default 0
+             */
+            patent_count: number;
+            /**
+             * Active Patent Count
+             * @default 0
+             */
+            active_patent_count: number;
+            /** Latest Patent End Date */
+            latest_patent_end_date?: string | null;
+            /**
+             * Reval Count
+             * @default 0
+             */
+            reval_count: number;
+            /**
+             * Safety Letter Count
+             * @default 0
+             */
+            safety_letter_count: number;
             special_flags: components["schemas"]["DrugSpecialFlags"];
             safety_brief: components["schemas"]["DrugSafetyBrief"];
         };
@@ -1706,6 +1743,11 @@ export interface components {
             /** Latest Recall Date */
             latest_recall_date?: string | null;
             /**
+             * Safety Letter Count
+             * @default 0
+             */
+            safety_letter_count: number;
+            /**
              * Dur Rule Count
              * @default 0
              */
@@ -1900,6 +1942,11 @@ export interface components {
              */
             has_monograph: boolean;
             /**
+             * Is Safety Otc
+             * @default false
+             */
+            is_safety_otc: boolean;
+            /**
              * Dur Rule Count
              * @default 0
              */
@@ -1909,6 +1956,26 @@ export interface components {
              * @default 0
              */
             dur_combo_count: number;
+            /**
+             * Bundle Count
+             * @default 0
+             */
+            bundle_count: number;
+            /**
+             * Patent Count
+             * @default 0
+             */
+            patent_count: number;
+            /**
+             * Reval Count
+             * @default 0
+             */
+            reval_count: number;
+            /**
+             * Safety Letter Count
+             * @default 0
+             */
+            safety_letter_count: number;
         };
         /** DrugSearchResponse */
         DrugSearchResponse: {
@@ -2710,6 +2777,14 @@ export interface operations {
                 is_rare_drug?: boolean | null;
                 /** @description 해외 FDA 모노그래프 보유 여부 */
                 has_monograph?: boolean | null;
+                /** @description 편의점 안전상비의약품 지정 여부 */
+                is_safety_otc?: boolean | null;
+                /** @description 위수탁·동일 제조소 묶음 품목 보유 여부 */
+                has_bundle?: boolean | null;
+                /** @description 식약처 등재특허 보유 여부 */
+                has_patent?: boolean | null;
+                /** @description 식약처 안전성 서한·속보 연관 여부 */
+                has_safety_letter?: boolean | null;
                 /** @description 정렬 기준 */
                 sort?: "relevance" | "name_asc" | "name_desc" | "price_asc" | "price_desc" | "permit_date_desc";
                 /** @description 페이지 번호 */

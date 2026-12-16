@@ -14,7 +14,13 @@ _MASTER_CARD_COLS = (
     "m.has_pill_ident, m.has_easy_guide, m.is_bioeq, m.is_comp_drug, "
     "m.is_rare_drug, m.is_narcotic, m.has_dur_pregnancy, m.has_active_recall, "
     "m.has_renal_info, m.has_hepatic_info, m.has_monograph, "
-    "m.dur_rule_count, m.dur_combo_count, m.rank_score"
+    "m.dur_rule_count, m.dur_combo_count, "
+    "m.bundle_count, m.patent_count, m.reval_count, m.safety_letter_count, "
+    "EXISTS ("
+    "SELECT 1 FROM gold.v_drug_code_packages cp "
+    "WHERE cp.item_seq = m.item_seq AND cp.is_safety_otc"
+    ") AS is_safety_otc, "
+    "m.rank_score"
 )
 
 _DETAIL_COLS = (
@@ -133,6 +139,10 @@ def search_drugs(
     is_narcotic: bool | None,
     is_rare_drug: bool | None,
     has_monograph: bool | None,
+    is_safety_otc: bool | None = None,
+    has_bundle: bool | None = None,
+    has_patent: bool | None = None,
+    has_safety_letter: bool | None = None,
     sort: str,
     page: int,
     size: int,
@@ -227,6 +237,34 @@ def search_drugs(
     if has_monograph is not None:
         base_clauses.append("m.has_monograph = :has_monograph")
         params["has_monograph"] = has_monograph
+
+    if is_safety_otc is True:
+        base_clauses.append(
+            "EXISTS (SELECT 1 FROM gold.v_drug_code_packages cp "
+            "WHERE cp.item_seq = m.item_seq AND cp.is_safety_otc)"
+        )
+    elif is_safety_otc is False:
+        base_clauses.append(
+            "NOT EXISTS (SELECT 1 FROM gold.v_drug_code_packages cp "
+            "WHERE cp.item_seq = m.item_seq AND cp.is_safety_otc)"
+        )
+
+    if has_bundle is not None:
+        base_clauses.append(
+            "m.bundle_count > 0" if has_bundle else "m.bundle_count = 0"
+        )
+
+    if has_patent is not None:
+        base_clauses.append(
+            "m.patent_count > 0" if has_patent else "m.patent_count = 0"
+        )
+
+    if has_safety_letter is not None:
+        base_clauses.append(
+            "m.safety_letter_count > 0"
+            if has_safety_letter
+            else "m.safety_letter_count = 0"
+        )
 
     facet_where = ("WHERE " + " AND ".join(base_clauses)) if base_clauses else ""
 
@@ -496,6 +534,66 @@ def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
     return rec
 
 
+def _fetch_compare_ext_briefs(
+    conn: Connection, item_seqs: list[str]
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    if not item_seqs:
+        return {}, {}
+
+    bundle_rows = (
+        conn.execute(
+            text(
+                """
+                SELECT member_item_seq, cluster_trust_seq, member_role, manuf_name
+                FROM gold.v_drug_bundles
+                WHERE member_item_seq = ANY(:seqs)
+                ORDER BY member_item_seq,
+                         (member_role = 'TRUST') DESC,
+                         cluster_trust_seq ASC
+                """
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
+    bundle_map: dict[str, dict[str, Any]] = {}
+    for r in bundle_rows:
+        seq = str(r["member_item_seq"])
+        if seq not in bundle_map:
+            bundle_map[seq] = {
+                "bundle_trust_seq": r.get("cluster_trust_seq"),
+                "bundle_role": r.get("member_role"),
+                "bundle_manuf_name": r.get("manuf_name"),
+            }
+
+    patent_rows = (
+        conn.execute(
+            text(
+                """
+                SELECT item_seq,
+                       COUNT(*) FILTER (WHERE is_active_patent)::INTEGER AS active_patent_count,
+                       MAX(patent_end_date) AS latest_patent_end_date
+                FROM gold.v_drug_patents
+                WHERE item_seq = ANY(:seqs)
+                GROUP BY item_seq
+                """
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
+    patent_map = {
+        str(r["item_seq"]): {
+            "active_patent_count": int(r["active_patent_count"] or 0),
+            "latest_patent_end_date": r.get("latest_patent_end_date"),
+        }
+        for r in patent_rows
+    }
+    return bundle_map, patent_map
+
+
 def get_drugs_for_compare(
     conn: Connection, item_seqs: list[str]
 ) -> dict[str, dict[str, Any]]:
@@ -513,13 +611,21 @@ def get_drugs_for_compare(
         .all()
     )
     flags_map = _fetch_package_flags(conn, item_seqs)
+    bundle_map, patent_map = _fetch_compare_ext_briefs(conn, item_seqs)
     result: dict[str, dict[str, Any]] = {}
     for row in rows:
         rec = dict(row)
         seq = str(rec["item_seq"])
         flags = flags_map.get(seq, {})
+        b_info = bundle_map.get(seq, {})
+        p_info = patent_map.get(seq, {})
         rec["is_safety_otc"] = flags.get("is_safety_otc", False)
         rec["is_special_drug"] = flags.get("is_special_drug", False)
+        rec["bundle_trust_seq"] = b_info.get("bundle_trust_seq")
+        rec["bundle_role"] = b_info.get("bundle_role")
+        rec["bundle_manuf_name"] = b_info.get("bundle_manuf_name")
+        rec["active_patent_count"] = p_info.get("active_patent_count", 0)
+        rec["latest_patent_end_date"] = p_info.get("latest_patent_end_date")
         result[seq] = rec
     return result
 

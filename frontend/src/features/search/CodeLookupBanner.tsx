@@ -56,9 +56,14 @@ export function CodeLookupBanner({ code }: { code: string }) {
           >
             <DrugThumb src={drug.item_image} alt={drug.item_name} size="sm" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-slate-900">
-                {drug.item_name}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="truncate text-sm font-bold text-slate-900">
+                  {drug.item_name}
+                </p>
+                {matched_packages[0]?.is_safety_otc && (
+                  <Badge variant="emerald">안전상비약</Badge>
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-slate-500">
                 {drug.entp_name ?? "-"} · {drug.pay_type_label}
                 {drug.max_price ? ` (${formatPrice(drug.max_price)})` : ""}

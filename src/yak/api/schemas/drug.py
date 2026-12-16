@@ -54,8 +54,13 @@ class DrugSearchItem(BaseModel):
     has_renal_info: bool = False
     has_hepatic_info: bool = False
     has_monograph: bool = False
+    is_safety_otc: bool = False
     dur_rule_count: int = 0
     dur_combo_count: int = 0
+    bundle_count: int = 0
+    patent_count: int = 0
+    reval_count: int = 0
+    safety_letter_count: int = 0
 
 
 class DrugSearchResponse(BaseModel):
@@ -137,6 +142,7 @@ class DrugSafetyBrief(BaseModel):
     has_active_recall: bool = False
     recall_count: int = 0
     latest_recall_date: date | None = None
+    safety_letter_count: int = 0
     dur_rule_count: int = 0
     dur_combo_count: int = 0
     dur_type_codes: list[str] = Field(default_factory=list)
@@ -230,6 +236,8 @@ class DrugCompareItem(BaseModel):
     entp_name: str | None = None
     etc_otc_name: str | None = None
     is_active_permit: bool
+    permit_date: date | None = None
+    consign_manufacturer: str | None = None
     item_image: str | None = None
     main_ingr_summary: str | None = None
     main_ingr_kor: str | None = None
@@ -245,6 +253,15 @@ class DrugCompareItem(BaseModel):
     form_name: str | None = None
     atc_code: str | None = None
     atc_name: str | None = None
+    bundle_count: int = 0
+    bundle_trust_seq: str | None = None
+    bundle_role: str | None = None
+    bundle_manuf_name: str | None = None
+    patent_count: int = 0
+    active_patent_count: int = 0
+    latest_patent_end_date: date | None = None
+    reval_count: int = 0
+    safety_letter_count: int = 0
     special_flags: DrugSpecialFlags
     safety_brief: DrugSafetyBrief
 

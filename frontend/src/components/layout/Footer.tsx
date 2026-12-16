@@ -30,6 +30,9 @@ export function Footer() {
               <Link to="/recalls" className="hover:text-slate-900">
                 회수·판매중지
               </Link>
+              <Link to="/safety-letters" className="hover:text-slate-900">
+                안전성 서한·속보
+              </Link>
             </nav>
           </div>
           <p className="text-xs font-medium text-slate-500">
