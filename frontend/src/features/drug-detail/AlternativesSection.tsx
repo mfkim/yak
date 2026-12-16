@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowRight, Factory, TrendingDown, TrendingUp } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { DrugAlternativesQuery } from "@/api/types";
@@ -12,14 +12,9 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
-import {
-  formatNumber,
-  formatPrice,
-  formatProductionAmount,
-  formatSignedPrice,
-} from "@/lib/format";
+import { formatDate, formatNumber, formatPrice, formatSignedPrice } from "@/lib/format";
 
-type AltGroup = "same_ingredient" | "same_efficacy";
+type ViewTab = "same_ingredient" | "same_efficacy" | "bundle";
 type AltSort = NonNullable<DrugAlternativesQuery["sort"]>;
 
 const ALT_TYPE_LABEL: Record<string, string> = {
@@ -31,15 +26,20 @@ const ALT_TYPE_LABEL: Record<string, string> = {
 
 interface AlternativesSectionProps {
   itemSeq: string;
+  bundleCount?: number;
 }
 
-export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
-  const [group, setGroup] = useState<AltGroup>("same_ingredient");
+export function AlternativesSection({
+  itemSeq,
+  bundleCount = 0,
+}: AlternativesSectionProps) {
+  const [tab, setTab] = useState<ViewTab>("same_ingredient");
   const [sort, setSort] = useState<AltSort>("default");
   const [page, setPage] = useState(1);
 
+  const altGroup = tab === "same_efficacy" ? "same_efficacy" : "same_ingredient";
   const params: DrugAlternativesQuery = {
-    group,
+    group: altGroup,
     sort,
     page,
     size: 10,
@@ -47,6 +47,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
 
   const altQuery = useQuery({
     queryKey: queryKeys.drugs.alternatives(itemSeq, params),
+    enabled: tab !== "bundle",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -56,16 +57,28 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
       ),
   });
 
+  const bundleQuery = useQuery({
+    queryKey: queryKeys.drugs.bundles(itemSeq),
+    enabled: tab === "bundle",
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}/bundles", {
+          params: { path: { item_seq: itemSeq } },
+        }),
+      ).data,
+  });
+
   const counts = altQuery.data?.counts;
   const items = altQuery.data?.data ?? [];
   const pagination = altQuery.data?.pagination;
+  const bundleItems = bundleQuery.data?.items ?? [];
 
   return (
     <section className="mt-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
-            대체가능 의약품
+            대체가능 · 동일제조 묶음 의약품
           </h2>
           {counts && (
             <Badge variant="blue" className="font-bold">
@@ -74,26 +87,26 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
           )}
         </div>
 
-        <select
-          aria-label="대체약 정렬 기준"
-          value={sort}
-          onChange={(e) => {
-            setSort(e.target.value as AltSort);
-            setPage(1);
-          }}
-          className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
-        >
-          <option value="default">추천순 (동일성분·생동 우선)</option>
-          <option value="prod_desc">생산실적 높은순</option>
-          <option value="price_asc">약가 낮은순 (절감액 최대)</option>
-          <option value="price_desc">약가 높은순</option>
-          <option value="bioeq_first">대조약·생동성 우선</option>
-          <option value="name_asc">제품명 가나다순</option>
-        </select>
+        {tab !== "bundle" && (
+          <select
+            aria-label="대체약 정렬 기준"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as AltSort);
+              setPage(1);
+            }}
+            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
+          >
+            <option value="default">추천순 (동일성분·대조약·생동 우선)</option>
+            <option value="price_asc">약가 낮은순 (절감액 최대)</option>
+            <option value="price_desc">약가 높은순</option>
+            <option value="bioeq_first">대조약·생동성 우선</option>
+            <option value="name_asc">제품명 가나다순</option>
+          </select>
+        )}
       </div>
 
-      {/* 리뉴얼 드러그인포 동일 2탭: 동일성분 의약품 / 동일약효 의약품 */}
-      <div className="mt-4 flex items-center gap-5 border-b border-line">
+      <div className="mt-4 flex items-center gap-5 overflow-x-auto border-b border-line">
         {(
           [
             {
@@ -106,19 +119,26 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
               label: "동일약효 의약품",
               count: counts?.same_efficacy,
             },
+            {
+              key: "bundle" as const,
+              label: "위수탁 묶음(동일제조)",
+              count: bundleQuery.data
+                ? Math.max(0, bundleQuery.data.total - 1)
+                : bundleCount,
+            },
           ] as const
         ).map((t) => {
-          const active = group === t.key;
+          const active = tab === t.key;
           return (
             <button
               key={t.key}
               type="button"
               onClick={() => {
-                setGroup(t.key);
+                setTab(t.key);
                 setPage(1);
               }}
               className={cn(
-                "relative -mb-px inline-flex items-center gap-2 border-b-2 pb-2.5 text-sm font-semibold transition",
+                "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-2.5 text-sm font-semibold transition",
                 active
                   ? "border-brand-600 text-brand-700"
                   : "border-transparent text-slate-500 hover:text-slate-800",
@@ -141,7 +161,109 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
       </div>
 
       <div className="mt-4">
-        {altQuery.isError ? (
+        {tab === "bundle" ? (
+          bundleQuery.isError ? (
+            <ErrorBanner
+              error={bundleQuery.error}
+              onRetry={() => void bundleQuery.refetch()}
+            />
+          ) : bundleQuery.isPending ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <Skeleton key={i} className="h-20 w-full rounded-2xl" />
+              ))}
+            </div>
+          ) : bundleItems.length === 0 ? (
+            <EmptyState
+              title="등록된 위수탁 묶음(동일 제조소) 정보가 없습니다"
+              description="식약처 묶음의약품정보서비스에 등재된 공동생동·위수탁 품목이 있을 때 표시됩니다."
+            />
+          ) : (
+            <div className="space-y-3">
+              {bundleQuery.data?.manuf_name && (
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-200/80 bg-brand-50/60 px-4 py-2.5 text-xs text-brand-900">
+                  <Factory className="h-4 w-4 shrink-0 text-brand-600" />
+                  <span>
+                    실제 제조소: <strong>{bundleQuery.data.manuf_name}</strong>{" "}
+                    (총 {bundleItems.length}개 묶음 품목)
+                  </span>
+                </div>
+              )}
+              <div className="space-y-2.5">
+                {bundleItems.map((b) => (
+                  <Link
+                    key={`${b.member_role}-${b.member_item_seq}`}
+                    to={`/drugs/${b.member_item_seq}`}
+                    className={cn(
+                      "group flex flex-col gap-3 rounded-2xl border bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4",
+                      b.is_self
+                        ? "border-brand-300 bg-brand-50/25"
+                        : "border-line",
+                    )}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                      <DrugThumb
+                        src={b.member_item_image}
+                        alt={b.member_item_name ?? b.member_item_seq}
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge
+                            variant={
+                              b.member_role === "TRUST" ? "violet" : "slate"
+                            }
+                          >
+                            {b.member_role === "TRUST"
+                              ? "수탁(제조원 대표)"
+                              : "위탁 품목"}
+                          </Badge>
+                          {b.is_self && <Badge variant="blue">현재 품목</Badge>}
+                          <span className="truncate text-sm font-bold text-slate-900 group-hover:text-brand-700">
+                            {b.member_item_name ?? b.member_item_seq}
+                          </span>
+                          <span className="text-xs text-slate-500">
+                            {b.member_entp_name ?? "-"}
+                          </span>
+                        </div>
+                        <p className="mt-1 truncate text-xs text-slate-500">
+                          {b.manuf_name ? `제조소: ${b.manuf_name}` : ""}
+                          {b.member_edi_code ? ` · EDI ${b.member_edi_code}` : ""}
+                          {b.member_permit_date
+                            ? ` · 허가일 ${formatDate(b.member_permit_date)}`
+                            : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
+                      <p className="text-sm font-extrabold text-slate-900">
+                        {formatPrice(b.member_max_price)}
+                      </p>
+                      <div className="flex items-center gap-1">
+                        <Badge
+                          variant={
+                            b.member_pay_type_label === "급여"
+                              ? "emerald"
+                              : "slate"
+                          }
+                        >
+                          {b.member_pay_type_label}
+                        </Badge>
+                        <Badge
+                          variant={b.member_is_active_permit ? "emerald" : "rose"}
+                        >
+                          {b.member_is_active_permit
+                            ? "정상"
+                            : (b.member_cancel_status ?? "중지")}
+                        </Badge>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )
+        ) : altQuery.isError ? (
           <ErrorBanner
             error={altQuery.error}
             onRetry={() => void altQuery.refetch()}
@@ -155,7 +277,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
         ) : items.length === 0 ? (
           <EmptyState
             title={
-              group === "same_ingredient"
+              tab === "same_ingredient"
                 ? "동일성분 대체 의약품이 없습니다"
                 : "동일약효군(ATC) 대체 의약품이 없습니다"
             }
@@ -184,7 +306,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
                   to={`/drugs/${alt.alt_item_seq}`}
                   className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <div className="flex min-w-0 flex-1 items-center gap-3">
                     <DrugThumb
                       src={alt.alt_item_image}
                       alt={alt.alt_item_name}
@@ -207,6 +329,9 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
                         <Badge variant="slate">
                           {ALT_TYPE_LABEL[alt.alt_type] ?? alt.alt_type}
                         </Badge>
+                        {alt.alt_is_same_bundle && (
+                          <Badge variant="blue">동일제조 묶음</Badge>
+                        )}
                         {alt.alt_etc_otc_name && (
                           <Badge
                             variant={
@@ -235,22 +360,10 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
                         {alt.alt_is_bioeq && (
                           <Badge variant="emerald">생동성</Badge>
                         )}
-                        {alt.alt_latest_prod_year !== null &&
-                          alt.alt_latest_prod_year !== undefined &&
-                          alt.alt_latest_prod_amount !== null &&
-                          alt.alt_latest_prod_amount !== undefined && (
-                            <Badge variant="slate">
-                              {alt.alt_latest_prod_year} 생산{" "}
-                              {formatProductionAmount(
-                                alt.alt_latest_prod_amount,
-                              )}
-                            </Badge>
-                          )}
                       </div>
                     </div>
                   </div>
 
-                  {/* 우측 약가 + 기준가 대비 절감액 */}
                   <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                     <div className="text-left sm:text-right">
                       <p className="text-sm font-extrabold text-slate-900">
@@ -294,7 +407,7 @@ export function AlternativesSection({ itemSeq }: AlternativesSectionProps) {
         )}
       </div>
 
-      {pagination && pagination.total_pages > 1 && (
+      {tab !== "bundle" && pagination && pagination.total_pages > 1 && (
         <div className="mt-5">
           <Pagination
             page={pagination.page}

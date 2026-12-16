@@ -16,7 +16,6 @@ import { DurTab } from "@/features/drug-detail/DurTab";
 import { GuideIdentTab } from "@/features/drug-detail/GuideIdentTab";
 import { IngredientsFdaTab } from "@/features/drug-detail/IngredientsFdaTab";
 import { PermitTab } from "@/features/drug-detail/PermitTab";
-import { ProductionTab } from "@/features/drug-detail/ProductionTab";
 import { ReimbursementDiseaseTab } from "@/features/drug-detail/ReimbursementDiseaseTab";
 import { SpecialRecallTab } from "@/features/drug-detail/SpecialRecallTab";
 
@@ -107,11 +106,13 @@ export function DrugDetailPage() {
       label: "급여·포장·상병",
       badge: detail.tab_counts.disease_link_count || undefined,
     },
-    { key: "production", label: "생산실적" },
     {
       key: "special",
-      label: "특수의약품·회수",
-      badge: detail.tab_counts.recall_count || undefined,
+      label: "특수의약품·특허·회수",
+      badge:
+        detail.tab_counts.recall_count +
+          detail.tab_counts.safety_letter_count +
+          detail.tab_counts.patent_count || undefined,
     },
   ];
 
@@ -215,7 +216,7 @@ export function DrugDetailPage() {
           <GuideIdentTab
             key={detail.item_seq}
             itemSeq={detail.item_seq}
-            eguideVideoUrl={detail.eguide_video_url}
+            eguideVideoUrl={null}
           />
         )}
         {activeSection === "ingredients" && (
@@ -230,16 +231,16 @@ export function DrugDetailPage() {
             itemSeq={detail.item_seq}
           />
         )}
-        {activeSection === "production" && (
-          <ProductionTab key={detail.item_seq} itemSeq={detail.item_seq} />
-        )}
         {activeSection === "special" && (
           <SpecialRecallTab key={detail.item_seq} detail={detail} />
         )}
       </div>
 
-      {/* 하단 고정 대체가능 의약품 (동일성분 / 동일약효 2탭) */}
-      <AlternativesSection key={detail.item_seq} itemSeq={detail.item_seq} />
+      <AlternativesSection
+        key={detail.item_seq}
+        itemSeq={detail.item_seq}
+        bundleCount={detail.tab_counts.bundle_count}
+      />
     </div>
   );
 }

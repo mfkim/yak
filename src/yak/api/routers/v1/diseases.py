@@ -33,7 +33,9 @@ def search_diseases(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    q: Annotated[str, Query(min_length=1, max_length=80, description="상병코드 또는 상병명")],
+    q: Annotated[
+        str, Query(min_length=1, max_length=80, description="상병코드 또는 상병명")
+    ],
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> DiseaseSearchResponse:
@@ -62,7 +64,9 @@ def get_drugs_by_disease(
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-    disease_code: Annotated[str, Path(min_length=2, max_length=15, description="KCD-8 상병코드")],
+    disease_code: Annotated[
+        str, Path(min_length=2, max_length=15, description="KCD-8 상병코드")
+    ],
     active_only: Annotated[bool, Query(description="유통 중(정상 허가)만 조회")] = True,
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,

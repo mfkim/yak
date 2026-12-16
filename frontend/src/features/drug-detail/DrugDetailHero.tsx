@@ -1,12 +1,11 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
   ArrowLeft,
   ExternalLink,
   FileText,
   GitCompareArrows,
-  Layers,
   Maximize2,
   ShieldAlert,
 } from "lucide-react";
@@ -14,10 +13,9 @@ import type { DrugDetail } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
-import { AtcHierarchyDialog } from "@/features/drug-detail/AtcHierarchyDialog";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
-import { formatDate, formatPrice, formatProductionAmount } from "@/lib/format";
+import { formatDate, formatPrice } from "@/lib/format";
 import { getMfdsItemDetailUrl } from "@/lib/mfds";
 import {
   MAX_COMPARE_ITEMS,
@@ -31,7 +29,6 @@ export type DetailSectionKey =
   | "ingredients"
   | "dur"
   | "reimbursement"
-  | "production"
   | "special";
 
 interface DrugDetailHeroProps {
@@ -46,7 +43,6 @@ export function DrugDetailHero({
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
-  const [atcDialogOpen, setAtcDialogOpen] = useState(false);
 
   const inCompare = useTrayStore((s) =>
     s.compareItems.some((i) => i.item_seq === detail.item_seq),
@@ -91,7 +87,6 @@ export function DrugDetailHero({
         </span>
       </div>
 
-      {/* 활성 회수·판매중지 최상단 긴급 경고 */}
       {detail.safety_brief.has_active_recall && (
         <div
           role="alert"
@@ -122,7 +117,6 @@ export function DrugDetailHero({
         </div>
       )}
 
-      {/* 히어로 상단 카드 */}
       <Card>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex items-start gap-3 sm:gap-4">
@@ -195,18 +189,22 @@ export function DrugDetailHero({
                     {detail.special_flags.narcotic_kind ?? "마약류"}
                   </Badge>
                 )}
-                {detail.special_flags.is_rmp_target && (
-                  <Badge variant="amber">RMP 대상</Badge>
+                {detail.tab_counts.bundle_count > 0 && (
+                  <Badge variant="blue">
+                    위수탁 묶음 {detail.tab_counts.bundle_count}품목
+                  </Badge>
                 )}
-                {detail.latest_prod_year !== null &&
-                  detail.latest_prod_year !== undefined &&
-                  detail.latest_prod_amount !== null &&
-                  detail.latest_prod_amount !== undefined && (
-                    <Badge variant="slate">
-                      {detail.latest_prod_year} 생산실적{" "}
-                      {formatProductionAmount(detail.latest_prod_amount)}
+                {detail.tab_counts.safety_letter_count > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigateToSection("special")}
+                    className="inline-flex"
+                  >
+                    <Badge variant="amber">
+                      안전성 서한 {detail.tab_counts.safety_letter_count}건
                     </Badge>
-                  )}
+                  </button>
+                )}
               </div>
 
               <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
@@ -231,7 +229,6 @@ export function DrugDetailHero({
             </div>
           </div>
 
-          {/* 우측 액션 버튼 (리뉴얼 드러그인포 우측 유틸 영역 대응) */}
           <div className="flex shrink-0 flex-wrap gap-2 lg:w-44 lg:flex-col">
             <button
               type="button"
@@ -298,7 +295,6 @@ export function DrugDetailHero({
           </p>
         )}
 
-        {/* 6칸 핵심 메타 그리드 */}
         <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-4 text-xs sm:mt-6 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4 sm:pt-5 lg:grid-cols-3">
           <div>
             <dt className="font-medium text-slate-400">대표 주성분</dt>
@@ -334,25 +330,25 @@ export function DrugDetailHero({
             </dd>
           </div>
           <div>
-            <dt className="font-medium text-slate-400">WHO ATC 분류</dt>
+            <dt className="font-medium text-slate-400">ATC 분류</dt>
             <dd className="mt-1 break-words font-semibold text-slate-800">
               {detail.atc_code ? (
-                <button
-                  type="button"
-                  onClick={() => setAtcDialogOpen(true)}
-                  className="group -mx-1.5 -my-1 inline-flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg px-1.5 py-1 text-left transition hover:bg-brand-50/80"
-                >
-                  <span className="font-mono text-brand-700 underline decoration-brand-300 underline-offset-4 group-hover:text-brand-800">
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                  <span className="font-mono text-brand-700">
                     {detail.atc_code}
                   </span>
                   {detail.atc_name && (
                     <span className="text-slate-800">· {detail.atc_name}</span>
                   )}
-                  <span className="inline-flex items-center gap-1 rounded-md border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 group-hover:border-brand-300 group-hover:bg-brand-100">
-                    <Layers className="h-3 w-3" />
-                    계층 보기
-                  </span>
-                </button>
+                  {detail.atc_lvl4 && (
+                    <Link
+                      to={`/drugs?atc_lvl4=${encodeURIComponent(detail.atc_lvl4)}`}
+                      className="inline-flex items-center rounded-md border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
+                    >
+                      동일 계열 검색
+                    </Link>
+                  )}
+                </span>
               ) : (
                 "-"
               )}
@@ -368,23 +364,12 @@ export function DrugDetailHero({
           </div>
         </dl>
       </Card>
+
       {imageDialogOpen && fullImageUrl && (
         <DrugImageDialog
           detail={detail}
           imageUrl={fullImageUrl}
           onClose={() => setImageDialogOpen(false)}
-        />
-      )}
-      {atcDialogOpen && detail.atc_code && (
-        <AtcHierarchyDialog
-          atcCode={detail.atc_code}
-          atcName={detail.atc_name}
-          ingredientSummary={
-            detail.hira_ingr_summary ??
-            detail.main_ingr_kor ??
-            detail.main_ingr_eng
-          }
-          onClose={() => setAtcDialogOpen(false)}
         />
       )}
     </div>

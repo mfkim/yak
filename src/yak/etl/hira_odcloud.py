@@ -7,6 +7,7 @@ import os
 import re
 import time
 from collections.abc import Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 import httpx
@@ -16,7 +17,7 @@ from yak.config import get_settings
 from yak.db import UpsertStats, soft_delete_missing, upsert_records
 from yak.http import ApiRequestError, create_http_client, request_with_retry
 from yak.ops import WapViolationError, etl_run
-from yak.utils import clean_str
+from yak.utils import clean_str, parse_bool_yn, parse_date, parse_int
 
 ODCLOUD_API_BASE = "https://api.odcloud.kr/api"
 ODCLOUD_OAS_URL = "https://infuser.odcloud.kr/oas/docs"
@@ -31,6 +32,11 @@ DEFAULT_DISEASE_URL = (
     "https://api.odcloud.kr/api/15067467/v1/uddi:8c640eb3-d877-4d6a-a4bd-d326f1688d69"
 )
 
+STD_CODE_NAMESPACE = "15067462/v1"
+DEFAULT_STD_CODE_URL = (
+    "https://api.odcloud.kr/api/15067462/v1/uddi:809646c2-7da2-4073-b23f-b0eeff3904d0"
+)
+
 _ATC_REQUIRED_KEYS = (
     "식약분류",
     "주성분코드",
@@ -40,6 +46,20 @@ _ATC_REQUIRED_KEYS = (
     "ATC코드",
     "ATC코드 명칭",
 )
+
+_STD_CODE_REQUIRED_KEYS = (
+    "표준코드",
+    "품목기준코드",
+    "한글상품명",
+    "제품총수량",
+    "전문일반구분",
+    "특수관리약품구분",
+)
+
+_NON_SPECIAL_LABELS = frozenset(
+    {"해당사항없음", "해당없음", "없음", "-", "N", "NO", "0"}
+)
+_EMPTY_CODE_TOKENS = frozenset({"0", "-", "없음", "해당없음", "해당사항없음"})
 
 _DISEASE_COLUMN_MAP = {
     "상병기호": "disease_code",
@@ -100,37 +120,60 @@ def _normalize_row(raw: dict[str, Any]) -> dict[str, str | None]:
     return {str(k).strip(): clean_str(v) for k, v in raw.items()}
 
 
+def _clean_code_token(val: str | None, max_len: int = 20) -> str | None:
+    if not val or val in _EMPTY_CODE_TOKENS:
+        return None
+    return val[:max_len]
+
+
 def fetch_odcloud_pages(
     client: httpx.Client,
     api_url: str,
     *,
     per_page: int = 1000,
-    delay: float = 0.05,
+    workers: int = 4,
+    delay: float = 0.0,
 ) -> Iterator[tuple[int, int, list[dict[str, Any]]]]:
     key = get_settings().data_go_kr_api_key
     if not key:
         raise ApiRequestError("DATA_GO_KR_API_KEY 환경변수가 비어 있습니다.")
 
-    page = 1
-    total_pages = 1
-    while page <= total_pages:
+    def _get_page(p_no: int) -> tuple[int, list[dict[str, Any]]]:
         resp = request_with_retry(
             client,
             api_url,
-            params={"page": page, "perPage": per_page, "serviceKey": key},
+            params={"page": p_no, "perPage": per_page, "serviceKey": key},
         )
         payload = resp.json()
-        total_count = int(payload.get("totalCount") or 0)
-        data = payload.get("data") or []
-        total_pages = math.ceil(total_count / per_page) if total_count else 0
+        t_cnt = int(payload.get("totalCount") or 0)
+        rows = [r for r in (payload.get("data") or []) if isinstance(r, dict)]
+        return t_cnt, rows
 
-        yield page, total_count, [r for r in data if isinstance(r, dict)]
+    total_count, first_rows = _get_page(1)
+    total_pages = math.ceil(total_count / per_page) if total_count else 0
+    yield 1, total_count, first_rows
+    if total_pages <= 1 or not first_rows:
+        return
 
-        if total_pages == 0 or not data or page >= total_pages:
-            break
-        page += 1
-        if delay > 0:
-            time.sleep(delay)
+    if workers <= 1:
+        for page in range(2, total_pages + 1):
+            _, rows = _get_page(page)
+            yield page, total_count, rows
+            if not rows:
+                break
+            if delay > 0:
+                time.sleep(delay)
+        return
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for batch_start in range(2, total_pages + 1, workers * 2):
+            batch_pages = list(
+                range(batch_start, min(batch_start + workers * 2, total_pages + 1))
+            )
+            futures = [(p_no, pool.submit(_get_page, p_no)) for p_no in batch_pages]
+            for p_no, fut in futures:
+                _, rows = fut.result()
+                yield p_no, total_count, rows
 
 
 def transform_atc_row(raw: dict[str, Any]) -> dict[str, Any] | None:
@@ -149,6 +192,71 @@ def transform_atc_row(raw: dict[str, Any]) -> dict[str, Any] | None:
         "meft_div_no": norm.get("식약분류"),
         "item_name": norm.get("제품명"),
         "entp_name": norm.get("업체명"),
+    }
+
+
+def transform_std_code_row(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """심평원 약가마스터 의약품표준코드(15067462/v1) 단일 행 정형 변환."""
+    norm = _normalize_row(raw)
+    kd_raw = norm.get("표준코드")
+    if not kd_raw:
+        return None
+    if kd_raw.isdigit() and len(kd_raw) < 13:
+        kd_raw = kd_raw.zfill(13)
+    if len(kd_raw) < 12:
+        return None
+    kd_barcode = kd_raw[:13]
+
+    rep_raw = norm.get("대표코드")
+    if rep_raw and rep_raw.isdigit() and len(rep_raw) < 13:
+        rep_raw = rep_raw.zfill(13)
+    rep_kd_barcode = rep_raw[:13] if rep_raw and len(rep_raw) >= 12 else None
+
+    rev_edi = _clean_code_token(norm.get("제품코드(개정후)"), 20)
+    if rev_edi and rev_edi.isdigit() and len(rev_edi) < 9:
+        rev_edi = rev_edi.zfill(9)
+    edi_code = rev_edi if (rev_edi and len(rev_edi) == 9) else kd_barcode[3:12]
+
+    item_seq = _clean_code_token(norm.get("품목기준코드"), 20)
+    qty_parsed = parse_int(norm.get("제품총수량"))
+    pack_total_qty = (
+        qty_parsed if (qty_parsed is not None and qty_parsed >= 0) else None
+    )
+
+    special_mgmt = norm.get("특수관리약품구분")
+    is_special_drug = bool(
+        special_mgmt and special_mgmt.upper() not in _NON_SPECIAL_LABELS
+    )
+
+    atc_raw = _clean_code_token(norm.get("국제표준코드(ATC코드)"), 20)
+    atc_code = atc_raw.upper() if atc_raw else None
+
+    return {
+        "kd_barcode": kd_barcode,
+        "rep_kd_barcode": rep_kd_barcode,
+        "edi_code": edi_code,
+        "revised_edi_code": rev_edi,
+        "item_seq": item_seq,
+        "std_name": norm.get("한글상품명") or "(미기재)",
+        "entp_name": norm.get("업체명"),
+        "drug_spec": _clean_code_token(norm.get("약품규격"), 200),
+        "pack_total_qty": pack_total_qty,
+        "form_name": (norm.get("제형구분") or "")[:100] or None,
+        "pack_form": _clean_code_token(norm.get("포장형태"), 200),
+        "etc_otc_name": (norm.get("전문일반구분") or "")[:30] or None,
+        "special_mgmt_type": (special_mgmt or "")[:60] or None,
+        "is_safety_otc": bool(norm.get("비고") and "안전상비" in str(norm.get("비고"))),
+        "is_special_drug": is_special_drug,
+        "ingr_code": _clean_code_token(norm.get("일반명코드(성분명코드)"), 20),
+        "atc_code": atc_code,
+        "permit_date": parse_date(norm.get("품목허가일자")),
+        "cancel_date": parse_date(norm.get("취소일자")),
+        "transfer_start_date": parse_date(norm.get("양도양수적용(공고)일자")),
+        "transfer_end_date": parse_date(norm.get("양도양수종료일자")),
+        "is_serial_excluded": parse_bool_yn(norm.get("일련번호생략여부")),
+        "serial_excl_reason": _clean_code_token(norm.get("일련번호생략사유"), 200),
+        "reader_type_name": (norm.get("의약품판독장비구분") or "")[:50] or None,
+        "remark": norm.get("비고"),
     }
 
 
@@ -301,6 +409,119 @@ def sync_hira_atc(
         return ctx.stats
 
 
+def sync_hira_std_codes(
+    *,
+    run_mode: str = "full",
+    run_date: str | None = None,
+    url_override: str | None = None,
+) -> UpsertStats:
+    """심평원 약가마스터 의약품표준코드(15067462/v1) 최신 UDDI 자동 탐색 · 무인 전량 동기화."""
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    started = time.perf_counter()
+    pk_columns = ["kd_barcode"]
+
+    with (
+        etl_run(
+            "hira_std_code_master",
+            schema_name="src",
+            run_mode=run_mode,
+            watermark_to=today,
+        ) as ctx,
+        create_http_client(timeout=60.0) as client,
+        BronzeWriter("hira_std_code_master", mode="full", run_date=today) as bw,
+    ):
+        ctx.bronze_path = bw.relative_path
+        api_url, summary = _resolve_target_url(
+            client,
+            namespace=STD_CODE_NAMESPACE,
+            default_url=DEFAULT_STD_CODE_URL,
+            env_var="HIRA_STD_CODE_API_URL",
+            url_override=url_override,
+        )
+        print(f"[hira_std_code_master] 엔드포인트: {api_url} ({summary})")
+
+        buffer: list[dict[str, Any]] = []
+        active_keys: set[tuple[Any, ...]] = set()
+        wap_checked = False
+        header_checked = False
+        api_total = 0
+
+        for page, total_count, raw_items in fetch_odcloud_pages(
+            client, api_url, per_page=1000, workers=4
+        ):
+            if not wap_checked:
+                api_total = total_count
+                ctx.api_total_count = total_count
+                bw.api_total_count = total_count
+                ctx.assert_wap_safe(total_count)
+                wap_checked = True
+                print(f"[hira_std_code_master] 수집 시작 (api_total={total_count:,})")
+
+            if not header_checked and raw_items:
+                sample_keys = {str(k).strip() for k in raw_items[0]}
+                missing = [k for k in _STD_CODE_REQUIRED_KEYS if k not in sample_keys]
+                if missing:
+                    raise KeyError(f"hira_std_code_master 필수 컬럼 누락: {missing}")
+                header_checked = True
+
+            for raw in raw_items:
+                bw.write(raw)
+                rec = transform_std_code_row(raw)
+                if rec is None:
+                    continue
+                active_keys.add((rec["kd_barcode"],))
+                buffer.append(rec)
+
+            if len(buffer) >= 5000:
+                ctx.stats.add(
+                    upsert_records(
+                        "src",
+                        "hira_std_code_master",
+                        buffer,
+                        pk_columns,
+                        chunk_size=1500,
+                    )
+                )
+                buffer.clear()
+
+            if page % 50 == 0:
+                print(
+                    f"  [hira_std_code_master] page={page:,} | "
+                    f"raw={bw.record_count:,}/{api_total:,} ({time.perf_counter() - started:.1f}s)"
+                )
+
+        if buffer:
+            ctx.stats.add(
+                upsert_records(
+                    "src",
+                    "hira_std_code_master",
+                    buffer,
+                    pk_columns,
+                    chunk_size=1500,
+                )
+            )
+            buffer.clear()
+
+        if api_total > 0 and bw.record_count < int(api_total * 0.95):
+            raise WapViolationError(
+                f"[수집 불완전] hira_std_code_master: total={api_total:,} vs 실수집={bw.record_count:,}"
+            )
+
+        if active_keys:
+            ctx.stats.deleted = soft_delete_missing(
+                "src", "hira_std_code_master", pk_columns, active_keys
+            )
+
+        elapsed = time.perf_counter() - started
+        print(
+            f"[hira_std_code_master] 완료 ({elapsed:.1f}s) | "
+            f"fetched={ctx.stats.fetched:,}, ins={ctx.stats.inserted:,}, "
+            f"upd={ctx.stats.updated:,}, unchg={ctx.stats.unchanged:,}, "
+            f"del={ctx.stats.deleted:,} | bronze={bw.relative_path}"
+        )
+        return ctx.stats
+
+
 def sync_hira_disease(
     *,
     run_mode: str = "full",
@@ -396,9 +617,11 @@ def sync_hira_disease(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="심평원 odcloud 2종(ATC 매핑 · KCD 상병마스터) ETL"
+        description="심평원 odcloud 3종(ATC 매핑 · KCD 상병마스터 · 의약품표준코드) ETL"
     )
-    parser.add_argument("--target", choices=["atc", "disease", "all"], default="all")
+    parser.add_argument(
+        "--target", choices=["atc", "disease", "std_code", "all"], default="all"
+    )
     parser.add_argument("--mode", choices=["full", "monthly"], default="full")
     parser.add_argument("--run-date", default=None, help="YYYYMMDD (기본: 오늘)")
     parser.add_argument(
@@ -417,6 +640,12 @@ def main() -> None:
             run_mode=args.mode,
             run_date=args.run_date,
             url_override=args.url if args.target == "disease" else None,
+        )
+    if args.target in {"std_code", "all"}:
+        sync_hira_std_codes(
+            run_mode=args.mode,
+            run_date=args.run_date,
+            url_override=args.url if args.target == "std_code" else None,
         )
 
 

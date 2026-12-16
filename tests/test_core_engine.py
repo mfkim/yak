@@ -19,9 +19,7 @@ def cleanup_test_rows():
     yield
     engine = get_engine()
     with engine.begin() as conn:
-        conn.execute(
-            text("DELETE FROM src.mfds_drugs WHERE item_seq LIKE '__TEST_%'")
-        )
+        conn.execute(text("DELETE FROM src.mfds_drugs WHERE item_seq LIKE '__TEST_%'"))
         conn.execute(
             text("DELETE FROM src.hira_ingr_master WHERE ingr_code LIKE '__TEST%'")
         )
@@ -123,9 +121,7 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
 
         with engine.connect() as conn:
             t1 = conn.execute(
-                text(
-                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'"
-                )
+                text(f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'")
             ).scalar_one()
 
         # 2) 무변경 재적재 -> unchanged=2, updated_at 불변
@@ -134,9 +130,7 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         assert (s2.inserted, s2.updated, s2.unchanged) == (0, 0, 2)
         with engine.connect() as conn:
             t2 = conn.execute(
-                text(
-                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'"
-                )
+                text(f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'")
             ).scalar_one()
         assert t1 == t2
 
@@ -146,9 +140,7 @@ def test_src_upsert_diff_soft_delete_and_restore() -> None:
         assert (s3.inserted, s3.updated, s3.unchanged) == (0, 1, 1)
         with engine.connect() as conn:
             t3 = conn.execute(
-                text(
-                    f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'"
-                )
+                text(f"SELECT updated_at FROM src.{tbl} WHERE item_seq = '__TEST_001'")
             ).scalar_one()
         assert t3 > t2
 

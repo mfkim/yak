@@ -1,10 +1,10 @@
 import type {
   DrugAlternativesQuery,
-  DrugChangeHistoryQuery,
   DrugDurComboDrugsQuery,
   DrugSearchQuery,
   PillIdentSearchQuery,
   RecallListQuery,
+  SafetyLetterListQuery,
 } from "./types";
 
 export const queryKeys = {
@@ -32,6 +32,12 @@ export const queryKeys = {
       ["drugs", "detail", itemSeq, "price-history", { ediCode }] as const,
     alternatives: (itemSeq: string, params: DrugAlternativesQuery) =>
       ["drugs", "detail", itemSeq, "alternatives", params] as const,
+    bundles: (itemSeq: string) => ["drugs", "detail", itemSeq, "bundles"] as const,
+    patents: (itemSeq: string) => ["drugs", "detail", itemSeq, "patents"] as const,
+    revaluations: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "revaluations"] as const,
+    safetyLetters: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "safety-letters"] as const,
     dur: (itemSeq: string) => ["drugs", "detail", itemSeq, "dur"] as const,
     durComboDrugs: (itemSeq: string, params: DrugDurComboDrugsQuery) =>
       ["drugs", "detail", itemSeq, "dur-combo-drugs", params] as const,
@@ -40,12 +46,6 @@ export const queryKeys = {
     recalls: (itemSeq: string) => ["drugs", "detail", itemSeq, "recalls"] as const,
     monographs: (itemSeq: string, summaryOnly = false) =>
       ["drugs", "detail", itemSeq, "monographs", { summaryOnly }] as const,
-    nedrugDocs: (itemSeq: string) =>
-      ["drugs", "detail", itemSeq, "nedrug-docs"] as const,
-    production: (itemSeq: string) =>
-      ["drugs", "detail", itemSeq, "production"] as const,
-    changeHistory: (itemSeq: string, params: DrugChangeHistoryQuery = {}) =>
-      ["drugs", "detail", itemSeq, "change-history", params] as const,
   },
 
   ident: {
@@ -63,12 +63,12 @@ export const queryKeys = {
     check: (itemSeqs: string[]) => ["dur", "check", itemSeqs] as const,
   },
 
-  atc: {
-    hierarchy: (atcCode: string) =>
-      ["atc", "hierarchy", atcCode.trim().toUpperCase()] as const,
-  },
-
   recalls: {
     list: (params: RecallListQuery) => ["recalls", "list", params] as const,
+  },
+
+  safetyLetters: {
+    list: (params: SafetyLetterListQuery) =>
+      ["safety-letters", "list", params] as const,
   },
 } as const;

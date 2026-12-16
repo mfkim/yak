@@ -19,3 +19,5 @@ data/bronze/
 .DS_Store
 
 /logs/
+*.dump
+migration.log

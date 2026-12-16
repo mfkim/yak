@@ -125,7 +125,9 @@ def test_alternatives_two_tabs_savings_and_limit_guard(api_client: TestClient) -
     assert len(b_ingr["data"]) >= 1
     assert all(i["tab_group"] == "same_ingredient" for i in b_ingr["data"])
     # 기준가(638원)보다 저렴한 제네릭의 30일 절감액 계산 확인
-    cheaper = [i for i in b_ingr["data"] if i["price_diff"] is not None and i["price_diff"] < 0]
+    cheaper = [
+        i for i in b_ingr["data"] if i["price_diff"] is not None and i["price_diff"] < 0
+    ]
     assert len(cheaper) >= 1
     assert cheaper[0]["monthly_saving_1x"] == -cheaper[0]["price_diff"] * 30
     assert cheaper[0]["monthly_saving_3x"] == -cheaper[0]["price_diff"] * 90

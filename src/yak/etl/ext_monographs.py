@@ -264,6 +264,12 @@ def dedupe_section_list(raw_list: Any, *, max_chars: int = 40000) -> str | None:
     return joined
 
 
+def _assert_allowed_external_url(url: str) -> None:
+    lowered = url.lower()
+    if "/proprietary" in lowered or "/rxclass" in lowered:
+        raise ValueError(f"상업적 라이선스 정책상 금지된 NIH 엔드포인트입니다: {url}")
+
+
 def _request_json(
     client: httpx.Client,
     url: str,
@@ -272,26 +278,29 @@ def _request_json(
     limiter: RateLimiter | None = None,
     max_retries: int = 3,
 ) -> tuple[int, dict[str, Any] | None]:
+    _assert_allowed_external_url(url)
+    last_exc: Exception | None = None
     for attempt in range(max_retries + 1):
         if limiter is not None:
             limiter.wait()
         try:
             resp = client.get(url, params=params)
-            if resp.status_code == 404:
-                return 404, None
+            if resp.status_code in {400, 404}:
+                return resp.status_code, None
             if resp.status_code in {429, 500, 502, 503, 504}:
                 if attempt < max_retries:
                     time.sleep(min(2**attempt, 8))
                     continue
-                return resp.status_code, None
+                raise RuntimeError(f"일시 외부 API 오류 HTTP {resp.status_code}: {url}")
             resp.raise_for_status()
             return resp.status_code, resp.json()
-        except httpx.HTTPError, ValueError:
+        except (httpx.HTTPError, ValueError) as exc:
+            last_exc = exc
             if attempt < max_retries:
                 time.sleep(min(2**attempt, 8))
                 continue
-            return 0, None
-    return 0, None
+            raise RuntimeError(f"외부 API 요청 실패 ({url}): {exc}") from exc
+    raise RuntimeError(f"외부 API 재시도 초과 ({url}): {last_exc}")
 
 
 def resolve_rxnorm(
@@ -695,21 +704,30 @@ def run_monograph_etl(
     limit: int | None = None,
     workers: int = 4,
     retry_errors: bool = False,
+    refresh_days: int | None = None,
 ) -> UpsertStats:
-    """RxNorm + OpenFDA 병렬 수집 -> Bronze 원본 저장 -> src 2종 체크포인트 적재."""
+    """RxNorm(비독점) + OpenFDA 병렬 수집 -> Bronze 원본 저장 -> src 2종 체크포인트 적재."""
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
     settings = get_settings()
     seed_global_map()
 
     statuses = ["PENDING", "ERROR"] if retry_errors else ["PENDING"]
     with get_engine().connect() as conn:
+        params: dict[str, Any] = {"statuses": statuses}
+        where_cond = "status = ANY(:statuses)"
+        if refresh_days is not None and refresh_days > 0:
+            params["stale_cutoff"] = datetime.datetime.now(
+                datetime.UTC
+            ) - datetime.timedelta(days=refresh_days)
+            where_cond = (
+                f"({where_cond} OR (status = 'MATCHED' AND updated_at < :stale_cutoff))"
+            )
         sql = (
             "SELECT raw_ingr_norm, raw_ingr_sample, drug_count, base_name_clean "
             "FROM src.ext_ingr_global_map "
-            "WHERE NOT is_deleted AND status = ANY(:statuses) "
-            "ORDER BY drug_count DESC, raw_ingr_norm"
+            f"WHERE NOT is_deleted AND {where_cond} "
+            "ORDER BY (status = 'PENDING') DESC, drug_count DESC, updated_at ASC, raw_ingr_norm"
         )
-        params: dict[str, Any] = {"statuses": statuses}
         if limit is not None:
             sql += " LIMIT :lim"
             params["lim"] = limit
@@ -817,6 +835,15 @@ def run_monograph_etl(
                     "src", "ext_ingr_monographs", mono_buf, ["monograph_key"]
                 )
             )
+        if refresh_days is not None and targets:
+            with get_engine().begin() as conn:
+                conn.execute(
+                    text(
+                        "UPDATE src.ext_ingr_global_map SET updated_at = NOW() "
+                        "WHERE raw_ingr_norm = ANY(:norms)"
+                    ),
+                    {"norms": [str(t["raw_ingr_norm"]) for t in targets]},
+                )
         bw_mono.api_total_count = matched_cnt
 
         print(
@@ -981,6 +1008,12 @@ def main() -> None:
     parser.add_argument(
         "--retry-errors", action="store_true", help="이전 ERROR 토큰 재시도"
     )
+    parser.add_argument(
+        "--refresh-days",
+        type=int,
+        default=None,
+        help="기존 MATCHED 성분 재검증 주기(일)",
+    )
     args = parser.parse_args()
 
     if args.mode != "links-only":
@@ -990,6 +1023,7 @@ def main() -> None:
             limit=args.limit,
             workers=args.workers,
             retry_errors=args.retry_errors,
+            refresh_days=args.refresh_days,
         )
     rebuild_drug_monograph_links(
         run_mode="full" if args.mode == "links-only" else args.mode,

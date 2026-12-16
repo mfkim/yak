@@ -4,14 +4,19 @@ import datetime
 import time
 from collections.abc import Callable
 
-from yak.config import get_settings
-from yak.etl.ext_atc import sync_ext_atc_classes
 from yak.etl.ext_monographs import rebuild_drug_monograph_links, run_monograph_etl
-from yak.etl.hira_odcloud import sync_hira_atc, sync_hira_disease
+from yak.etl.hira_odcloud import sync_hira_atc, sync_hira_disease, sync_hira_std_codes
 from yak.etl.hira_xml import sync_hira_dgamt, sync_hira_ingr
-from yak.etl.kpis_std import sync_kpis_standard_codes
 from yak.etl.link_drug_diseases import sync_drug_disease_links
 from yak.etl.mfds_dur import DUR_TARGETS, sync_dur_target
+from yak.etl.mfds_ext import (
+    sync_bundles,
+    sync_domestic_patents,
+    sync_patents,
+    sync_revaluations,
+    sync_safety_letter_links,
+    sync_safety_letters,
+)
 from yak.etl.mfds_permit import (
     find_missing_main_ingr_items,
     sync_drugs_daily,
@@ -60,6 +65,26 @@ def _build_domestic_steps(
                 lambda: sync_recalls(run_mode=run_mode, run_date=run_date),
             ),
             (
+                "mfds_safety_letters",
+                lambda: sync_safety_letters(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "mfds_drug_bundles",
+                lambda: sync_bundles(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "mfds_drug_domestic_patents",
+                lambda: sync_domestic_patents(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "mfds_drug_patents",
+                lambda: sync_patents(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "mfds_drug_revaluations",
+                lambda: sync_revaluations(run_mode=run_mode, run_date=run_date),
+            ),
+            (
                 "hira_dgamt",
                 lambda: sync_hira_dgamt(run_mode=run_mode, run_date=run_date),
             ),
@@ -76,8 +101,8 @@ def _build_domestic_steps(
                 lambda: sync_hira_disease(run_mode=run_mode, run_date=run_date),
             ),
             (
-                "kpis_standard_codes",
-                lambda: sync_kpis_standard_codes(run_mode=run_mode, run_date=run_date),
+                "hira_std_code_master",
+                lambda: sync_hira_std_codes(run_mode=run_mode, run_date=run_date),
             ),
         ]
     )
@@ -92,7 +117,7 @@ def run_full_domestic(
     include_core: bool = True,
     refresh_gold: bool = True,
 ) -> None:
-    """국내 원천 21종 일괄 수집 -> core 파싱/상병 -> gold 마트 무중단 갱신."""
+    """국내 원천 21종 일괄 수집 -> core 파싱/상병/모노그래프 링크 -> gold 마트 무중단 갱신."""
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
@@ -112,9 +137,11 @@ def run_full_domestic(
         fn()
 
     if include_core:
-        print("\n--- [core] parse_mfds_text & link_drug_diseases ---")
+        print("\n--- [core] parse_mfds_text, link_drug_diseases & monograph_links ---")
         sync_parsed_mfds_text(run_mode="full", run_date=today)
         sync_drug_disease_links(run_mode="full", run_date=today)
+        rebuild_drug_monograph_links(run_mode="full", run_date=today)
+        sync_safety_letter_links(run_mode="full", run_date=today)
 
     if refresh_gold:
         print("\n--- [gold] Materialized Views 무중단 갱신 ---")
@@ -135,8 +162,10 @@ def run_daily(*, run_date: str | None = None, lookback_days: int = 2) -> None:
 
     _stats, touched_seqs = sync_drugs_daily(run_date=today, lookback_days=lookback_days)
     if touched_seqs:
-        sync_main_ingrs_for_items(touched_seqs, run_date=today)
+        sync_main_ingrs_for_items(touched_seqs, run_date=today, run_mode="daily")
     sync_recalls(run_mode="daily", run_date=today)
+    sync_safety_letters(run_mode="daily", run_date=today)
+    sync_safety_letter_links(run_mode="daily", run_date=today)
 
     if touched_seqs:
         seq_list = sorted(touched_seqs)
@@ -175,6 +204,12 @@ def run_weekly(*, run_date: str | None = None) -> None:
     for dur_key in DUR_TARGETS:
         sync_dur_target(dur_key, run_mode="weekly", run_date=today)
     sync_recalls(run_mode="weekly", run_date=today)
+    sync_safety_letters(run_mode="weekly", run_date=today)
+    sync_bundles(run_mode="weekly", run_date=today)
+    sync_domestic_patents(run_mode="weekly", run_date=today)
+    sync_patents(run_mode="weekly", run_date=today)
+    sync_revaluations(run_mode="weekly", run_date=today)
+    sync_safety_letter_links(run_mode="weekly", run_date=today)
 
     if diff_seqs:
         seq_list = sorted(diff_seqs)
@@ -209,11 +244,7 @@ def run_monthly(
     sync_hira_atc(run_mode="monthly", run_date=today)
     sync_hira_disease(run_mode="monthly", run_date=today)
 
-    kpis_csv = get_settings().raw_dir / "StdCdList.csv"
-    if kpis_csv.exists():
-        sync_kpis_standard_codes(run_mode="monthly", run_date=today)
-    else:
-        print(f"  [안내] KPIS CSV 미존재({kpis_csv}) — 건너뜀")
+    sync_hira_std_codes(run_mode="monthly", run_date=today)
 
     sync_drug_disease_links(run_mode="monthly", run_date=today)
     refresh_matviews(concurrent=True)
@@ -239,18 +270,19 @@ def run_external_pipeline(
     limit: int | None = None,
     workers: int = 4,
     retry_errors: bool = False,
+    refresh_days: int | None = None,
     refresh_gold: bool = True,
 ) -> None:
     from yak.cli import refresh_matviews
 
     today = run_date or datetime.datetime.now().strftime("%Y%m%d")
-    sync_ext_atc_classes(run_date=today, run_mode="full")
     run_monograph_etl(
         run_date=today,
-        run_mode="full",
+        run_mode="external",
         limit=limit,
         workers=workers,
         retry_errors=retry_errors,
+        refresh_days=refresh_days,
     )
     rebuild_drug_monograph_links(run_mode="full", run_date=today)
     if refresh_gold:

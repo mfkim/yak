@@ -128,16 +128,22 @@ def test_dur_multi_drug_check_combo_efficacy_and_same_ingr(
 
 
 def test_recalls_list_and_openapi_complete_surface(api_client: TestClient) -> None:
-    r_rec = api_client.get(
-        "/api/v1/recalls", params={"active_only": "true", "size": 5}
-    )
+    r_rec = api_client.get("/api/v1/recalls", params={"active_only": "true", "size": 5})
     assert r_rec.status_code == 200
     body = r_rec.json()
     assert body["pagination"]["total"] > 0
     assert all(i["is_active"] is True for i in body["data"])
 
-    # 전체 OpenAPI 경로 수 검증: /healthz, /readyz + /api/v1/* 28개 = 30개
+    # 전체 OpenAPI 경로 수 검증: /healthz, /readyz + /api/v1/* 29개 = 31개
     spec = api_client.get("/openapi.json").json()
     paths = set(spec["paths"].keys())
     v1_paths = {p for p in paths if p.startswith("/api/v1/")}
-    assert len(v1_paths) == 28, f"Expected 28 v1 paths, got {len(v1_paths)}: {sorted(v1_paths)}"
+    assert len(v1_paths) == 29, (
+        f"Expected 29 v1 paths, got {len(v1_paths)}: {sorted(v1_paths)}"
+    )
+    assert paths - v1_paths == {"/healthz", "/readyz"}
+    assert all(
+        removed not in p
+        for p in v1_paths
+        for removed in ("/nedrug-docs", "/production", "/change-history", "/atc/")
+    )

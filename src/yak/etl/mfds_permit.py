@@ -16,6 +16,7 @@ from yak.ops import etl_run
 from yak.utils import (
     clean_mfds_xml,
     clean_str,
+    normalize_mfds_doc_url,
     parse_bool_yn,
     parse_date,
     parse_int,
@@ -137,10 +138,10 @@ def transform_drug_detail(raw: dict[str, Any]) -> dict[str, Any] | None:
         "additives_raw": clean_str(raw.get("INGR_NAME")),
         "edi_code_raw": clean_str(raw.get("EDI_CODE")),
         "barcode_raw": clean_str(raw.get("BAR_CODE")),
-        "ee_doc_url": clean_str(raw.get("EE_DOC_ID")),
-        "ud_doc_url": clean_str(raw.get("UD_DOC_ID")),
-        "nb_doc_url": clean_str(raw.get("NB_DOC_ID")),
-        "insert_file_url": clean_str(raw.get("INSERT_FILE")),
+        "ee_doc_url": normalize_mfds_doc_url(raw.get("EE_DOC_ID")),
+        "ud_doc_url": normalize_mfds_doc_url(raw.get("UD_DOC_ID")),
+        "nb_doc_url": normalize_mfds_doc_url(raw.get("NB_DOC_ID")),
+        "insert_file_url": normalize_mfds_doc_url(raw.get("INSERT_FILE")),
         "ee_doc_text": clean_mfds_xml(raw.get("EE_DOC_DATA")),
         "ud_doc_text": clean_mfds_xml(raw.get("UD_DOC_DATA")),
         "nb_doc_text": clean_mfds_xml(raw.get("NB_DOC_DATA")),
@@ -327,9 +328,7 @@ def sync_drugs_list_diff(
                     "      OR d.is_deleted "
                     "      OR pl.cancel_status IS DISTINCT FROM d.cancel_status "
                     "      OR pl.cancel_date IS DISTINCT FROM d.cancel_date "
-                    "  ) "
-                    + pl_filter
-                    + "ORDER BY pl.item_seq"
+                    "  ) " + pl_filter + "ORDER BY pl.item_seq"
                 ),
                 q_params,
             ).all()
@@ -343,9 +342,7 @@ def sync_drugs_list_diff(
                     "LEFT JOIN src.mfds_drug_prmsn_list pl "
                     "  ON pl.item_seq = d.item_seq AND NOT pl.is_deleted "
                     "WHERE NOT d.is_deleted "
-                    "  AND pl.item_seq IS NULL "
-                    + d_filter
-                    + "ORDER BY d.item_seq"
+                    "  AND pl.item_seq IS NULL " + d_filter + "ORDER BY d.item_seq"
                 ),
                 q_params,
             ).all()

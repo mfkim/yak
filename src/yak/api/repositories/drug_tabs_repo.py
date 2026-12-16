@@ -61,7 +61,7 @@ def get_drug_sections(
     where_sql = "WHERE " + " AND ".join(clauses)
     sql = (
         "SELECT doc_type, section_seq, section_code, section_group, "
-        "       section_title, content, "
+        "       section_title, content, content_html, "
         "       COALESCE(has_renal_info, FALSE) AS has_renal_info, "
         "       COALESCE(has_hepatic_info, FALSE) AS has_hepatic_info "
         "FROM gold.v_drug_sections "
@@ -93,7 +93,9 @@ def get_drug_organ_dosing(
                 """
             ),
             {"seq": item_seq},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
 
     fda_refs = [
@@ -110,19 +112,23 @@ def get_drug_organ_dosing(
                 """
             ),
             {"seq": item_seq},
-        ).mappings().all()
+        )
+        .mappings()
+        .all()
     ]
     return rows, fda_refs
 
 
 def get_drug_packages(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            """
-            SELECT kd_barcode, edi_code, std_name, pack_total_qty,
-                   kpis_max_price, kpis_pay_type_code,
+    rows = (
+        conn.execute(
+            text(
+                """
+            SELECT kd_barcode, rep_kd_barcode, edi_code, std_name, drug_spec,
+                   pack_total_qty, pack_form,
                    hira_pay_type, hira_max_price, hira_spec, hira_unit,
                    subst_possible_type, sell_expect_date, low_price_ess_type,
+                   special_mgmt_type,
                    COALESCE(is_safety_otc, FALSE) AS is_safety_otc,
                    COALESCE(is_special_drug, FALSE) AS is_special_drug,
                    apply_start_date, apply_end_date
@@ -130,9 +136,12 @@ def get_drug_packages(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
             WHERE item_seq = :seq
             ORDER BY apply_start_date DESC NULLS LAST, edi_code ASC NULLS LAST, kd_barcode ASC NULLS LAST
             """
-        ),
-        {"seq": item_seq},
-    ).mappings().all()
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]
 
 
@@ -182,7 +191,7 @@ def get_drug_alternatives(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """4단계 상호배타 대체약 조회 (source_item_seq 필수 + LIMIT 가드 + 2개 탭 건수)."""
+    """4단계 상호배타 대체약 조회 (WHERE source_item_seq + LIMIT 가드 + 2개 탭 건수)."""
     count_rows = conn.execute(
         text(
             """
@@ -252,15 +261,10 @@ def get_drug_alternatives(
         )
     elif sort == "name_asc":
         order_by = "alt_item_name ASC, alt_item_seq ASC"
-    elif sort == "prod_desc":
-        order_by = (
-            "alt_latest_prod_amount DESC NULLS LAST, "
-            "alt_is_comp_drug DESC, alt_is_bioeq DESC, alt_item_name ASC"
-        )
     else:
         order_by = (
             f"{tier_expr} ASC, alt_is_comp_drug DESC, alt_is_bioeq DESC, "
-            "alt_prod_rank_score DESC, alt_max_price ASC NULLS LAST, alt_item_name ASC"
+            "alt_rank_score DESC, alt_max_price ASC NULLS LAST, alt_item_name ASC"
         )
 
     where_sql = "WHERE " + " AND ".join(clauses)
@@ -270,8 +274,8 @@ def get_drug_alternatives(
         "       alt_ingr_code, alt_atc_code, alt_item_image, "
         "       COALESCE(alt_is_bioeq, FALSE) AS alt_is_bioeq, "
         "       COALESCE(alt_is_comp_drug, FALSE) AS alt_is_comp_drug, "
-        "       source_max_price, price_diff, alt_hira_ingr_summary, "
-        "       alt_latest_prod_year, alt_latest_prod_amount "
+        "       COALESCE(alt_is_same_bundle, FALSE) AS alt_is_same_bundle, "
+        "       source_max_price, price_diff, alt_hira_ingr_summary "
         "FROM gold.v_drug_alternatives "
         f"{where_sql} "
         f"ORDER BY {order_by} "
@@ -333,9 +337,7 @@ def get_drug_monographs(
     conn: Connection, *, item_seq: str, summary_only: bool
 ) -> list[dict[str, Any]]:
     cols = (
-        _MONO_META_COLS
-        if summary_only
-        else f"{_MONO_META_COLS}, {_MONO_CLINICAL_COLS}"
+        _MONO_META_COLS if summary_only else f"{_MONO_META_COLS}, {_MONO_CLINICAL_COLS}"
     )
     sql = (
         f"SELECT {cols} "
@@ -347,85 +349,97 @@ def get_drug_monographs(
     return [dict(r) for r in rows]
 
 
-def get_drug_nedrug_docs(conn: Connection, item_seq: str) -> dict[str, Any] | None:
-    row = conn.execute(
-        text(
-            """
-            SELECT item_seq, ee_html, ud_html, nb_html,
-                   COALESCE(has_html_table, FALSE) AS has_html_table,
-                   unit_weight_text, pack_detail_text, eguide_video_url,
-                   insert_pdf_url, source_url, last_checked_at
-            FROM gold.v_drug_nedrug_docs
-            WHERE item_seq = :seq
-            LIMIT 1
-            """
-        ),
-        {"seq": item_seq},
-    ).mappings().one_or_none()
-    return dict(row) if row is not None else None
-
-
-def get_drug_production(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            """
-            SELECT prod_year, prod_amount_thousand, source_channel
-            FROM gold.v_drug_production
-            WHERE item_seq = :seq
-            ORDER BY prod_year ASC
-            """
-        ),
-        {"seq": item_seq},
-    ).mappings().all()
+def get_drug_bundles(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    cluster_seqs = [
+        str(r[0])
+        for r in conn.execute(
+            text(
+                "SELECT DISTINCT cluster_trust_seq "
+                "FROM gold.v_drug_bundles "
+                "WHERE member_item_seq = :seq"
+            ),
+            {"seq": item_seq},
+        ).all()
+    ]
+    if not cluster_seqs:
+        return []
+    rows = (
+        conn.execute(
+            text(
+                "SELECT cluster_trust_seq, member_item_seq, member_role, manuf_name, "
+                "       trust_main_ingr, member_item_name, member_entp_name, "
+                "       member_etc_otc_name, member_edi_code, member_pay_type, "
+                "       member_max_price, member_permit_date, member_cancel_status, "
+                "       member_is_active_permit, member_is_bioeq, member_is_comp_drug, "
+                "       member_item_image "
+                "FROM gold.v_drug_bundles "
+                "WHERE cluster_trust_seq = ANY(:clusters) "
+                "ORDER BY (member_role = 'TRUST') DESC, "
+                "         member_is_active_permit DESC, "
+                "         member_max_price ASC NULLS LAST, "
+                "         member_item_name ASC"
+            ),
+            {"clusters": cluster_seqs},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]
 
 
-def get_drug_change_history(
-    conn: Connection,
-    *,
-    item_seq: str,
-    doc_scope: str | None,
-    page: int,
-    size: int,
-) -> tuple[list[dict[str, Any]], dict[str, int], int]:
-    scope_rows = conn.execute(
-        text(
-            """
-            SELECT doc_scope, COUNT(*) AS cnt
-            FROM gold.v_drug_change_history
-            WHERE item_seq = :seq
-            GROUP BY doc_scope
-            """
-        ),
-        {"seq": item_seq},
-    ).all()
-    counts_by_scope = {str(r[0]): int(r[1]) for r in scope_rows}
-    total = (
-        counts_by_scope.get(doc_scope, 0)
-        if doc_scope
-        else sum(counts_by_scope.values())
+def get_drug_patents(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = (
+        conn.execute(
+            text(
+                "SELECT record_key, patent_no, page_category, patent_type, "
+                "       invention_title, patentee, patent_status, patent_reg_date, "
+                "       patent_end_date, pms_end_date, is_active_patent "
+                "FROM gold.v_drug_patents "
+                "WHERE item_seq = :seq "
+                "ORDER BY is_active_patent DESC, patent_end_date DESC NULLS LAST, "
+                "         patent_reg_date DESC NULLS LAST, patent_no ASC NULLS LAST"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
     )
-    if total == 0:
-        return [], counts_by_scope, 0
+    return [dict(r) for r in rows]
 
-    clauses = ["item_seq = :seq"]
-    params: dict[str, Any] = {
-        "seq": item_seq,
-        "limit": size,
-        "offset": (page - 1) * size,
-    }
-    if doc_scope:
-        clauses.append("doc_scope = :doc_scope")
-        params["doc_scope"] = doc_scope
 
-    where_sql = "WHERE " + " AND ".join(clauses)
-    sql = (
-        "SELECT change_key, doc_scope, change_date, change_date_raw, "
-        "       change_type, change_summary, detail_url "
-        "FROM gold.v_drug_change_history "
-        f"{where_sql} "
-        "ORDER BY change_date DESC NULLS LAST, change_key ASC "
-        "LIMIT :limit OFFSET :offset"
+def get_drug_revaluations(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = (
+        conn.execute(
+            text(
+                "SELECT reval_key, reeval_year, reeval_type, result_date, "
+                "       class_name, item_name, entp_name, permit_date "
+                "FROM gold.v_drug_revaluations "
+                "WHERE item_seq = :seq "
+                "ORDER BY result_date DESC NULLS LAST, reeval_year DESC NULLS LAST"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
     )
-    rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
-    return rows, counts_by_scope, total
+    return [dict(r) for r in rows]
+
+
+def get_drug_safety_letters(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
+    rows = (
+        conn.execute(
+            text(
+                "SELECT letter_no, matched_term, match_type, title, notice_no, "
+                "       div_name, notice_date, summary, content, action_detail, "
+                "       dept_name, attach_file_url "
+                "FROM gold.v_drug_safety_letters "
+                "WHERE item_seq = :seq "
+                "ORDER BY (match_type = 'ITEM_NAME') DESC, "
+                "         notice_date DESC NULLS LAST, letter_no DESC"
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
+    return [dict(r) for r in rows]

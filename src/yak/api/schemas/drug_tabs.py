@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -15,6 +15,7 @@ class DrugSectionItem(BaseModel):
     section_group: str | None = None
     section_title: str | None = None
     content: str | None = None
+    content_html: str | None = None
     has_renal_info: bool = False
     has_hepatic_info: bool = False
 
@@ -55,11 +56,12 @@ class DrugOrganDosingResponse(BaseModel):
 
 class DrugPackageItem(BaseModel):
     kd_barcode: str | None = None
+    rep_kd_barcode: str | None = None
     edi_code: str | None = None
     std_name: str | None = None
+    drug_spec: str | None = None
     pack_total_qty: int | None = None
-    kpis_max_price: int | None = None
-    kpis_pay_type_code: str | None = None
+    pack_form: str | None = None
     hira_pay_type: str | None = None
     hira_pay_type_label: str
     hira_max_price: int | None = None
@@ -68,6 +70,7 @@ class DrugPackageItem(BaseModel):
     subst_possible_type: str | None = None
     sell_expect_date: date | None = None
     low_price_ess_type: str | None = None
+    special_mgmt_type: str | None = None
     is_safety_otc: bool = False
     is_special_drug: bool = False
     apply_start_date: date | None = None
@@ -112,7 +115,9 @@ class DrugPriceHistoryResponse(BaseModel):
 
 
 class DrugAlternativeCounts(BaseModel):
-    same_ingredient: int = Field(0, description="동일성분 의약품 탭 건수 (EXACT + BASE)")
+    same_ingredient: int = Field(
+        0, description="동일성분 의약품 탭 건수 (EXACT + BASE)"
+    )
     same_efficacy: int = Field(0, description="동일약효 의약품 탭 건수 (ATC7 + ATC4)")
     exact_ingr: int = 0
     base_ingr: int = 0
@@ -138,14 +143,11 @@ class DrugAlternativeItem(BaseModel):
     alt_item_image: str | None = None
     alt_is_bioeq: bool = False
     alt_is_comp_drug: bool = False
+    alt_is_same_bundle: bool = False
     alt_hira_ingr_summary: str | None = None
-    alt_latest_prod_year: int | None = None
-    alt_latest_prod_amount: int | None = None
     source_max_price: int | None = None
     price_diff: int | None = None
-    price_diff_pct: float | None = Field(
-        None, description="기준 약가 대비 증감률(%)"
-    )
+    price_diff_pct: float | None = Field(None, description="기준 약가 대비 증감률(%)")
     monthly_saving_1x: int | None = Field(
         None, description="1일 1회 30일 기준 예상 절감액(저렴할 때만 양수)"
     )
@@ -229,50 +231,90 @@ class DrugMonographsResponse(BaseModel):
     attribution: MonographAttribution
 
 
-class DrugNedrugDocsResponse(BaseModel):
+class DrugBundleMemberItem(BaseModel):
+    cluster_trust_seq: str
+    member_item_seq: str
+    member_role: str = Field(..., description="TRUST(수탁 제조원 대표) | CONSIGN(위탁)")
+    is_self: bool = False
+    manuf_name: str | None = None
+    trust_main_ingr: str | None = None
+    member_item_name: str | None = None
+    member_entp_name: str | None = None
+    member_etc_otc_name: str | None = None
+    member_edi_code: str | None = None
+    member_pay_type: str | None = None
+    member_pay_type_label: str
+    member_max_price: int | None = None
+    member_permit_date: date | None = None
+    member_cancel_status: str | None = None
+    member_is_active_permit: bool = False
+    member_is_bioeq: bool = False
+    member_is_comp_drug: bool = False
+    member_item_image: str | None = None
+
+
+class DrugBundlesResponse(BaseModel):
     item_seq: str
-    ee_html: str | None = None
-    ud_html: str | None = None
-    nb_html: str | None = None
-    has_html_table: bool = False
-    unit_weight_text: str | None = None
-    pack_detail_text: str | None = None
-    eguide_video_url: str | None = None
-    insert_pdf_url: str | None = None
-    source_url: str | None = None
-    last_checked_at: datetime | None = None
-
-
-class DrugProductionItem(BaseModel):
-    prod_year: int
-    prod_amount_thousand: int = Field(..., ge=0, description="생산실적 (단위: 천원)")
-    yoy_change_pct: float | None = Field(
-        None, description="전년 대비 증감률(%)"
-    )
-    source_channel: str
-
-
-class DrugProductionResponse(BaseModel):
-    item_seq: str
-    latest_prod_year: int | None = None
-    latest_prod_amount: int | None = None
-    avg_3y_prod_amount: int | None = None
+    cluster_trust_seq: str | None = None
+    manuf_name: str | None = None
     total: int
-    items: list[DrugProductionItem] = Field(default_factory=list)
+    items: list[DrugBundleMemberItem]
 
 
-class DrugChangeHistoryItem(BaseModel):
-    change_key: str
-    doc_scope: str
-    change_date: date | None = None
-    change_date_raw: str | None = None
-    change_type: str | None = None
-    change_summary: str | None = None
-    detail_url: str | None = None
+class DrugPatentItem(BaseModel):
+    record_key: str
+    patent_no: str | None = None
+    page_category: str | None = None
+    patent_type: str | None = None
+    invention_title: str | None = None
+    patentee: str | None = None
+    patent_status: str | None = None
+    patent_reg_date: date | None = None
+    patent_end_date: date | None = None
+    pms_end_date: date | None = None
+    is_active_patent: bool = False
 
 
-class DrugChangeHistoryResponse(BaseModel):
-    data: list[DrugChangeHistoryItem]
-    counts_by_scope: dict[str, int] = Field(default_factory=dict)
-    pagination: PaginationMeta
-    meta: ResponseMeta
+class DrugPatentsResponse(BaseModel):
+    item_seq: str
+    total: int
+    active_count: int = 0
+    items: list[DrugPatentItem]
+
+
+class DrugRevaluationItem(BaseModel):
+    reval_key: str
+    reeval_year: int | None = None
+    reeval_type: str | None = None
+    result_date: date | None = None
+    class_name: str | None = None
+    item_name: str | None = None
+    entp_name: str | None = None
+    permit_date: date | None = None
+
+
+class DrugRevaluationsResponse(BaseModel):
+    item_seq: str
+    total: int
+    items: list[DrugRevaluationItem]
+
+
+class DrugSafetyLetterItem(BaseModel):
+    letter_no: str
+    matched_term: str
+    match_type: str
+    title: str
+    notice_no: str | None = None
+    div_name: str | None = None
+    notice_date: date | None = None
+    summary: str | None = None
+    content: str | None = None
+    action_detail: str | None = None
+    dept_name: str | None = None
+    attach_file_url: str | None = None
+
+
+class DrugSafetyLettersResponse(BaseModel):
+    item_seq: str
+    total: int
+    items: list[DrugSafetyLetterItem]

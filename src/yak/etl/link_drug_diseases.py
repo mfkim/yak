@@ -13,7 +13,7 @@ from sqlalchemy import Connection, text
 
 from yak.db import UpsertStats, get_engine, upsert_records
 from yak.ops import etl_run
-from yak.utils import clean_str
+from yak.utils import clean_html, clean_str
 
 _SPACE_RE = re.compile(r"\s+")
 _PAREN_RE = re.compile(r"\([^)]*\)")
@@ -24,7 +24,7 @@ _TRAILING_NOISE_RE = re.compile(r"\s*(NOS|NEC|등)$", re.IGNORECASE)
 _UNSPECIFIED_PREFIX_RE = re.compile(r"^상세불명의\s+")
 _GENERIC_PREFIX_RE = re.compile(r"^(기타|상세불명|달리\s*분류|특정|일반|명시되지)")
 
-# 유효균종(세균명)이 질환명으로 오매칭되는 것을 차단하는 앞·뒤 경계 패턴
+# 유효균종(세균명) 및 복합어/부정 접두어 오매칭을 차단하는 앞·뒤 경계 패턴
 _PATHOGEN_FOLLOW_RE = re.compile(
     r"^\s*(?:균|구균|간균|알균|쌍구균|연쇄구균|연쇄알균|포도구균|포도알균|막대균|간상균|바실루스)"
     r"|^\s*\(\s*h(?:aemophilus|\.)\s*influenzae",
@@ -32,6 +32,18 @@ _PATHOGEN_FOLLOW_RE = re.compile(
 )
 _PATHOGEN_PREFIX_RE = re.compile(r"(?:헤모필루스\s*|haemophilus\s+)$", re.IGNORECASE)
 _PARA_PREFIX_RE = re.compile(r"파라$")
+_HANGUL_CHAR_RE = re.compile(r"[가-힣]")
+_ANTI_PREFIX_RE = re.compile(r"항$")
+_NON_PREFIX_TARGET_RE = re.compile(
+    r"^(?:가족형|가족성|결핵|감염|세균|정형|특이|소세포|호지킨)"
+)
+_SHORT_ALLOWED_LEFT_MOD_RE = re.compile(
+    r"(?:급성|만성|중증|경증|중등도|재발성|원발성|이차성|특발성|선천성|후천성|"
+    r"알레르기|알러지|계절성|감염성|세균성|바이러스성|진균성)$"
+)
+_COMPOUND_RIGHT_BLOCK_RE = re.compile(
+    r"^(?:세포|백신|독소|항원|항체|검사|요법|수술|처치|제제)"
+)
 
 _EXCLUDED_PREFIXES = ("V", "W", "X", "Y", "Z")
 _MAX_CODES_PER_TERM = 3
@@ -155,8 +167,6 @@ _STOP_TERMS = frozenset(
     }
 )
 
-# 식약처 허가 효능 용어와 심평원 KCD-8 공식 상병명 간 대표 표기 차이 보완 사전
-# (사전에 해당 disease_code가 실제로 존재할 때만 자동 활성화)
 _CLINICAL_ALIAS_MAP: dict[str, tuple[str, ...]] = {
     "E780": ("원발성 고콜레스테롤혈증", "고콜레스테롤혈증"),
     "E7800": (
@@ -202,7 +212,6 @@ def _is_valid_norm_term(norm: str) -> bool:
         return False
     if compact.isdigit():
         return False
-    # 단독 병원균명(예: 인플루엔자균, 폐렴간균, 연쇄알균) 및 관형 수식어("~의") 제외
     if compact.endswith(("균", "의")):
         return False
     if len(compact) < 2:
@@ -213,14 +222,36 @@ def _is_valid_norm_term(norm: str) -> bool:
 
 
 def _has_valid_match_boundary(norm_text: str, start: int, end: int) -> bool:
-    """세균명 접미사(폐렴구균·인플루엔자균) 및 접두사(헤모필루스·파라인플루엔자) 오매칭 차단."""
-    if _PATHOGEN_FOLLOW_RE.match(norm_text[end:]):
+    """세균명·합성어(비만세포/비만성/골수종/세포진)·부정 접두어(비결핵/항결핵/비가족형) 오매칭 차단."""
+    after = norm_text[end:]
+    if _PATHOGEN_FOLLOW_RE.match(after):
         return False
+    if _COMPOUND_RIGHT_BLOCK_RE.match(after):
+        return False
+
     before = norm_text[:start]
     if _PATHOGEN_PREFIX_RE.search(before):
         return False
+
     matched = norm_text[start:end]
-    return not (matched.startswith("인플루엔자") and _PARA_PREFIX_RE.search(before))
+    if matched.startswith("인플루엔자") and _PARA_PREFIX_RE.search(before):
+        return False
+    if matched == "비만" and after.startswith("성"):
+        return False
+    if after.startswith(("제", "약")) and _ANTI_PREFIX_RE.search(before):
+        return False
+
+    if start > 0 and _HANGUL_CHAR_RE.match(norm_text[start - 1]):
+        if _ANTI_PREFIX_RE.search(before):
+            return False
+        if before.endswith("비") and _NON_PREFIX_TARGET_RE.match(matched):
+            return False
+        if len(matched.replace(" ", "")) == 2 and not _SHORT_ALLOWED_LEFT_MOD_RE.search(
+            before
+        ):
+            return False
+
+    return True
 
 
 def _extract_candidate_terms(raw: str) -> list[str]:
@@ -236,9 +267,6 @@ def _extract_candidate_terms(raw: str) -> list[str]:
     if stripped != full:
         _add(stripped)
 
-    # 세미콜론으로 구분된 독립 용어는 허용하되,
-    # 쉼표(,)는 아형·부위·수식어("혼합형", "가족형", "폐쇄성", "어깨부분") 및 나열 문장 오매칭을 막기 위해
-    # "바이러스가 확인된, 인플루엔자" 형태의 2분절 한정 구문에서만 주질환(우측)을 추출한다.
     for seg in _SPLIT_SEMI_RE.split(raw):
         seg_norm = normalize_term(seg)
         _add(seg_norm)
@@ -298,7 +326,9 @@ def build_disease_trie(
         for alias in _CLINICAL_ALIAS_MAP.get(code, ()):
             norm_alias = normalize_term(alias)
             if _is_valid_norm_term(norm_alias):
-                score = min(len(norm_alias.replace(" ", "")) * 10 + complete_bonus, 30000)
+                score = min(
+                    len(norm_alias.replace(" ", "")) * 10 + complete_bonus, 30000
+                )
                 term_map[norm_alias].append(
                     DiseaseTerm(
                         disease_code=code,
@@ -333,7 +363,7 @@ def match_diseases_in_text(
     ee_text: str | None,
     trie: dict[str, Any],
 ) -> list[dict[str, Any]]:
-    cleaned = clean_str(ee_text)
+    cleaned = clean_html(ee_text)
     if not cleaned:
         return []
 

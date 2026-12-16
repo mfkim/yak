@@ -10,7 +10,7 @@ import httpx
 
 from yak.config import get_settings
 
-_TRANSIENT_RESULT_CODES = frozenset({"99", "04", "05"})
+_TRANSIENT_RESULT_CODES = frozenset({"99", "04", "05", "23"})
 _TRANSIENT_MSG_KEYWORDS = (
     "resourcelimit",
     "no resources",
@@ -20,6 +20,8 @@ _TRANSIENT_MSG_KEYWORDS = (
     "temporarily",
     "service_error",
     "deadlock",
+    "per_second",
+    "exceeds",
 )
 
 

@@ -11,9 +11,10 @@ def _escape_like(raw: str) -> str:
 
 
 def get_drug_dur_details(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             SELECT rule_key, dur_type, type_name, ingr_code, ingr_name, ingr_eng_name,
                    mix_type, mix_ingr, main_ingr, effect_group_name, series_name,
                    prohibit_content, remark, permit_date, notice_date, change_date
@@ -21,16 +22,20 @@ def get_drug_dur_details(conn: Connection, item_seq: str) -> list[dict[str, Any]
             WHERE item_seq = :seq
             ORDER BY dur_type ASC, notice_date DESC NULLS LAST, rule_key ASC
             """
-        ),
-        {"seq": item_seq},
-    ).mappings().all()
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]
 
 
 def get_drug_dur_combos(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             SELECT combo_key, base_ingr_code, base_ingr_kor_name,
                    target_ingr_code, target_ingr_kor_name, target_ingr_eng_name,
                    target_class, prohibit_content, remark, notice_date
@@ -38,9 +43,12 @@ def get_drug_dur_combos(conn: Connection, item_seq: str) -> list[dict[str, Any]]
             WHERE item_seq = :seq
             ORDER BY notice_date DESC NULLS LAST, target_ingr_kor_name ASC, combo_key ASC
             """
-        ),
-        {"seq": item_seq},
-    ).mappings().all()
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]
 
 
@@ -100,17 +108,21 @@ def get_drug_dur_combo_drugs(
 def get_drugs_brief_for_dur(
     conn: Connection, item_seqs: list[str]
 ) -> dict[str, dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             SELECT item_seq, item_name, entp_name, etc_otc_name,
                    is_active_permit, ingr_code, ingr_base_code, main_ingr_kor
             FROM gold.v_drug_master
             WHERE item_seq = ANY(:seqs)
             """
-        ),
-        {"seqs": item_seqs},
-    ).mappings().all()
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
     return {str(r["item_seq"]): dict(r) for r in rows}
 
 
@@ -118,9 +130,10 @@ def get_combo_pairs_between_items(
     conn: Connection, item_seqs: list[str]
 ) -> list[dict[str, Any]]:
     """입력 품목 집합 내부의 병용금기 쌍만 정확히 조회."""
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             SELECT source_item_seq, target_item_seq, target_item_name,
                    base_ingr_code, base_ingr_kor_name,
                    target_ingr_code, target_ingr_kor_name,
@@ -131,25 +144,32 @@ def get_combo_pairs_between_items(
               AND source_item_seq <> target_item_seq
             ORDER BY source_item_seq ASC, target_item_seq ASC
             """
-        ),
-        {"seqs": item_seqs},
-    ).mappings().all()
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]
 
 
 def get_dur_rules_for_items(
     conn: Connection, item_seqs: list[str]
 ) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        text(
-            """
+    rows = (
+        conn.execute(
+            text(
+                """
             SELECT item_seq, dur_type, type_name, ingr_name,
                    effect_group_name, series_name, prohibit_content, remark
             FROM gold.v_drug_dur_details
             WHERE item_seq = ANY(:seqs)
             ORDER BY item_seq ASC, dur_type ASC
             """
-        ),
-        {"seqs": item_seqs},
-    ).mappings().all()
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
     return [dict(r) for r in rows]

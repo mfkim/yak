@@ -8,7 +8,9 @@ from pydantic import BaseModel, Field
 class MetaCounts(BaseModel):
     total_drugs: int = Field(..., description="전체 의약품 품목 수")
     active_permits: int = Field(..., description="유통 중(정상 허가) 품목 수")
-    inactive_permits: int = Field(..., description="유통 중지(취하·만료·취소 등) 품목 수")
+    inactive_permits: int = Field(
+        ..., description="유통 중지(취하·만료·취소 등) 품목 수"
+    )
     with_pill_ident: int = Field(..., description="낱알 식별 정보 보유 품목 수")
     with_easy_guide: int = Field(..., description="e약은요 복약안내 보유 품목 수")
     with_monograph: int = Field(..., description="해외 FDA 모노그래프 보유 품목 수")
