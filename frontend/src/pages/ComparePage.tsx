@@ -50,7 +50,7 @@ export function ComparePage() {
   const clearCompare = useTrayStore((s) => s.clearCompare);
 
   const urlSeqs = parseItemsParam(searchParams.get("items"));
-  const usingUrlSnapshot = urlSeqs.length >= 2 && compareItems.length === 0;
+  const usingUrlSnapshot = urlSeqs.length > 0;
   const activeSeqs = usingUrlSnapshot
     ? urlSeqs
     : compareItems.map((i) => i.item_seq);
@@ -134,14 +134,17 @@ export function ComparePage() {
               variant="ghost"
               size="sm"
               onClick={() => {
-                clearCompare();
-                if (searchParams.has("items")) {
+                if (usingUrlSnapshot) {
                   setSearchParams({});
+                } else {
+                  clearCompare();
                 }
               }}
             >
               <Trash2 className="h-3.5 w-3.5" />
-              전체 비우기
+              {usingUrlSnapshot && compareItems.length > 0
+                ? "공유 보기 닫기"
+                : "전체 비우기"}
             </Button>
           )}
         </div>
@@ -160,17 +163,15 @@ export function ComparePage() {
             selectedSeqs={selectedSet}
             maxItems={MAX_COMPARE_ITEMS}
             onAdd={(drug) => {
-              if (usingUrlSnapshot && items.length > 0) {
-                for (const d of items) {
-                  toggleCompare({
-                    item_seq: d.item_seq,
-                    item_name: d.item_name,
-                    entp_name: d.entp_name,
-                    etc_otc_name: d.etc_otc_name,
-                    item_image: d.item_image,
-                  });
+              if (usingUrlSnapshot) {
+                if (!selectedSet.has(drug.item_seq)) {
+                  const nextSeqs = [...activeSeqs, drug.item_seq].slice(
+                    0,
+                    MAX_COMPARE_ITEMS,
+                  );
+                  setSearchParams({ items: nextSeqs.join(",") });
                 }
-                setSearchParams({});
+                return;
               }
               toggleCompare(drug);
             }}

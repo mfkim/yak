@@ -77,7 +77,7 @@ const TEXT_FIELDS = [
     key: "ingredientCode",
     label: "주성분코드",
     placeholder: "주성분코드를 입력하세요",
-    example: "성분 식별 코드를 입력하세요",
+    example: "예: 199501ATB, 101301ATB, M223125",
   },
 ] as const;
 
@@ -86,7 +86,6 @@ const TEXT_SEARCH_KEYS = [
   "ingredientName",
   "insuranceCode",
   "manufacturer",
-  "ingredientCode",
 ] as const;
 
 function createInitialFields(searchParams: URLSearchParams): SearchFields {
@@ -97,6 +96,7 @@ function createInitialFields(searchParams: URLSearchParams): SearchFields {
   return {
     ...EMPTY_FIELDS,
     productName: searchParams.get("q") ?? "",
+    ingredientCode: searchParams.get("ingr_code") ?? "",
     atcCode: searchParams.get("atc_lvl4") ?? "",
     etcOtc:
       etcOtc === "전문의약품" || etcOtc === "일반의약품" ? etcOtc : "",
@@ -145,6 +145,8 @@ export function AdvancedDrugSearchPage() {
       .join(" ");
 
     if (query) params.set("q", query);
+    if (fields.ingredientCode.trim())
+      params.set("ingr_code", fields.ingredientCode.trim());
     if (fields.atcCode.trim()) params.set("atc_lvl4", fields.atcCode.trim());
     if (fields.etcOtc) params.set("etc_otc", fields.etcOtc);
     if (fields.payType) params.set("pay_type", fields.payType);
@@ -231,11 +233,11 @@ export function AdvancedDrugSearchPage() {
                   type="text"
                   value={fields.atcCode}
                   onValueChange={(value) => updateField("atcCode", value)}
-                  placeholder="ATC 4단계 코드 (5자리)"
+                  placeholder="ATC 분류코드 (1~5단계 코드 또는 접두사)"
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-4 focus:ring-brand-100/70"
                 />
                 <span className="mt-1.5 block text-xs text-slate-400">
-                  예: C10AA
+                  예: C10AA, R05X, M01AE02
                 </span>
               </span>
             </label>

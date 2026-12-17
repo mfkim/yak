@@ -2806,8 +2806,10 @@ export interface operations {
                 has_dur_pregnancy?: boolean | null;
                 /** @description 활성 회수·판매중지 여부 */
                 has_active_recall?: boolean | null;
-                /** @description ATC 4단계 분류코드 */
+                /** @description ATC 분류코드 (1~5단계 코드 또는 접두사) */
                 atc_lvl4?: string | null;
+                /** @description 심평원 주성분코드(9자리·4자리) 또는 식약처 원료코드(M코드) */
+                ingr_code?: string | null;
                 /** @description 생물학적동등성 인정 여부 */
                 is_bioeq?: boolean | null;
                 /** @description 마약류·향정신성 여부 */

@@ -291,6 +291,8 @@ SELECT disease_code,
 FROM src.hira_disease_master
 WHERE NOT is_deleted;
 
+COMMENT ON VIEW gold.v_disease_master IS '[보조 뷰] 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용)';
+
 -- =============================================================================
 -- [PART 2] 고속 Materialized View + 운영 인덱스 + ANALYZE
 -- =============================================================================
