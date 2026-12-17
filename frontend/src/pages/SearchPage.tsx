@@ -63,6 +63,7 @@ export function SearchPage() {
   const etcOtc = searchParams.get("etc_otc") ?? "";
   const payType = searchParams.get("pay_type") ?? "";
   const atcLvl4 = searchParams.get("atc_lvl4") ?? "";
+  const ingrCode = searchParams.get("ingr_code") ?? "";
   const page = parsePositiveInt(searchParams.get("page"), 1);
   const size = [10, 20, 50].includes(Number(searchParams.get("size")))
     ? Number(searchParams.get("size"))
@@ -98,6 +99,7 @@ export function SearchPage() {
     etc_otc: etcOtc || undefined,
     pay_type: payType || undefined,
     atc_lvl4: atcLvl4.trim() || undefined,
+    ingr_code: ingrCode.trim() || undefined,
     is_active_permit:
       statusTab === "active" ? true : statusTab === "inactive" ? false : undefined,
     is_bioeq: isBioeq ? true : undefined,
@@ -174,7 +176,7 @@ export function SearchPage() {
 
   const hasActiveFilter =
     Boolean(etcOtc || payType) ||
-    Boolean(atcLvl4) ||
+    Boolean(atcLvl4 || ingrCode) ||
     statusTab !== "active" ||
     sort !== "relevance" ||
     Object.values(flagValues).some(Boolean);
@@ -242,8 +244,8 @@ export function SearchPage() {
               onValueChange={(value) =>
                 updateParams({ atc_lvl4: value || null })
               }
-              placeholder="C10AA"
-              aria-label="ATC 4단계 코드"
+              placeholder="C10AA · R05X"
+              aria-label="ATC 분류 코드"
               className="h-9 w-28 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
             />
           </label>
@@ -273,6 +275,15 @@ export function SearchPage() {
             <SlidersHorizontal className="h-3 w-3" />
             임상 필터
           </span>
+          {ingrCode.trim() && (
+            <button
+              type="button"
+              onClick={() => updateParams({ ingr_code: null })}
+              className="rounded-full border border-brand-500 bg-brand-600 px-2.5 py-1 text-xs font-medium text-white"
+            >
+              주성분코드: {ingrCode.trim().toUpperCase()} ×
+            </button>
+          )}
           {SEARCH_FLAG_FILTERS.map((f) => {
             const active = flagValues[f.key];
             return (

@@ -124,6 +124,51 @@ def _find_smart_disease_item_seqs(
     return [str(r[0]) for r in conn.execute(text(sql), params).all()]
 
 
+def _build_token_match_sql(
+    tok: str, idx: int, params: dict[str, Any], *, include_class_atc: bool = False
+) -> str:
+    esc = _escape_like(tok)
+    p_exact = f"qt_exact_{idx}"
+    p_upper = f"qt_upper_{idx}"
+    p_like = f"qt_like_{idx}"
+    params[p_exact] = tok
+    params[p_upper] = tok.upper()
+    params[p_like] = f"%{esc}%"
+
+    cond = (
+        f"(m.item_seq = :{p_exact} "
+        f"OR m.edi_code = :{p_exact} "
+        f"OR m.ingr_code = :{p_upper} "
+        f"OR m.atc_code = :{p_upper} "
+        f"OR m.item_name ILIKE :{p_like} ESCAPE '\\' "
+        f"OR m.item_eng_name ILIKE :{p_like} ESCAPE '\\' "
+        f"OR m.main_ingr_kor ILIKE :{p_like} ESCAPE '\\' "
+        f"OR m.main_ingr_eng ILIKE :{p_like} ESCAPE '\\' "
+        f"OR m.hira_ingr_summary ILIKE :{p_like} ESCAPE '\\' "
+        f"OR m.entp_name ILIKE :{p_like} ESCAPE '\\'"
+    )
+    if include_class_atc:
+        cond += (
+            f" OR m.class_name ILIKE :{p_like} ESCAPE '\\'"
+            f" OR m.atc_name ILIKE :{p_like} ESCAPE '\\'"
+        )
+    if tok.isdigit() and len(tok) >= 6:
+        cond += (
+            " OR EXISTS ("
+            "SELECT 1 FROM gold.v_drug_code_packages cp "
+            "WHERE cp.item_seq = m.item_seq "
+            f"  AND (cp.kd_barcode = :{p_exact} OR cp.edi_code = :{p_exact})"
+            ")"
+        )
+    elif tok.isascii() and len(tok) >= 6 and tok[:4].isdigit() and tok.isalnum():
+        p_ingr_pref = f"qt_ipref_{idx}"
+        params[p_ingr_pref] = f"{_escape_like(tok.upper())}%"
+        cond += f" OR m.ingr_code LIKE :{p_ingr_pref} ESCAPE '\\'"
+
+    cond += ")"
+    return cond
+
+
 def search_drugs(
     conn: Connection,
     *,
@@ -135,6 +180,7 @@ def search_drugs(
     has_dur_pregnancy: bool | None,
     has_active_recall: bool | None,
     atc_lvl4: str | None,
+    ingr_code: str | None = None,
     is_bioeq: bool | None,
     is_narcotic: bool | None,
     is_rare_drug: bool | None,
@@ -156,34 +202,17 @@ def search_drugs(
     if has_q:
         escaped = _escape_like(q_clean)
         params["q_exact"] = q_clean
+        params["q_upper"] = q_clean.upper()
         params["q_prefix"] = f"{escaped}%"
         params["q_like"] = f"%{escaped}%"
 
-        standard_cond = (
-            "(m.item_seq = :q_exact "
-            "OR m.edi_code = :q_exact "
-            "OR m.item_name ILIKE :q_like ESCAPE '\\' "
-            "OR m.item_eng_name ILIKE :q_like ESCAPE '\\' "
-            "OR m.main_ingr_kor ILIKE :q_like ESCAPE '\\' "
-            "OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' "
-            "OR m.hira_ingr_summary ILIKE :q_like ESCAPE '\\' "
-            "OR m.entp_name ILIKE :q_like ESCAPE '\\'"
-        )
-        if q_clean.isdigit() and len(q_clean) >= 6:
-            standard_cond += (
-                " OR EXISTS ("
-                "SELECT 1 FROM gold.v_drug_code_packages cp "
-                "WHERE cp.item_seq = m.item_seq "
-                "  AND (cp.kd_barcode = :q_exact OR cp.edi_code = :q_exact)"
-                ")"
-            )
-
+        phrase_inner = _build_token_match_sql(q_clean, 0, params)[1:-1]
         if mode == "smart":
             smart_terms = _expand_smart_terms(q_clean)
             for idx, term in enumerate(smart_terms):
                 pname = f"smart_like_{idx}"
                 params[pname] = f"%{_escape_like(term)}%"
-                standard_cond += (
+                phrase_inner += (
                     f" OR m.class_name ILIKE :{pname} ESCAPE '\\' "
                     f" OR m.atc_name ILIKE :{pname} ESCAPE '\\'"
                 )
@@ -192,10 +221,30 @@ def search_drugs(
             )
             if smart_seqs:
                 params["smart_seqs"] = smart_seqs
-                standard_cond += " OR m.item_seq = ANY(:smart_seqs)"
+                phrase_inner += " OR m.item_seq = ANY(:smart_seqs)"
 
-        standard_cond += ")"
-        base_clauses.append(standard_cond)
+        phrase_cond = f"({phrase_inner})"
+        tokens = [t for t in q_clean.split() if t][:6]
+        if len(tokens) >= 2:
+            token_conds: list[str] = []
+            for t_idx, tok in enumerate(tokens, start=1):
+                t_sql = _build_token_match_sql(
+                    tok, t_idx, params, include_class_atc=(mode == "smart")
+                )
+                if mode == "smart":
+                    t_terms = _expand_smart_terms(tok)
+                    t_seqs = _find_smart_disease_item_seqs(
+                        conn, q_clean=tok, terms=t_terms
+                    )
+                    if t_seqs:
+                        p_tseqs = f"smart_tseqs_{t_idx}"
+                        params[p_tseqs] = t_seqs
+                        t_sql = f"({t_sql[1:-1]} OR m.item_seq = ANY(:{p_tseqs}))"
+                token_conds.append(t_sql)
+            multi_cond = "(" + " AND ".join(token_conds) + ")"
+            base_clauses.append(f"({phrase_cond} OR {multi_cond})")
+        else:
+            base_clauses.append(phrase_cond)
 
     etc_norm = _normalize_etc_otc(etc_otc)
     if etc_norm:
@@ -219,8 +268,33 @@ def search_drugs(
         params["has_active_recall"] = has_active_recall
 
     if atc_lvl4 and atc_lvl4.strip():
-        base_clauses.append("m.atc_lvl4 = :atc_lvl4")
-        params["atc_lvl4"] = atc_lvl4.strip().upper()
+        atc_clean = atc_lvl4.strip().upper()
+        if len(atc_clean) == 5:
+            base_clauses.append("(m.atc_lvl4 = :atc_exact OR m.atc_code = :atc_exact)")
+            params["atc_exact"] = atc_clean
+        elif len(atc_clean) == 7:
+            base_clauses.append("m.atc_code = :atc_exact")
+            params["atc_exact"] = atc_clean
+        else:
+            base_clauses.append("m.atc_code LIKE :atc_prefix ESCAPE '\\'")
+            params["atc_prefix"] = f"{_escape_like(atc_clean)}%"
+
+    if ingr_code and ingr_code.strip():
+        ic = ingr_code.strip().upper()
+        if ic.startswith("M") and ic[1:].isdigit():
+            params["ingr_mcode_like"] = f"%[{_escape_like(ic)}]%"
+            base_clauses.append(
+                "UPPER(m.main_ingr_kor) LIKE :ingr_mcode_like ESCAPE '\\'"
+            )
+        elif len(ic) == 4:
+            params["ingr_base_exact"] = ic
+            base_clauses.append("m.ingr_base_code = :ingr_base_exact")
+        elif len(ic) == 9:
+            params["ingr_exact"] = ic
+            base_clauses.append("m.ingr_code = :ingr_exact")
+        else:
+            params["ingr_prefix"] = f"{_escape_like(ic)}%"
+            base_clauses.append("m.ingr_code LIKE :ingr_prefix ESCAPE '\\'")
 
     if is_bioeq is not None:
         base_clauses.append("m.is_bioeq = :is_bioeq")
@@ -312,7 +386,7 @@ def search_drugs(
     elif has_q:
         order_by = (
             "CASE "
-            "  WHEN m.item_seq = :q_exact OR m.edi_code = :q_exact THEN 0 "
+            "  WHEN m.item_seq = :q_exact OR m.edi_code = :q_exact OR m.ingr_code = :q_upper OR m.atc_code = :q_upper THEN 0 "
             "  WHEN m.item_name ILIKE :q_prefix ESCAPE '\\' THEN 1 "
             "  WHEN m.item_name ILIKE :q_like ESCAPE '\\' THEN 2 "
             "  WHEN m.main_ingr_kor ILIKE :q_prefix ESCAPE '\\' "

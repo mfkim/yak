@@ -1,8 +1,8 @@
 # yak 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-16 00:35:31 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
-> **구성:** `ops` (2) · `src` (28) · `core` (7) · `gold` (보조 4 + 마트 5 + 서빙 23 = 32) — **총 69개 오브젝트**
-> **원천 원칙:** 수동 CSV·웹 크롤링·제3자 독점 라이선스 0건 — **100% 정식 공공 REST API 무인 파이프라인**
+> **생성 기준:** 2026-12-17 09:51:07 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **구성:** `ops` (2) · `src` (28) · `core` (7) · `gold` (보조 5 + 마트 5 + 서빙 23 = 33) — **총 70개 오브젝트 (물리 테이블 37 + 마트 5 + 뷰 28)**
+> **원천 원칙:** 수동 CSV·웹 크롤링·제3자 독점 라이선스 배제 — **정식 공공 REST API 무인 파이프라인**
 
 ---
 
@@ -10,58 +10,59 @@
 
 ```mermaid
 flowchart LR
-    OPS["ops (2)<br/>감사 · 워터마크"] -.-> SRC["src (28)<br/>정식 공공 API 원천"]
-    OPS -.-> CORE["core (7)<br/>표/문단 파싱 · 상병/FDA/서한 매핑"]
-    SRC --> CORE --> GOLD["gold (32)<br/>보조 4 → 마트 5 → 서빙 23"]
-    SRC --> GOLD --> API["FastAPI 서비스 (29 v1 APIs + 2 System)"]
+  OPS["ops (2)<br/>감사 · 워터마크"] -.-> SRC["src (28)<br/>정식 공공 API 원천"]
+  OPS -.-> CORE["core (7)<br/>표/문단 파싱 · 상병/FDA/서한 매핑"]
+  SRC --> CORE --> GOLD["gold (33)<br/>보조 5 → 마트 5 → 서빙 23"]
+  SRC --> GOLD --> API["FastAPI 서비스 (29 v1 APIs + 2 System)"]
 ```
 
-## 2. 전체 오브젝트 인덱스 (69개)
+## 2. 전체 오브젝트 인덱스 (70개)
 
 | 스키마 | 오브젝트명 | 유형 | 컬럼 수 | 적재 건수 | 용량 | 역할 요약 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| `ops` | `etl_run_logs` | Table | 18 | 143 | 144 kB | ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그 |
+| `ops` | `etl_run_logs` | Table | 18 | 161 | 144 kB | ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그 |
 | `ops` | `etl_watermarks` | Table | 7 | 30 | 72 kB | 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블 |
-| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1568 kB | 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지 |
+| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1328 kB | 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지 |
 | `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 31 MB | 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천 |
-| `src` | `hira_atc_master` | Table | 16 | 21,967 | 8160 kB | 심평원 의약품 주성분별 WHO ATC 코드 매핑 (odcloud 15118958) |
-| `src` | `hira_dgamt` | Table | 24 | 94,433 | 31 MB | 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력) |
-| `src` | `hira_disease_master` | Table | 19 | 44,846 | 45 MB | 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합) |
+| `src` | `hira_atc_master` | Table | 16 | 21,967 | 7776 kB | 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958) |
+| `src` | `hira_dgamt` | Table | 24 | 94,433 | 30 MB | 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력) |
+| `src` | `hira_disease_master` | Table | 19 | 44,846 | 34 MB | 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합) |
 | `src` | `hira_ingr_master` | Table | 17 | 60,901 | 19 MB | 심평원 의약품 성분·약효 마스터 (15021027/getMajorCmpnNmCdList) |
-| `src` | `hira_std_code_master` | Table | 30 | 312,086 | 142 MB | 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지) |
-| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4240 kB | 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01) |
-| `src` | `mfds_drug_bundles` | Table | 24 | 16,271 | 11 MB | 식약처 묶음의약품(위수탁·공동생동 동일 제조소 대표품목 ↔ 위탁품목 매핑) |
-| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1200 kB | 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04) |
-| `src` | `mfds_drug_domestic_patents` | Table | 15 | 6,038 | 3048 kB | 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자) |
+| `src` | `hira_std_code_master` | Table | 30 | 312,086 | 143 MB | 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지) |
+| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4192 kB | 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01) |
+| `src` | `mfds_drug_bundles` | Table | 24 | 16,270 | 11 MB | 식약처 묶음의약품(위수탁·공동생동 동일 제조소 대표품목 ↔ 위탁품목 매핑) |
+| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1176 kB | 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04) |
+| `src` | `mfds_drug_domestic_patents` | Table | 15 | 6,039 | 3048 kB | 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자) |
 | `src` | `mfds_drug_guides` | Table | 19 | 4,740 | 12 MB | 식약처 의약품개요정보 e약은요 (15075057/getDrbEasyDrugList) |
 | `src` | `mfds_drug_idents` | Table | 38 | 25,534 | 15 MB | 식약처 의약품 낱알식별 정보 (15057639/getMdcinGrnIdntfcInfoList03) |
-| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,189 | 60 MB | 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08) |
+| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,189 | 58 MB | 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08) |
 | `src` | `mfds_drug_patents` | Table | 18 | 188,972 | 87 MB | 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일) |
 | `src` | `mfds_drug_prmsn_list` | Table | 26 | 42,689 | 22 MB | 식약처 의약품 제품 허가 목록 (15095677/getDrugPrdtPrmsnInq08) |
-| `src` | `mfds_drug_recalls` | Table | 21 | 962 | 736 kB | 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05) |
+| `src` | `mfds_drug_recalls` | Table | 21 | 962 | 744 kB | 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05) |
 | `src` | `mfds_drug_revaluations` | Table | 17 | 55,847 | 22 MB | 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일) |
-| `src` | `mfds_drugs` | Table | 49 | 42,689 | 1005 MB | 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08) |
-| `src` | `mfds_dur_age` | Table | 27 | 2,770 | 2208 kB | 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03) |
-| `src` | `mfds_dur_dosage` | Table | 27 | 6,400 | 4592 kB | 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03) |
-| `src` | `mfds_dur_duration` | Table | 27 | 461 | 424 kB | 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03) |
-| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,094 | 5936 kB | 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03) |
-| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1640 kB | 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03) |
-| `src` | `mfds_dur_ingr_combo` | Table | 25 | 1,838 | 1544 kB | 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02) |
+| `src` | `mfds_drugs` | Table | 49 | 42,689 | 610 MB | 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08) |
+| `src` | `mfds_dur_age` | Table | 27 | 2,770 | 2128 kB | 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03) |
+| `src` | `mfds_dur_dosage` | Table | 27 | 6,400 | 4360 kB | 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03) |
+| `src` | `mfds_dur_duration` | Table | 27 | 461 | 640 kB | 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03) |
+| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,094 | 5968 kB | 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03) |
+| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1568 kB | 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03) |
+| `src` | `mfds_dur_ingr_combo` | Table | 25 | 1,838 | 1504 kB | 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02) |
 | `src` | `mfds_dur_pregnancy` | Table | 27 | 15,791 | 13 MB | 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03) |
 | `src` | `mfds_dur_split` | Table | 22 | 2,193 | 1360 kB | 식약처 DUR 서방정분할주의 (15059486/getSeobangjeongPartitnAtentInfoList03) |
 | `src` | `mfds_safety_letters` | Table | 17 | 322 | 448 kB | 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL |
-| `core` | `drug_disease_links` | Table | 8 | 167,779 | 51 MB | 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블 |
-| `core` | `drug_ingredients` | Table | 8 | 391,539 | 142 MB | 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블 |
-| `core` | `drug_materials` | Table | 11 | 94,069 | 24 MB | 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블 |
-| `core` | `drug_monograph_links` | Table | 7 | 46,926 | 13 MB | 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지 |
-| `core` | `drug_safety_letter_links` | Table | 7 | 20,696 | 4296 kB | 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지 |
-| `core` | `drug_sections` | Table | 15 | 484,893 | 1278 MB | 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블 |
-| `core` | `ingr_monograph_summaries` | Table | 6 | 0 | 16 kB | OpenFDA 성분 모노그래프 국문 구조화 요약 저장 테이블 (src 원천 계층과 분리) |
+| `core` | `drug_disease_links` | Table | 8 | 149,137 | 61 MB | 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블 |
+| `core` | `drug_ingredients` | Table | 8 | 391,539 | 124 MB | 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블 |
+| `core` | `drug_materials` | Table | 11 | 94,069 | 23 MB | 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블 |
+| `core` | `drug_monograph_links` | Table | 7 | 46,926 | 11 MB | 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지 |
+| `core` | `drug_safety_letter_links` | Table | 7 | 20,696 | 4392 kB | 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지 |
+| `core` | `drug_sections` | Table | 15 | 458,865 | 1138 MB | 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블 |
+| `core` | `ingr_monograph_summaries` | Table | 6 | 0 | 88 kB | OpenFDA 성분 모노그래프 국문 구조화 요약 저장 테이블 (src 원천 계층과 분리) |
 | `gold` | `mv_drug_code_packages` | Materialized View | 20 | 312,086 | 81 MB | gold.mv_drug_code_packages |
 | `gold` | `mv_drug_dur_combo` | Materialized View | 12 | 280,827 | 113 MB | gold.mv_drug_dur_combo |
-| `gold` | `mv_drug_flags` | Materialized View | 16 | 42,670 | 6696 kB | gold.mv_drug_flags |
-| `gold` | `mv_drug_master` | Materialized View | 75 | 42,670 | 73 MB | gold.mv_drug_master |
+| `gold` | `mv_drug_flags` | Materialized View | 16 | 42,670 | 10 MB | gold.mv_drug_flags |
+| `gold` | `mv_drug_master` | Materialized View | 75 | 42,670 | 74 MB | gold.mv_drug_master |
 | `gold` | `mv_dur_ingr_drugs` | Materialized View | 2 | 15,674 | 2112 kB | gold.mv_dur_ingr_drugs |
+| `gold` | `v_disease_master` | View | 13 | - | - | [보조 뷰] 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용) |
 | `gold` | `v_drug_alternatives` | View | 20 | - | - | gold.v_drug_alternatives |
 | `gold` | `v_drug_bundles` | View | 17 | - | - | [서빙 뷰] 식약처 묶음의약품(위수탁·동일 제조소 쌍둥이약 클러스터) |
 | `gold` | `v_drug_code_packages` | View | 20 | - | - | gold.v_drug_code_packages |
@@ -97,10 +98,10 @@ flowchart LR
 ### `ops.etl_run_logs`
 
 > **설명:** ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그
-> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 143 · **용량:** 144 kB · **PK:** `run_id`
+> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 161 · **용량:** 144 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `run_id` | `bigint` | PK | - | 64 |
 | 2 | `schema_name` | `character varying(32)` | NOT NULL | 기본: 'src'::character varying | src |
 | 3 | `source_name` | `character varying(64)` | NOT NULL | - | hira_ingr_master |
@@ -127,8 +128,8 @@ flowchart LR
 | `ck_etl_logs_counts` | CHECK | `CHECK (rows_fetched >= 0 AND rows_inserted >= 0 AND rows_updated >= 0 AND rows_unchanged >= 0 AND rows_deleted >= 0 AND (api_total_count IS NULL OR api_total_co…` |
 | `ck_etl_logs_mode` | CHECK | `CHECK (run_mode::text = ANY (ARRAY['full'::character varying, 'daily'::character varying, 'weekly'::character varying, 'monthly'::character varying, 'external':…` |
 | `ck_etl_logs_running` | CHECK | `CHECK ((status::text = 'RUNNING'::text) = (finished_at IS NULL))` |
-| `ck_etl_logs_schema` | CHECK | `CHECK (schema_name::text = ANY (ARRAY['ops'::character varying, 'src'::character varying, 'core'::character varying, 'gold'::character varying]::text[]))` |
-| `ck_etl_logs_status` | CHECK | `CHECK (status::text = ANY (ARRAY['RUNNING'::character varying, 'SUCCESS'::character varying, 'FAILED'::character varying, 'ROLLED_BACK'::character varying]::tex…` |
+| `ck_etl_logs_schema` | CHECK | `CHECK (schema_name::text = ANY (ARRAY['ops'::character varying::text, 'src'::character varying::text, 'core'::character varying::text, 'gold'::character varying…` |
+| `ck_etl_logs_status` | CHECK | `CHECK (status::text = ANY (ARRAY['RUNNING'::character varying::text, 'SUCCESS'::character varying::text, 'FAILED'::character varying::text, 'ROLLED_BACK'::chara…` |
 | `ck_etl_logs_time` | CHECK | `CHECK (finished_at IS NULL OR finished_at >= started_at)` |
 | `etl_run_logs_pkey` | PK | `PRIMARY KEY (run_id)` |
 
@@ -144,24 +145,24 @@ flowchart LR
 ### `ops.etl_watermarks`
 
 > **설명:** 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블
-> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 30 · **용량:** 72 kB · **PK:** `source_name`
+> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 30 · **용량:** 72 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
-| 1 | `source_name` | `character varying(64)` | PK | - | mfds_safety_letters |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | `source_name` | `character varying(64)` | PK | - | mfds_drugs |
 | 2 | `schema_name` | `character varying(32)` | NOT NULL | 기본: 'src'::character varying | src |
-| 3 | `last_watermark` | `character varying(32)` | NULL | - | 20261216 |
-| 4 | `last_run_id` | `bigint` | NULL | - | 447 |
-| 5 | `last_api_total` | `integer` | NULL | - | 322 |
-| 6 | `last_success_at` | `timestamp with time zone` | NULL | - | 2026-12-16 00:19:26.565480+09:00 |
-| 7 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:26.565480+09:00 |
+| 3 | `last_watermark` | `character varying(32)` | NULL | - | 20261215 |
+| 4 | `last_run_id` | `bigint` | NULL | - | 349 |
+| 5 | `last_api_total` | `integer` | NULL | - | 14 |
+| 6 | `last_success_at` | `timestamp with time zone` | NULL | - | 2026-12-15 14:32:00.024213+09:00 |
+| 7 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-15 14:32:00.024213+09:00 |
 
 **제약조건 목록**
 
 | 제약명 | 구분 | 정의 |
 | --- | --- | --- |
 | `ck_etl_wm_api_total` | CHECK | `CHECK (last_api_total IS NULL OR last_api_total >= 0)` |
-| `ck_etl_wm_schema` | CHECK | `CHECK (schema_name::text = ANY (ARRAY['ops'::character varying, 'src'::character varying, 'core'::character varying, 'gold'::character varying]::text[]))` |
+| `ck_etl_wm_schema` | CHECK | `CHECK (schema_name::text = ANY (ARRAY['ops'::character varying::text, 'src'::character varying::text, 'core'::character varying::text, 'gold'::character varying…` |
 | `etl_watermarks_last_run_id_fkey` | FK | `FOREIGN KEY (last_run_id) REFERENCES ops.etl_run_logs(run_id) ON DELETE SET NULL` |
 | `etl_watermarks_pkey` | PK | `PRIMARY KEY (source_name)` |
 
@@ -179,10 +180,10 @@ flowchart LR
 ### `src.ext_ingr_global_map`
 
 > **설명:** 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지
-> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 3,872 · **용량:** 1568 kB · **PK:** `raw_ingr_norm`
+> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 3,872 · **용량:** 1328 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `raw_ingr_norm` | `character varying(255)` | PK | 소문자·공백 정규화 원문 영문 성분 토큰 | hawthorn berry 60% ethanol extract |
 | 2 | `raw_ingr_sample` | `text` | NOT NULL | - | Hawthorn Berry 60% Ethanol Extract |
 | 3 | `drug_count` | `integer` | NOT NULL | 기본: 0 | 17 |
@@ -207,8 +208,8 @@ flowchart LR
 | `ck_ext_ingr_global_map_row_hash` | CHECK | `CHECK (row_hash::text ~ '^[0-9a-f]{64}$'::text)` |
 | `ck_ext_ingr_global_map_soft_del` | CHECK | `CHECK (NOT is_deleted AND deleted_at IS NULL OR is_deleted AND deleted_at IS NOT NULL)` |
 | `ck_ext_map_drug_count` | CHECK | `CHECK (drug_count >= 0)` |
-| `ck_ext_map_method` | CHECK | `CHECK (match_method IS NULL OR (match_method::text = ANY (ARRAY['RXNORM_IN'::character varying, 'RXNORM_EXACT'::character varying, 'SALT_STRIPPED'::character va…` |
-| `ck_ext_map_status` | CHECK | `CHECK (status::text = ANY (ARRAY['PENDING'::character varying, 'MATCHED'::character varying, 'NO_FDA_LABEL'::character varying, 'NOT_FOUND'::character varying, …` |
+| `ck_ext_map_method` | CHECK | `CHECK (match_method IS NULL OR (match_method::text = ANY (ARRAY['RXNORM_IN'::character varying::text, 'RXNORM_EXACT'::character varying::text, 'SALT_STRIPPED'::…` |
+| `ck_ext_map_status` | CHECK | `CHECK (status::text = ANY (ARRAY['PENDING'::character varying::text, 'MATCHED'::character varying::text, 'NO_FDA_LABEL'::character varying::text, 'NOT_FOUND'::c…` |
 | `ext_ingr_global_map_pkey` | PK | `PRIMARY KEY (raw_ingr_norm)` |
 
 **인덱스 목록**
@@ -223,10 +224,10 @@ flowchart LR
 ### `src.ext_ingr_monographs`
 
 > **설명:** 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천
-> **유형:** Table · **컬럼 수:** 42 · **적재 건수:** 1,249 · **용량:** 31 MB · **PK:** `monograph_key`
+> **유형:** Table · **컬럼 수:** 42 · **적재 건수:** 1,249 · **용량:** 31 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `monograph_key` | `character varying(255)` | PK | UNII 우선, 없으면 소문자 canonical_name | 786Z46389E |
 | 2 | `unii` | `character varying(20)` | NULL | - | 786Z46389E |
 | 3 | `rxcui` | `character varying(20)` | NULL | - | 235743 |
@@ -290,11 +291,11 @@ flowchart LR
 
 ### `src.hira_atc_master`
 
-> **설명:** 심평원 의약품 주성분별 WHO ATC 코드 매핑 (odcloud 15118958)
-> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 21,967 · **용량:** 8160 kB · **PK:** `atc_code`, `edi_code`
+> **설명:** 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958)
+> **유형:** Table · **컬럼 수:** 16 · **적재 건수:** 21,967 · **용량:** 7776 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `edi_code` | `character varying(20)` | PK | 원천: 제품코드 (9자리 zfill 복원) | 645302132 |
 | 2 | `atc_code` | `character varying(20)` | PK | 원천: ATC코드 (5자리 또는 7자리) | N05CC01 |
 | 3 | `atc_name` | `text` | NULL | - | chloral hydrate |
@@ -332,10 +333,10 @@ flowchart LR
 ### `src.hira_dgamt`
 
 > **설명:** 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력)
-> **유형:** Table · **컬럼 수:** 24 · **적재 건수:** 94,433 · **용량:** 31 MB · **PK:** `apply_start_date`, `edi_code`
+> **유형:** Table · **컬럼 수:** 24 · **적재 건수:** 94,433 · **용량:** 30 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `edi_code` | `character varying(9)` | PK | 원천: mdsCd (9자리 제품코드, 앞자리 0 보존) | 073001760 |
 | 2 | `apply_start_date` | `date` | PK | 원천: adtStaDd (적용시작일자) | 2026-07-01 |
 | 3 | `item_name` | `text` | NOT NULL | 원천: itmNm (품목명) | 알파건정1마이크로그램(알파칼시돌)_(1㎍/1정) |
@@ -383,10 +384,10 @@ flowchart LR
 ### `src.hira_disease_master`
 
 > **설명:** 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합)
-> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 44,846 · **용량:** 45 MB · **PK:** `disease_code`
+> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 44,846 · **용량:** 34 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `disease_code` | `character varying(20)` | PK | 원천: 상병기호 (KCD 코드) | A00 |
 | 2 | `disease_cat3` | `character varying(3)` | GENERATED | - | A00 |
 | 3 | `disease_kor_name` | `text` | NOT NULL | 원천: 한글명 (대표명) | 콜레라 |
@@ -429,10 +430,10 @@ flowchart LR
 ### `src.hira_ingr_master`
 
 > **설명:** 심평원 의약품 성분·약효 마스터 (15021027/getMajorCmpnNmCdList)
-> **유형:** Table · **컬럼 수:** 17 · **적재 건수:** 60,901 · **용량:** 19 MB · **PK:** `ingr_code`, `ingr_name`, `quantity_text`, `unit_name`
+> **유형:** Table · **컬럼 수:** 17 · **적재 건수:** 60,901 · **용량:** 19 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `ingr_code` | `character varying(20)` | PK | 원천: gnlNmCd (9자리 일반명코드) | 141638COM |
 | 2 | `ingr_name` | `text` | PK | 원천: gnlNm (영문 일반명) | desoxymethasone |
 | 3 | `quantity_text` | `text` | PK | 원천: iqtyTxt (함량, 공란은 빈문자열) | 12.5 |
@@ -470,10 +471,10 @@ flowchart LR
 ### `src.hira_std_code_master`
 
 > **설명:** 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지)
-> **유형:** Table · **컬럼 수:** 30 · **적재 건수:** 312,086 · **용량:** 142 MB · **PK:** `kd_barcode`
+> **유형:** Table · **컬럼 수:** 30 · **적재 건수:** 312,086 · **용량:** 143 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `kd_barcode` | `character varying(13)` | PK | - | 8800734003405 |
 | 2 | `rep_kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
 | 3 | `edi_code` | `character varying(9)` | NOT NULL | - | 073400340 |
@@ -487,23 +488,23 @@ flowchart LR
 | 11 | `pack_form` | `text` | NULL | - | - |
 | 12 | `etc_otc_name` | `character varying(30)` | NULL | - | 전문의약품 |
 | 13 | `special_mgmt_type` | `character varying(60)` | NULL | - | 해당사항없음 |
-| 14 | `is_special_drug` | `boolean` | NOT NULL | 기본: false | False |
-| 15 | `ingr_code` | `character varying(20)` | NULL | - | 111501ATB |
-| 16 | `atc_code` | `character varying(20)` | NULL | - | C10AA05 |
-| 17 | `permit_date` | `date` | NULL | - | 2004-11-25 |
-| 18 | `cancel_date` | `date` | NULL | - | - |
-| 19 | `transfer_start_date` | `date` | NULL | - | 2022-03-31 |
-| 20 | `transfer_end_date` | `date` | NULL | - | 9999-12-31 |
-| 21 | `is_serial_excluded` | `boolean` | NULL | - | False |
-| 22 | `serial_excl_reason` | `text` | NULL | - | - |
-| 23 | `reader_type_name` | `character varying(50)` | NULL | - | 바코드 |
-| 24 | `remark` | `text` | NULL | - | - |
-| 25 | `row_hash` | `character varying(64)` | NOT NULL | - | 8f83be9832f3eba48e501e874a5fff11cc7d… |
-| 26 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-15 23:11:03.708635+09:00 |
-| 27 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-15 23:11:03.708635+09:00 |
-| 28 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
-| 29 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
-| 30 | `is_safety_otc` | `boolean` | NOT NULL | 기본: false | False |
+| 14 | `is_safety_otc` | `boolean` | NOT NULL | 기본: false | False |
+| 15 | `is_special_drug` | `boolean` | NOT NULL | 기본: false | False |
+| 16 | `ingr_code` | `character varying(20)` | NULL | - | 111501ATB |
+| 17 | `atc_code` | `character varying(20)` | NULL | - | C10AA05 |
+| 18 | `permit_date` | `date` | NULL | - | 2004-11-25 |
+| 19 | `cancel_date` | `date` | NULL | - | - |
+| 20 | `transfer_start_date` | `date` | NULL | - | 2022-03-31 |
+| 21 | `transfer_end_date` | `date` | NULL | - | 9999-12-31 |
+| 22 | `is_serial_excluded` | `boolean` | NULL | - | False |
+| 23 | `serial_excl_reason` | `text` | NULL | - | - |
+| 24 | `reader_type_name` | `character varying(50)` | NULL | - | 바코드 |
+| 25 | `remark` | `text` | NULL | - | - |
+| 26 | `row_hash` | `character varying(64)` | NOT NULL | - | 3593c2cf520c96ccd1b6a545977f0bcc7024… |
+| 27 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:12:05.668377+09:00 |
+| 28 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:12:05.668377+09:00 |
+| 29 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
+| 30 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
 **제약조건 목록**
 
@@ -526,10 +527,10 @@ flowchart LR
 ### `src.mfds_drug_bioeq`
 
 > **설명:** 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01)
-> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 12,053 · **용량:** 4240 kB · **PK:** `item_seq`
+> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 12,053 · **용량:** 4192 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 199700180 |
 | 2 | `item_name` | `text` | NULL | - | 크목실린건조시럽4:1(아목시실린:클라불란산칼륨)[수출명: 클루목스… |
 | 3 | `entp_name` | `text` | NULL | - | (주)종근당 |
@@ -562,10 +563,10 @@ flowchart LR
 ### `src.mfds_drug_bundles`
 
 > **설명:** 식약처 묶음의약품(위수탁·공동생동 동일 제조소 대표품목 ↔ 위탁품목 매핑)
-> **유형:** Table · **컬럼 수:** 24 · **적재 건수:** 16,271 · **용량:** 11 MB · **PK:** `bundle_key`
+> **유형:** Table · **컬럼 수:** 24 · **적재 건수:** 16,270 · **용량:** 11 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `bundle_key` | `character varying(32)` | PK | - | 8606b0bc0c929185a977f46c32cb25f9 |
 | 2 | `trust_item_seq` | `character varying(20)` | NOT NULL | - | 198000058 |
 | 3 | `trust_item_name` | `text` | NULL | - | 디페인정(디클로페낙나트륨) |
@@ -586,8 +587,8 @@ flowchart LR
 | 18 | `cnsgn_edi_code` | `character varying(20)` | NULL | - | - |
 | 19 | `cnsgn_cancel_status` | `character varying(30)` | NULL | - | 유효기간만료 |
 | 20 | `row_hash` | `character varying(64)` | NOT NULL | - | a7ba2634a1f6339450974e7d6762402d9051… |
-| 21 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:36.365906+09:00 |
-| 22 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:36.365906+09:00 |
+| 21 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:21:51.269053+09:00 |
+| 22 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:21:51.269053+09:00 |
 | 23 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
 | 24 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
@@ -611,10 +612,10 @@ flowchart LR
 ### `src.mfds_drug_comp`
 
 > **설명:** 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04)
-> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 3,345 · **용량:** 1200 kB · **PK:** `item_seq`
+> **유형:** Table · **컬럼 수:** 13 · **적재 건수:** 3,345 · **용량:** 1176 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `entp_name` | `text` | NULL | - | 비아트리스코리아(주) |
@@ -647,10 +648,10 @@ flowchart LR
 ### `src.mfds_drug_domestic_patents`
 
 > **설명:** 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자)
-> **유형:** Table · **컬럼 수:** 15 · **적재 건수:** 6,038 · **용량:** 3048 kB · **PK:** `dom_patent_key`
+> **유형:** Table · **컬럼 수:** 15 · **적재 건수:** 6,039 · **용량:** 3048 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `dom_patent_key` | `character varying(32)` | PK | - | 3b0eae9d1470754e1166b7b16f4db23b |
 | 2 | `item_seq` | `character varying(20)` | NOT NULL | - | 199300319 |
 | 3 | `item_name` | `text` | NULL | - | 큐록신정100밀리그램(발로플록사신) |
@@ -662,8 +663,8 @@ flowchart LR
 | 9 | `patent_no_norm` | `character varying(40)` | NULL | - | 100074758 |
 | 10 | `patent_reg_date` | `date` | NULL | - | 1994-06-24 |
 | 11 | `row_hash` | `character varying(64)` | NOT NULL | - | 37c4fc30aa356668c0a3214459e5f621b641… |
-| 12 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:20:10.386949+09:00 |
-| 13 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:20:10.386949+09:00 |
+| 12 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:23:19.096217+09:00 |
+| 13 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:23:19.096217+09:00 |
 | 14 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
 | 15 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
@@ -686,10 +687,10 @@ flowchart LR
 ### `src.mfds_drug_guides`
 
 > **설명:** 식약처 의약품개요정보 e약은요 (15075057/getDrbEasyDrugList)
-> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 4,740 · **용량:** 12 MB · **PK:** `item_seq`
+> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 4,740 · **용량:** 12 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 197900277 |
 | 2 | `item_name` | `text` | NULL | - | 게보린정(수출명:돌로린정) |
 | 3 | `entp_name` | `text` | NULL | - | 삼진제약(주) |
@@ -728,10 +729,10 @@ flowchart LR
 ### `src.mfds_drug_idents`
 
 > **설명:** 식약처 의약품 낱알식별 정보 (15057639/getMdcinGrnIdntfcInfoList03)
-> **유형:** Table · **컬럼 수:** 38 · **적재 건수:** 25,534 · **용량:** 15 MB · **PK:** `item_seq`
+> **유형:** Table · **컬럼 수:** 38 · **적재 건수:** 25,534 · **용량:** 15 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `item_eng_name` | `text` | NULL | - | Lipitor Tab. 10mg |
@@ -790,10 +791,10 @@ flowchart LR
 ### `src.mfds_drug_main_ingrs`
 
 > **설명:** 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08)
-> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 125,189 · **용량:** 60 MB · **PK:** `ingr_key`
+> **유형:** Table · **컬럼 수:** 19 · **적재 건수:** 125,189 · **용량:** 58 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `ingr_key` | `character varying(32)` | PK | ETL 결정적 SHA-256[:32] 키 | dc507a102d10a23277b27c92f1e8d894 |
 | 2 | `item_seq` | `character varying(20)` | NOT NULL | - | 200410090 |
 | 3 | `item_name` | `text` | NULL | 원천: PRDUCT | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
@@ -835,10 +836,10 @@ flowchart LR
 ### `src.mfds_drug_patents`
 
 > **설명:** 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일)
-> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 188,972 · **용량:** 87 MB · **PK:** `patent_key`
+> **유형:** Table · **컬럼 수:** 18 · **적재 건수:** 188,972 · **용량:** 87 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `patent_key` | `character varying(32)` | PK | - | 7cafb278d1d29e26cecc156244539c2d |
 | 2 | `item_seq` | `character varying(20)` | NOT NULL | - | 202007464 |
 | 3 | `item_name` | `text` | NULL | - | 레시노원주(디비닐설폰으로 가교결합된 히알루론산나트륨겔과 히알루론산… |
@@ -853,8 +854,8 @@ flowchart LR
 | 12 | `patent_end_date` | `date` | NULL | - | 2035-07-17 |
 | 13 | `pms_end_date` | `date` | NULL | - | - |
 | 14 | `row_hash` | `character varying(64)` | NOT NULL | - | ce7ccfedcb110f8921790bb95f6bd990f3d1… |
-| 15 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:20:34.571330+09:00 |
-| 16 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:20:34.571330+09:00 |
+| 15 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:23:49.053261+09:00 |
+| 16 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:23:49.053261+09:00 |
 | 17 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
 | 18 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
@@ -877,10 +878,10 @@ flowchart LR
 ### `src.mfds_drug_prmsn_list`
 
 > **설명:** 식약처 의약품 제품 허가 목록 (15095677/getDrugPrdtPrmsnInq08)
-> **유형:** Table · **컬럼 수:** 26 · **적재 건수:** 42,689 · **용량:** 22 MB · **PK:** `item_seq`
+> **유형:** Table · **컬럼 수:** 26 · **적재 건수:** 42,689 · **용량:** 22 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `item_name` | `text` | NOT NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `item_eng_name` | `text` | NULL | - | Lipitor Tab. 10mg |
@@ -929,10 +930,10 @@ flowchart LR
 ### `src.mfds_drug_recalls`
 
 > **설명:** 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05)
-> **유형:** Table · **컬럼 수:** 21 · **적재 건수:** 962 · **용량:** 736 kB · **PK:** `recall_key`
+> **유형:** Table · **컬럼 수:** 21 · **적재 건수:** 962 · **용량:** 744 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `recall_key` | `character varying(32)` | PK | ETL 결정적 SHA-256[:32] 키 | 4b549ca94a08316952f47adad708cccf |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 202600912 |
 | 3 | `item_name` | `text` | NULL | 원천: PRDUCT | 제로가드덴탈형황사방역마스크(KF94)(대형,소형)(흰색,검정색) |
@@ -976,10 +977,10 @@ flowchart LR
 ### `src.mfds_drug_revaluations`
 
 > **설명:** 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일)
-> **유형:** Table · **컬럼 수:** 17 · **적재 건수:** 55,847 · **용량:** 22 MB · **PK:** `reval_key`
+> **유형:** Table · **컬럼 수:** 17 · **적재 건수:** 55,847 · **용량:** 22 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `reval_key` | `character varying(32)` | PK | - | 6b3bbd639f333645facb54ca9c78dc54 |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 3 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
@@ -993,8 +994,8 @@ flowchart LR
 | 11 | `reeval_year` | `smallint` | NULL | - | 2011 |
 | 12 | `result_date` | `date` | NULL | - | - |
 | 13 | `row_hash` | `character varying(64)` | NOT NULL | - | fd10c3e0e4b5fff785928796c0fc7c12a767… |
-| 14 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:25:16.070662+09:00 |
-| 15 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:25:16.070662+09:00 |
+| 14 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:43:02.410414+09:00 |
+| 15 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:43:02.410414+09:00 |
 | 16 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
 | 17 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
@@ -1017,10 +1018,10 @@ flowchart LR
 ### `src.mfds_drugs`
 
 > **설명:** 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08)
-> **유형:** Table · **컬럼 수:** 49 · **적재 건수:** 42,689 · **용량:** 1005 MB · **PK:** `item_seq`
+> **유형:** Table · **컬럼 수:** 49 · **적재 건수:** 42,689 · **용량:** 610 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `item_name` | `text` | NOT NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `item_eng_name` | `text` | NULL | - | Lipitor Tab. 10mg |
@@ -1067,7 +1068,7 @@ flowchart LR
 | 44 | `pn_doc_text` | `text` | NULL | 원천: PN_DOC_DATA (전문가용 문서 XML 정제) | - |
 | 45 | `row_hash` | `character varying(64)` | NOT NULL | - | 5c377b859aeed4836f706d6937c6e90a3e1a… |
 | 46 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-10 00:35:42.447020+09:00 |
-| 47 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-15 22:45:58.420146+09:00 |
+| 47 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:10:37.271188+09:00 |
 | 48 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
 | 49 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
@@ -1093,10 +1094,10 @@ flowchart LR
 ### `src.mfds_dur_age`
 
 > **설명:** 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,770 · **용량:** 2208 kB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,770 · **용량:** 2128 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | 57536551f5fd3f41269ed583d25bad32 |
 | 2 | `type_name` | `text` | NULL | - | 특정연령대금기 |
 | 3 | `item_seq` | `character varying(20)` | NOT NULL | - | 197900277 |
@@ -1145,10 +1146,10 @@ flowchart LR
 ### `src.mfds_dur_dosage`
 
 > **설명:** 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 6,400 · **용량:** 4592 kB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 6,400 · **용량:** 4360 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | 92882393d55caaabd41a4b27acb85b4e |
 | 2 | `type_name` | `text` | NULL | - | 용량주의 |
 | 3 | `item_seq` | `character varying(20)` | NOT NULL | - | 198600630 |
@@ -1197,10 +1198,10 @@ flowchart LR
 ### `src.mfds_dur_duration`
 
 > **설명:** 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 461 · **용량:** 424 kB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 461 · **용량:** 640 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | c0758d862b77b1e3f1eeaaae482217c0 |
 | 2 | `type_name` | `text` | NULL | - | 투여기간주의 |
 | 3 | `item_seq` | `character varying(20)` | NOT NULL | - | 197200484 |
@@ -1249,10 +1250,10 @@ flowchart LR
 ### `src.mfds_dur_efficacy_dup`
 
 > **설명:** 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03)
-> **유형:** Table · **컬럼 수:** 34 · **적재 건수:** 7,094 · **용량:** 5936 kB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 34 · **적재 건수:** 7,094 · **용량:** 5968 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | 3bd1f6e7c58f0d39c27f0611a3777864 |
 | 2 | `dur_seq` | `text` | NULL | - | 2660 |
 | 3 | `type_name` | `text` | NULL | - | 효능군중복 |
@@ -1309,10 +1310,10 @@ flowchart LR
 ### `src.mfds_dur_elderly`
 
 > **설명:** 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,299 · **용량:** 1640 kB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 2,299 · **용량:** 1568 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | 118e3a25cd0aa07b14eb4ea2d5e1b5ae |
 | 2 | `type_name` | `text` | NULL | - | 노인주의 |
 | 3 | `item_seq` | `character varying(20)` | NOT NULL | - | 196000010 |
@@ -1361,10 +1362,10 @@ flowchart LR
 ### `src.mfds_dur_ingr_combo`
 
 > **설명:** 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02)
-> **유형:** Table · **컬럼 수:** 25 · **적재 건수:** 1,838 · **용량:** 1544 kB · **PK:** `combo_key`
+> **유형:** Table · **컬럼 수:** 25 · **적재 건수:** 1,838 · **용량:** 1504 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `combo_key` | `character varying(32)` | PK | - | dad1e779b47fc2313937fd68a8a1fdc6 |
 | 2 | `type_name` | `text` | NULL | - | 병용금기 |
 | 3 | `ingr_code` | `character varying(20)` | NOT NULL | - | D000762 |
@@ -1412,10 +1413,10 @@ flowchart LR
 ### `src.mfds_dur_pregnancy`
 
 > **설명:** 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03)
-> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 15,791 · **용량:** 13 MB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 27 · **적재 건수:** 15,791 · **용량:** 13 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | 411409f9c67eae7449591acc606ed540 |
 | 2 | `type_name` | `text` | NULL | - | 임부금기 |
 | 3 | `item_seq` | `character varying(20)` | NOT NULL | - | 200410090 |
@@ -1464,10 +1465,10 @@ flowchart LR
 ### `src.mfds_dur_split`
 
 > **설명:** 식약처 DUR 서방정분할주의 (15059486/getSeobangjeongPartitnAtentInfoList03)
-> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 2,193 · **용량:** 1360 kB · **PK:** `rule_key`
+> **유형:** Table · **컬럼 수:** 22 · **적재 건수:** 2,193 · **용량:** 1360 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | PK | - | b18d780975a4ab30a655d84bed17f99d |
 | 2 | `type_name` | `text` | NULL | - | 분할주의 |
 | 3 | `item_seq` | `character varying(20)` | NOT NULL | - | 197100081 |
@@ -1510,10 +1511,10 @@ flowchart LR
 ### `src.mfds_safety_letters`
 
 > **설명:** 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL
-> **유형:** Table · **컬럼 수:** 17 · **적재 건수:** 322 · **용량:** 448 kB · **PK:** `letter_no`
+> **유형:** Table · **컬럼 수:** 17 · **적재 건수:** 322 · **용량:** 448 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `letter_no` | `character varying(30)` | PK | - | 517 |
 | 2 | `title` | `text` | NOT NULL | - | 의약품 안전성 서한 배포 알림 |
 | 3 | `notice_no` | `character varying(60)` | NULL | - | - |
@@ -1527,8 +1528,8 @@ flowchart LR
 | 11 | `dept_name` | `character varying(100)` | NULL | - | 의약품안전과 |
 | 12 | `attach_file_url` | `text` | NULL | - | https://nedrug.mfds.go.kr/cmn/edms/d… |
 | 13 | `row_hash` | `character varying(64)` | NOT NULL | - | 96ffa9d3170b2f3dc6440cefe0417bdf53e8… |
-| 14 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:26.525950+09:00 |
-| 15 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:26.525950+09:00 |
+| 14 | `first_seen_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:20:36.116394+09:00 |
+| 15 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:20:36.116394+09:00 |
 | 16 | `is_deleted` | `boolean` | NOT NULL | 기본: false | False |
 | 17 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
@@ -1554,18 +1555,18 @@ flowchart LR
 ### `core.drug_disease_links`
 
 > **설명:** 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블
-> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 167,779 · **용량:** 51 MB · **PK:** `disease_code`, `item_seq`
+> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 149,137 · **용량:** 61 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
-| 2 | `disease_code` | `character varying(20)` | PK | - | E782 |
-| 3 | `matched_term` | `text` | NOT NULL | - | 원발성 이상베타리포프로테인혈증 |
+| 2 | `disease_code` | `character varying(20)` | PK | - | E7800 |
+| 3 | `matched_term` | `text` | NOT NULL | - | 동형접합 가족형 고콜레스테롤혈증 |
 | 4 | `match_source` | `character varying(10)` | NOT NULL | - | SYNONYM |
-| 5 | `match_score` | `smallint` | NOT NULL | - | 155 |
-| 6 | `row_hash` | `character varying(64)` | NULL | - | 39d6acd7e795137874368f5709c4741733b8… |
+| 5 | `match_score` | `smallint` | NOT NULL | - | 172 |
+| 6 | `row_hash` | `character varying(64)` | NULL | - | 6ae4bd05bdd9283a1e4f1eda932a6d7a8bde… |
 | 7 | `loaded_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-13 17:20:02.816902+09:00 |
-| 8 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-13 17:20:02.816902+09:00 |
+| 8 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 17:23:08.936472+09:00 |
 
 **제약조건 목록**
 
@@ -1573,7 +1574,7 @@ flowchart LR
 | --- | --- | --- |
 | `ck_disease_row_hash` | CHECK | `CHECK (row_hash IS NULL OR row_hash::text ~ '^[0-9a-f]{64}$'::text)` |
 | `ck_disease_score` | CHECK | `CHECK (match_score >= 0)` |
-| `ck_disease_source` | CHECK | `CHECK (match_source::text = ANY (ARRAY['PRIMARY'::character varying, 'SYNONYM'::character varying]::text[]))` |
+| `ck_disease_source` | CHECK | `CHECK (match_source::text = ANY (ARRAY['PRIMARY'::character varying::text, 'SYNONYM'::character varying::text]))` |
 | `drug_disease_links_pkey` | PK | `PRIMARY KEY (item_seq, disease_code)` |
 
 **인덱스 목록**
@@ -1587,10 +1588,10 @@ flowchart LR
 ### `core.drug_ingredients`
 
 > **설명:** 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블
-> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 391,539 · **용량:** 142 MB · **PK:** `ingr_name`, `item_seq`, `raw_code`, `role`
+> **유형:** Table · **컬럼 수:** 8 · **적재 건수:** 391,539 · **용량:** 124 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `role` | `character varying(10)` | PK | - | ADDITIVE |
 | 3 | `raw_code` | `character varying(20)` | PK | - | M040826 |
@@ -1605,7 +1606,7 @@ flowchart LR
 | 제약명 | 구분 | 정의 |
 | --- | --- | --- |
 | `ck_ingr_order` | CHECK | `CHECK (display_order >= 1)` |
-| `ck_ingr_role` | CHECK | `CHECK (role::text = ANY (ARRAY['MAIN'::character varying, 'ADDITIVE'::character varying]::text[]))` |
+| `ck_ingr_role` | CHECK | `CHECK (role::text = ANY (ARRAY['MAIN'::character varying::text, 'ADDITIVE'::character varying::text]))` |
 | `ck_ingr_row_hash` | CHECK | `CHECK (row_hash IS NULL OR row_hash::text ~ '^[0-9a-f]{64}$'::text)` |
 | `drug_ingredients_pkey` | PK | `PRIMARY KEY (item_seq, role, raw_code, ingr_name)` |
 
@@ -1622,10 +1623,10 @@ flowchart LR
 ### `core.drug_materials`
 
 > **설명:** 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블
-> **유형:** Table · **컬럼 수:** 11 · **적재 건수:** 94,069 · **용량:** 24 MB · **PK:** `item_seq`, `seq_no`
+> **유형:** Table · **컬럼 수:** 11 · **적재 건수:** 94,069 · **용량:** 23 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `seq_no` | `smallint` | PK | - | 1 |
 | 3 | `total_qty` | `text` | NULL | - | 1정 (103.00 mg) 중 |
@@ -1656,10 +1657,10 @@ flowchart LR
 ### `core.drug_monograph_links`
 
 > **설명:** 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지
-> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 46,926 · **용량:** 13 MB · **PK:** `item_seq`, `monograph_key`
+> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 46,926 · **용량:** 11 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `monograph_key` | `character varying(255)` | PK | - | 48A5M73Z4Q |
 | 3 | `raw_ingr_norm` | `character varying(255)` | NOT NULL | - | atorvastatin calcium trihydrate |
@@ -1687,17 +1688,17 @@ flowchart LR
 ### `core.drug_safety_letter_links`
 
 > **설명:** 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지
-> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 20,696 · **용량:** 4296 kB · **PK:** `item_seq`, `letter_no`
+> **유형:** Table · **컬럼 수:** 7 · **적재 건수:** 20,696 · **용량:** 4392 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 197900277 |
 | 2 | `letter_no` | `character varying(30)` | PK | - | 246 |
 | 3 | `matched_term` | `text` | NOT NULL | - | 아세트아미노펜 |
 | 4 | `match_type` | `character varying(20)` | NOT NULL | - | INGREDIENT |
 | 5 | `row_hash` | `character varying(64)` | NULL | - | 77ec19736e7aecd7ee0a319793d00c7dc01f… |
-| 6 | `loaded_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:29.415715+09:00 |
-| 7 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 00:19:29.415715+09:00 |
+| 6 | `loaded_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:50:25.100752+09:00 |
+| 7 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:50:25.100752+09:00 |
 
 **제약조건 목록**
 
@@ -1717,32 +1718,32 @@ flowchart LR
 ### `core.drug_sections`
 
 > **설명:** 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블
-> **유형:** Table · **컬럼 수:** 15 · **적재 건수:** 484,893 · **용량:** 1278 MB · **PK:** `doc_type`, `item_seq`, `section_seq`
+> **유형:** Table · **컬럼 수:** 15 · **적재 건수:** 458,865 · **용량:** 1138 MB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | PK | - | 200410090 |
 | 2 | `doc_type` | `character varying(10)` | PK | - | NB |
-| 3 | `section_seq` | `smallint` | PK | - | 3 |
-| 4 | `section_code` | `character varying(30)` | NOT NULL | - | CAUTION |
+| 3 | `section_seq` | `smallint` | PK | - | 9 |
+| 4 | `section_code` | `character varying(30)` | NOT NULL | - | STORAGE |
 | 5 | `section_group` | `character varying(10)` | NOT NULL | - | DETAIL |
-| 6 | `section_title` | `text` | NOT NULL | - | 다음 환자에는 신중히 투여할 것. |
-| 7 | `content` | `text` | NOT NULL | - | 1) 알코올 중독자 또는 간질환의 병력이 있는 환자(‘ 4. 이상… |
-| 8 | `has_renal_info` | `boolean` | NOT NULL | 기본: false | True |
-| 9 | `has_hepatic_info` | `boolean` | NOT NULL | 기본: false | True |
-| 10 | `renal_snippet` | `text` | NULL | - | (1) 신기능 손상 또는 신장애 병력이 있는 환자 |
-| 11 | `hepatic_snippet` | `text` | NULL | - | 1) 알코올 중독자 또는 간질환의 병력이 있는 환자(‘ 4. 이상… |
-| 12 | `row_hash` | `character varying(64)` | NULL | - | c21b3f61a120d9cbcdaa44218ed5f5682a78… |
+| 6 | `section_title` | `text` | NOT NULL | - | 보관 및 취급상의 주의사항 |
+| 7 | `content` | `text` | NOT NULL | - | 1) 어린이의 손이 닿지 않는 곳에 보관한다. 2) 의약품을 원래… |
+| 8 | `has_renal_info` | `boolean` | NOT NULL | 기본: false | False |
+| 9 | `has_hepatic_info` | `boolean` | NOT NULL | 기본: false | False |
+| 10 | `renal_snippet` | `text` | NULL | - | - |
+| 11 | `hepatic_snippet` | `text` | NULL | - | - |
+| 12 | `row_hash` | `character varying(64)` | NULL | - | 049e64c0a3f1f157a0ff44ecf9c4ce4f64da… |
 | 13 | `loaded_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-10 21:22:33.310139+09:00 |
-| 14 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-15 21:58:02.186992+09:00 |
+| 14 | `updated_at` | `timestamp with time zone` | NOT NULL | 기본: now() | 2026-12-16 09:46:10.327597+09:00 |
 | 15 | `content_html` | `text` | NULL | 식약처 공식 XML 표(<table>) nh3 살균 HTML (표 포함 섹션 전용) | - |
 
 **제약조건 목록**
 
 | 제약명 | 구분 | 정의 |
 | --- | --- | --- |
-| `ck_sections_doc_type` | CHECK | `CHECK (doc_type::text = ANY (ARRAY['EE'::character varying, 'UD'::character varying, 'NB'::character varying, 'PN'::character varying]::text[]))` |
-| `ck_sections_group` | CHECK | `CHECK (section_group::text = ANY (ARRAY['SUMMARY'::character varying, 'DETAIL'::character varying]::text[]))` |
+| `ck_sections_doc_type` | CHECK | `CHECK (doc_type::text = ANY (ARRAY['EE'::character varying::text, 'UD'::character varying::text, 'NB'::character varying::text, 'PN'::character varying::text]))` |
+| `ck_sections_group` | CHECK | `CHECK (section_group::text = ANY (ARRAY['SUMMARY'::character varying::text, 'DETAIL'::character varying::text]))` |
 | `ck_sections_hepatic_flag` | CHECK | `CHECK (NOT has_hepatic_info AND hepatic_snippet IS NULL OR has_hepatic_info AND hepatic_snippet IS NOT NULL AND btrim(hepatic_snippet) <> ''::text)` |
 | `ck_sections_renal_flag` | CHECK | `CHECK (NOT has_renal_info AND renal_snippet IS NULL OR has_renal_info AND renal_snippet IS NOT NULL AND btrim(renal_snippet) <> ''::text)` |
 | `ck_sections_row_hash` | CHECK | `CHECK (row_hash IS NULL OR row_hash::text ~ '^[0-9a-f]{64}$'::text)` |
@@ -1762,10 +1763,10 @@ flowchart LR
 ### `core.ingr_monograph_summaries`
 
 > **설명:** OpenFDA 성분 모노그래프 국문 구조화 요약 저장 테이블 (src 원천 계층과 분리)
-> **유형:** Table · **컬럼 수:** 6 · **적재 건수:** 0 · **용량:** 16 kB · **PK:** `monograph_key`
+> **유형:** Table · **컬럼 수:** 6 · **적재 건수:** 0 · **용량:** 88 kB
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `monograph_key` | `character varying(255)` | PK | - | - |
 | 2 | `summary_kor` | `jsonb` | NOT NULL | - | - |
 | 3 | `model_name` | `character varying(64)` | NULL | - | - |
@@ -1788,16 +1789,16 @@ flowchart LR
 
 ---
 
-## `gold` 스키마 상세 (32개)
+## `gold` 스키마 상세 (33개)
 
 ### `gold.mv_drug_code_packages`
 
 > **설명:** gold.mv_drug_code_packages
-> **유형:** Materialized View · **컬럼 수:** 20 · **적재 건수:** 312,086 · **용량:** 81 MB · **PK:** -
+> **유형:** Materialized View · **컬럼 수:** 20 · **적재 건수:** 312,086 · **용량:** 81 MB
 > **의존 원천 (`pg_depend`):** `gold.v_hira_dgamt_latest`, `gold.v_hira_std_latest_codes`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
 | 3 | `rep_kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
@@ -1830,11 +1831,11 @@ flowchart LR
 ### `gold.mv_drug_dur_combo`
 
 > **설명:** gold.mv_drug_dur_combo
-> **유형:** Materialized View · **컬럼 수:** 12 · **적재 건수:** 280,827 · **용량:** 113 MB · **PK:** -
+> **유형:** Materialized View · **컬럼 수:** 12 · **적재 건수:** 280,827 · **용량:** 113 MB
 > **의존 원천 (`pg_depend`):** `gold.v_dur_combo_bidirectional`, `src.mfds_drug_main_ingrs`, `src.mfds_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `combo_key` | `character varying(32)` | NULL | - | f50ffa6c93200eba53dd5ee50b4db76c |
@@ -1860,11 +1861,11 @@ flowchart LR
 ### `gold.mv_drug_flags`
 
 > **설명:** gold.mv_drug_flags
-> **유형:** Materialized View · **컬럼 수:** 16 · **적재 건수:** 42,670 · **용량:** 6696 kB · **PK:** -
+> **유형:** Materialized View · **컬럼 수:** 16 · **적재 건수:** 42,670 · **용량:** 10 MB
 > **의존 원천 (`pg_depend`):** `core.drug_disease_links`, `core.drug_ingredients`, `core.drug_monograph_links`, `core.drug_safety_letter_links`, `core.drug_sections`, `gold.mv_drug_dur_combo`, `src.mfds_drug_bundles`, `src.mfds_drug_domestic_patents`, `src.mfds_drug_patents`, `src.mfds_drug_recalls`, `src.mfds_drug_revaluations`, `src.mfds_drugs`, `src.mfds_safety_letters`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `recall_count` | `integer` | NULL | - | 0 |
 | 3 | `has_active_recall` | `boolean` | NULL | - | False |
@@ -1874,7 +1875,7 @@ flowchart LR
 | 7 | `parsed_main_ingr_count` | `integer` | NULL | - | 1 |
 | 8 | `additive_count` | `integer` | NULL | - | 9 |
 | 9 | `dur_combo_count` | `integer` | NULL | - | 6 |
-| 10 | `disease_link_count` | `integer` | NULL | - | 16 |
+| 10 | `disease_link_count` | `integer` | NULL | - | 12 |
 | 11 | `monograph_count` | `integer` | NULL | - | 1 |
 | 12 | `has_monograph` | `boolean` | NULL | - | True |
 | 13 | `bundle_count` | `integer` | NULL | - | 0 |
@@ -1893,11 +1894,11 @@ flowchart LR
 ### `gold.mv_drug_master`
 
 > **설명:** gold.mv_drug_master
-> **유형:** Materialized View · **컬럼 수:** 75 · **적재 건수:** 42,670 · **용량:** 73 MB · **PK:** -
+> **유형:** Materialized View · **컬럼 수:** 75 · **적재 건수:** 42,670 · **용량:** 74 MB
 > **의존 원천 (`pg_depend`):** `gold.v_dur_rules_all`, `gold.v_hira_dgamt_latest`, `gold.v_hira_std_latest_codes`, `src.hira_atc_master`, `src.hira_ingr_master`, `src.mfds_drug_bioeq`, `src.mfds_drug_comp`, `src.mfds_drug_guides`, `src.mfds_drug_idents`, `src.mfds_drug_prmsn_list`, `src.mfds_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `item_eng_name` | `text` | NULL | - | Lipitor Tab. 10mg |
@@ -1972,7 +1973,7 @@ flowchart LR
 | 72 | `has_dur_duration` | `boolean` | NULL | - | False |
 | 73 | `has_dur_efficacy_dup` | `boolean` | NULL | - | True |
 | 74 | `has_dur_split` | `boolean` | NULL | - | False |
-| 75 | `rank_score` | `double precision` | NULL | - | 23.0 |
+| 75 | `rank_score` | `double precision` | NULL | 공공데이터 기반 공정 임상·유통 랭킹 점수 (정상허가·급여·대조약·생동·식별) | 23.0 |
 
 **인덱스 목록**
 
@@ -2003,11 +2004,11 @@ flowchart LR
 ### `gold.mv_dur_ingr_drugs`
 
 > **설명:** gold.mv_dur_ingr_drugs
-> **유형:** Materialized View · **컬럼 수:** 2 · **적재 건수:** 15,674 · **용량:** 2112 kB · **PK:** -
+> **유형:** Materialized View · **컬럼 수:** 2 · **적재 건수:** 15,674 · **용량:** 2112 kB
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_dur_combo`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `dur_ingr_code` | `character varying(20)` | NULL | - | D000455 |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 
@@ -2018,31 +2019,53 @@ flowchart LR
 | `idx_gold_mv_dur_ingr_drugs_pk` | UNIQUE | BTREE | `CREATE UNIQUE INDEX idx_gold_mv_dur_ingr_drugs_pk ON gold.mv_dur_ingr_drugs USING btree (dur_ingr_code, item_seq)` |
 | `idx_gold_mv_dur_ingr_drugs_item` | INDEX | BTREE | `CREATE INDEX idx_gold_mv_dur_ingr_drugs_item ON gold.mv_dur_ingr_drugs USING btree (item_seq, dur_ingr_code)` |
 
+### `gold.v_disease_master`
+
+> **설명:** [보조 뷰] 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용)
+> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** -
+> **의존 원천 (`pg_depend`):** `src.hira_disease_master`
+
+| No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
+| ---: | --- | --- | --- | --- | --- |
+| 1 | `disease_code` | `character varying(20)` | NULL | - | A00 |
+| 2 | `disease_cat3` | `character varying(3)` | NULL | - | A00 |
+| 3 | `disease_kor_name` | `text` | NULL | - | 콜레라 |
+| 4 | `disease_eng_name` | `text` | NULL | - | Cholera |
+| 5 | `synonyms_kor` | `text` | NULL | - | - |
+| 6 | `synonyms_eng` | `text` | NULL | - | - |
+| 7 | `complete_flag` | `character varying(10)` | NULL | - | N |
+| 8 | `main_disease_flag` | `character varying(20)` | NULL | - | - |
+| 9 | `sex_type` | `character varying(20)` | NULL | - | - |
+| 10 | `min_age` | `character varying(20)` | NULL | - | - |
+| 11 | `max_age` | `character varying(20)` | NULL | - | - |
+| 12 | `med_type` | `character varying(30)` | NULL | - | 양·한방 공통 |
+| 13 | `infect_type` | `character varying(30)` | NULL | - | 제2급 |
+
 ### `gold.v_drug_alternatives`
 
 > **설명:** gold.v_drug_alternatives
-> **유형:** View · **컬럼 수:** 20 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 20 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_master`, `src.mfds_drug_bundles`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `source_item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `alt_type` | `text` | NULL | - | SAME_INGR_EXACT |
 | 3 | `match_key` | `character varying` | NULL | - | 111501ATB |
-| 4 | `alt_item_seq` | `character varying(20)` | NULL | - | 201307559 |
-| 5 | `alt_item_name` | `text` | NULL | - | 아토란정10밀리그램(아토르바스타틴칼슘수화물) |
-| 6 | `alt_entp_name` | `text` | NULL | - | 진양제약(주) |
+| 4 | `alt_item_seq` | `character varying(20)` | NULL | - | 201902690 |
+| 5 | `alt_item_name` | `text` | NULL | - | 뉴피토정10밀리그램(아토르바스타틴칼슘수화물) |
+| 6 | `alt_entp_name` | `text` | NULL | - | (주)라이트팜텍 |
 | 7 | `alt_etc_otc_name` | `text` | NULL | - | 전문의약품 |
-| 8 | `alt_edi_code` | `character varying` | NULL | - | 650303020 |
+| 8 | `alt_edi_code` | `character varying` | NULL | - | 690300910 |
 | 9 | `alt_pay_type` | `character varying(20)` | NULL | - | 급여 |
-| 10 | `alt_max_price` | `bigint` | NULL | - | 663 |
+| 10 | `alt_max_price` | `bigint` | NULL | - | 564 |
 | 11 | `alt_ingr_code` | `character varying` | NULL | - | 111501ATB |
 | 12 | `alt_atc_code` | `text` | NULL | - | C10AA05 |
 | 13 | `alt_item_image` | `text` | NULL | - | https://nedrug.mfds.go.kr/pbp/cmn/it… |
 | 14 | `alt_is_bioeq` | `boolean` | NULL | - | True |
 | 15 | `alt_is_comp_drug` | `boolean` | NULL | - | False |
 | 16 | `source_max_price` | `bigint` | NULL | - | 638 |
-| 17 | `price_diff` | `bigint` | NULL | - | 25 |
+| 17 | `price_diff` | `bigint` | NULL | - | -74 |
 | 18 | `alt_hira_ingr_summary` | `text` | NULL | - | atorvastatin calcium (as atorvastati… |
 | 19 | `alt_rank_score` | `double precision` | NULL | - | 21.5 |
 | 20 | `alt_is_same_bundle` | `boolean` | NULL | - | False |
@@ -2050,11 +2073,11 @@ flowchart LR
 ### `gold.v_drug_bundles`
 
 > **설명:** [서빙 뷰] 식약처 묶음의약품(위수탁·동일 제조소 쌍둥이약 클러스터)
-> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_master`, `src.mfds_drug_bundles`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `cluster_trust_seq` | `character varying(20)` | NULL | - | 200909125 |
 | 2 | `member_item_seq` | `character varying(20)` | NULL | - | 200909125 |
 | 3 | `member_role` | `text` | NULL | - | TRUST |
@@ -2076,11 +2099,11 @@ flowchart LR
 ### `gold.v_drug_code_packages`
 
 > **설명:** gold.v_drug_code_packages
-> **유형:** View · **컬럼 수:** 20 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 20 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_code_packages`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
 | 3 | `rep_kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
@@ -2105,11 +2128,11 @@ flowchart LR
 ### `gold.v_drug_detail`
 
 > **설명:** gold.v_drug_detail
-> **유형:** View · **컬럼 수:** 94 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 94 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.v_drug_master`, `gold.v_hira_dgamt_latest`, `src.mfds_drug_bioeq`, `src.mfds_drug_comp`, `src.mfds_drug_prmsn_list`, `src.mfds_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `item_eng_name` | `text` | NULL | - | Lipitor Tab. 10mg |
@@ -2196,7 +2219,7 @@ flowchart LR
 | 84 | `parsed_main_ingr_count` | `integer` | NULL | - | 1 |
 | 85 | `additive_count` | `integer` | NULL | - | 9 |
 | 86 | `dur_combo_count` | `integer` | NULL | - | 6 |
-| 87 | `disease_link_count` | `integer` | NULL | - | 16 |
+| 87 | `disease_link_count` | `integer` | NULL | - | 12 |
 | 88 | `monograph_count` | `integer` | NULL | - | 1 |
 | 89 | `has_monograph` | `boolean` | NULL | - | True |
 | 90 | `bundle_count` | `integer` | NULL | - | 0 |
@@ -2208,19 +2231,19 @@ flowchart LR
 ### `gold.v_drug_diseases`
 
 > **설명:** gold.v_drug_diseases
-> **유형:** View · **컬럼 수:** 11 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 11 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_disease_links`, `src.hira_disease_master`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `disease_code` | `character varying(20)` | NULL | - | E11 |
 | 3 | `disease_cat3` | `character varying(3)` | NULL | - | E11 |
 | 4 | `disease_kor_name` | `text` | NULL | - | 2형 당뇨병 |
 | 5 | `disease_eng_name` | `text` | NULL | - | Type 2 diabetes mellitus |
-| 6 | `matched_term` | `text` | NULL | - | 2형 당뇨병 |
-| 7 | `match_source` | `character varying(10)` | NULL | - | PRIMARY |
-| 8 | `match_score` | `smallint` | NULL | - | 65 |
+| 6 | `matched_term` | `text` | NULL | - | 제2형 당뇨병 |
+| 7 | `match_source` | `character varying(10)` | NULL | - | SYNONYM |
+| 8 | `match_score` | `smallint` | NULL | - | 78 |
 | 9 | `complete_flag` | `character varying(10)` | NULL | - | N |
 | 10 | `main_disease_flag` | `character varying(20)` | NULL | - | - |
 | 11 | `infect_type` | `character varying(30)` | NULL | - | - |
@@ -2228,11 +2251,11 @@ flowchart LR
 ### `gold.v_drug_dur_combo`
 
 > **설명:** gold.v_drug_dur_combo
-> **유형:** View · **컬럼 수:** 12 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 12 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_dur_combo`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `combo_key` | `character varying(32)` | NULL | - | f50ffa6c93200eba53dd5ee50b4db76c |
@@ -2249,11 +2272,11 @@ flowchart LR
 ### `gold.v_drug_dur_combo_drugs`
 
 > **설명:** gold.v_drug_dur_combo_drugs
-> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_dur_combo`, `gold.mv_drug_master`, `gold.mv_dur_ingr_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `source_item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `target_item_seq` | `character varying(20)` | NULL | - | 199000035 |
 | 3 | `target_item_name` | `text` | NULL | - | 안타나졸크림(케토코나졸)(수출용) |
@@ -2275,11 +2298,11 @@ flowchart LR
 ### `gold.v_drug_dur_details`
 
 > **설명:** gold.v_drug_dur_details
-> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.v_dur_rules_all`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | NULL | - | 411409f9c67eae7449591acc606ed540 |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 3 | `dur_type` | `text` | NULL | - | pregnancy |
@@ -2301,11 +2324,11 @@ flowchart LR
 ### `gold.v_drug_easy_guide`
 
 > **설명:** gold.v_drug_easy_guide
-> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_drug_guides`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 197900277 |
 | 2 | `item_name` | `text` | NULL | - | 게보린정(수출명:돌로린정) |
 | 3 | `entp_name` | `text` | NULL | - | 삼진제약(주) |
@@ -2323,11 +2346,11 @@ flowchart LR
 ### `gold.v_drug_ident`
 
 > **설명:** gold.v_drug_ident
-> **유형:** View · **컬럼 수:** 26 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 26 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_drug_idents`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `appearance` | `text` | NULL | - | 흰색의 원형 필름코팅정 |
 | 3 | `image_url` | `text` | NULL | - | https://nedrug.mfds.go.kr/pbp/cmn/it… |
@@ -2358,11 +2381,11 @@ flowchart LR
 ### `gold.v_drug_ingredients`
 
 > **설명:** gold.v_drug_ingredients
-> **유형:** View · **컬럼 수:** 5 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 5 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_ingredients`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `role` | `character varying(10)` | NULL | - | ADDITIVE |
 | 3 | `raw_code` | `character varying(20)` | NULL | - | M040826 |
@@ -2372,11 +2395,11 @@ flowchart LR
 ### `gold.v_drug_main_ingrs`
 
 > **설명:** gold.v_drug_main_ingrs
-> **유형:** View · **컬럼 수:** 10 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 10 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_drug_main_ingrs`, `src.mfds_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `ingr_key` | `character varying(32)` | NULL | - | dc507a102d10a23277b27c92f1e8d894 |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 3 | `total_amount_seq` | `character varying(20)` | NULL | - | 1 |
@@ -2391,11 +2414,11 @@ flowchart LR
 ### `gold.v_drug_master`
 
 > **설명:** gold.v_drug_master
-> **유형:** View · **컬럼 수:** 90 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 90 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `gold.mv_drug_flags`, `gold.mv_drug_master`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `item_name` | `text` | NULL | - | 리피토정10밀리그램(아토르바스타틴칼슘삼수화물) |
 | 3 | `item_eng_name` | `text` | NULL | - | Lipitor Tab. 10mg |
@@ -2478,7 +2501,7 @@ flowchart LR
 | 80 | `parsed_main_ingr_count` | `integer` | NULL | - | 1 |
 | 81 | `additive_count` | `integer` | NULL | - | 9 |
 | 82 | `dur_combo_count` | `integer` | NULL | - | 6 |
-| 83 | `disease_link_count` | `integer` | NULL | - | 16 |
+| 83 | `disease_link_count` | `integer` | NULL | - | 12 |
 | 84 | `monograph_count` | `integer` | NULL | - | 1 |
 | 85 | `has_monograph` | `boolean` | NULL | - | True |
 | 86 | `bundle_count` | `integer` | NULL | - | 0 |
@@ -2490,11 +2513,11 @@ flowchart LR
 ### `gold.v_drug_materials`
 
 > **설명:** gold.v_drug_materials
-> **유형:** View · **컬럼 수:** 8 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 8 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_materials`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `seq_no` | `smallint` | NULL | - | 1 |
 | 3 | `total_qty` | `text` | NULL | - | 1정 (103.00 mg) 중 |
@@ -2507,11 +2530,11 @@ flowchart LR
 ### `gold.v_drug_monographs`
 
 > **설명:** gold.v_drug_monographs
-> **유형:** View · **컬럼 수:** 41 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 41 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_monograph_links`, `core.ingr_monograph_summaries`, `src.ext_ingr_monographs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `display_order` | `smallint` | NULL | - | 1 |
 | 3 | `raw_ingr_norm` | `character varying(255)` | NULL | - | atorvastatin calcium trihydrate |
@@ -2557,29 +2580,29 @@ flowchart LR
 ### `gold.v_drug_organ_dosing`
 
 > **설명:** gold.v_drug_organ_dosing
-> **유형:** View · **컬럼 수:** 9 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 9 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_sections`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `doc_type` | `character varying(10)` | NULL | - | NB |
-| 3 | `section_seq` | `smallint` | NULL | - | 3 |
-| 4 | `section_code` | `character varying(30)` | NULL | - | CAUTION |
-| 5 | `section_title` | `text` | NULL | - | 다음 환자에는 신중히 투여할 것. |
+| 3 | `section_seq` | `smallint` | NULL | - | 8 |
+| 4 | `section_code` | `character varying(30)` | NULL | - | OVERDOSE |
+| 5 | `section_title` | `text` | NULL | - | 과량투여시의 처치 |
 | 6 | `has_renal_info` | `boolean` | NULL | - | True |
-| 7 | `renal_snippet` | `text` | NULL | - | (1) 신기능 손상 또는 신장애 병력이 있는 환자 |
-| 8 | `has_hepatic_info` | `boolean` | NULL | - | True |
-| 9 | `hepatic_snippet` | `text` | NULL | - | 1) 알코올 중독자 또는 간질환의 병력이 있는 환자(‘ 4. 이상… |
+| 7 | `renal_snippet` | `text` | NULL | - | 아토르바스타틴 과량복용에 적용할 수 있는 특별한 처치방법은 없다.… |
+| 8 | `has_hepatic_info` | `boolean` | NULL | - | False |
+| 9 | `hepatic_snippet` | `text` | NULL | - | - |
 
 ### `gold.v_drug_patents`
 
 > **설명:** [서빙 뷰] 품목별 식약처 등재특허 · 국내 특허현황 및 존속만료일 통합
-> **유형:** View · **컬럼 수:** 12 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 12 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_drug_domestic_patents`, `src.mfds_drug_patents`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `record_key` | `character varying` | NULL | - | ab1618b45e843f9340ee503b6134e1d3 |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 200907580 |
 | 3 | `patent_no` | `character varying` | NULL | - | 10-0328769 |
@@ -2596,11 +2619,11 @@ flowchart LR
 ### `gold.v_drug_price_history`
 
 > **설명:** gold.v_drug_price_history
-> **유형:** View · **컬럼 수:** 15 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 15 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.hira_dgamt`, `src.hira_std_code_master`, `src.mfds_drugs`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `edi_code` | `character varying(9)` | NULL | - | 648900250 |
 | 3 | `apply_start_date` | `date` | NULL | - | 2023-07-01 |
@@ -2620,11 +2643,11 @@ flowchart LR
 ### `gold.v_drug_recalls`
 
 > **설명:** gold.v_drug_recalls
-> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_drug_recalls`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `recall_key` | `character varying(32)` | NULL | - | 4b549ca94a08316952f47adad708cccf |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 202600912 |
 | 3 | `item_name` | `text` | NULL | - | 제로가드덴탈형황사방역마스크(KF94)(대형,소형)(흰색,검정색) |
@@ -2642,11 +2665,11 @@ flowchart LR
 ### `gold.v_drug_revaluations`
 
 > **설명:** [서빙 뷰] 품목별 식약처 의약품 재평가(문헌·생동·임상) 결과 이력
-> **유형:** View · **컬럼 수:** 9 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 9 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_drug_revaluations`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `reval_key` | `character varying(32)` | NULL | - | 6b3bbd639f333645facb54ca9c78dc54 |
 | 2 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 3 | `reeval_year` | `smallint` | NULL | - | 2011 |
@@ -2660,11 +2683,11 @@ flowchart LR
 ### `gold.v_drug_safety_letters`
 
 > **설명:** [서빙 뷰] 품목별 연관 식약처 의약품 안전성 서한·속보
-> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 13 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_safety_letter_links`, `src.mfds_safety_letters`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 197900277 |
 | 2 | `matched_term` | `text` | NULL | - | 아세트아미노펜 |
 | 3 | `match_type` | `character varying(20)` | NULL | - | INGREDIENT |
@@ -2682,30 +2705,30 @@ flowchart LR
 ### `gold.v_drug_sections`
 
 > **설명:** gold.v_drug_sections
-> **유형:** View · **컬럼 수:** 10 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 10 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `core.drug_sections`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
 | 2 | `doc_type` | `character varying(10)` | NULL | - | NB |
-| 3 | `section_seq` | `smallint` | NULL | - | 3 |
-| 4 | `section_code` | `character varying(30)` | NULL | - | CAUTION |
+| 3 | `section_seq` | `smallint` | NULL | - | 9 |
+| 4 | `section_code` | `character varying(30)` | NULL | - | STORAGE |
 | 5 | `section_group` | `character varying(10)` | NULL | - | DETAIL |
-| 6 | `section_title` | `text` | NULL | - | 다음 환자에는 신중히 투여할 것. |
-| 7 | `content` | `text` | NULL | - | 1) 알코올 중독자 또는 간질환의 병력이 있는 환자(‘ 4. 이상… |
+| 6 | `section_title` | `text` | NULL | - | 보관 및 취급상의 주의사항 |
+| 7 | `content` | `text` | NULL | - | 1) 어린이의 손이 닿지 않는 곳에 보관한다. 2) 의약품을 원래… |
 | 8 | `content_html` | `text` | NULL | - | - |
-| 9 | `has_renal_info` | `boolean` | NULL | - | True |
-| 10 | `has_hepatic_info` | `boolean` | NULL | - | True |
+| 9 | `has_renal_info` | `boolean` | NULL | - | False |
+| 10 | `has_hepatic_info` | `boolean` | NULL | - | False |
 
 ### `gold.v_dur_combo_bidirectional`
 
 > **설명:** gold.v_dur_combo_bidirectional
-> **유형:** View · **컬럼 수:** 18 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 18 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_dur_ingr_combo`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `combo_key` | `character varying(32)` | NULL | - | bafbbc1d1132675cd5b4e8d8845f145c |
 | 2 | `base_ingr_code` | `character varying(20)` | NULL | - | D000003 |
 | 3 | `base_ingr_kor_name` | `text` | NULL | - | 넬피나비어 |
@@ -2728,11 +2751,11 @@ flowchart LR
 ### `gold.v_dur_rules_all`
 
 > **설명:** gold.v_dur_rules_all
-> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 17 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_dur_age`, `src.mfds_dur_dosage`, `src.mfds_dur_duration`, `src.mfds_dur_efficacy_dup`, `src.mfds_dur_elderly`, `src.mfds_dur_pregnancy`, `src.mfds_dur_split`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `rule_key` | `character varying(32)` | NULL | - | 411409f9c67eae7449591acc606ed540 |
 | 2 | `dur_type` | `text` | NULL | - | pregnancy |
 | 3 | `item_seq` | `character varying(20)` | NULL | - | 200410090 |
@@ -2754,11 +2777,11 @@ flowchart LR
 ### `gold.v_hira_dgamt_latest`
 
 > **설명:** gold.v_hira_dgamt_latest
-> **유형:** View · **컬럼 수:** 19 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 19 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.hira_dgamt`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `edi_code` | `character varying(9)` | NULL | - | 050100010 |
 | 2 | `apply_start_date` | `date` | NULL | - | 2026-01-01 |
 | 3 | `item_name` | `text` | NULL | - | 아셀렉스캡슐2밀리그램(폴마콕시브)_(2mg/1캡슐) |
@@ -2782,11 +2805,11 @@ flowchart LR
 ### `gold.v_hira_std_latest_codes`
 
 > **설명:** [보조 뷰] 심평원 약가마스터 의약품표준코드(kd_barcode) 활성 스냅샷
-> **유형:** View · **컬럼 수:** 21 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 21 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.hira_std_code_master`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
 | 2 | `rep_kd_barcode` | `character varying(13)` | NULL | - | 8800734003405 |
 | 3 | `edi_code` | `character varying(9)` | NULL | - | 073400340 |
@@ -2812,11 +2835,11 @@ flowchart LR
 ### `gold.v_safety_letters`
 
 > **설명:** [서빙 뷰] 식약처 의약품 안전성 서한·속보 전체 목록
-> **유형:** View · **컬럼 수:** 12 · **적재 건수:** - · **용량:** - · **PK:** -
+> **유형:** View · **컬럼 수:** 12 · **적재 건수:** - · **용량:** -
 > **의존 원천 (`pg_depend`):** `src.mfds_safety_letters`
 
 | No | 컬럼명 | 타입 | 제약 | 한글 설명 | 샘플 데이터 |
-| --- | --- | --- | --- | --- | --- |
+| ---: | --- | --- | --- | --- | --- |
 | 1 | `letter_no` | `character varying(30)` | NULL | - | 517 |
 | 2 | `title` | `text` | NULL | - | 의약품 안전성 서한 배포 알림 |
 | 3 | `notice_no` | `character varying(60)` | NULL | - | - |

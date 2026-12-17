@@ -77,7 +77,15 @@ def search_drugs(
         bool | None, Query(description="활성 회수·판매중지 여부")
     ] = None,
     atc_lvl4: Annotated[
-        str | None, Query(max_length=10, description="ATC 4단계 분류코드")
+        str | None,
+        Query(max_length=10, description="ATC 분류코드 (1~5단계 코드 또는 접두사)"),
+    ] = None,
+    ingr_code: Annotated[
+        str | None,
+        Query(
+            max_length=20,
+            description="심평원 주성분코드(9자리·4자리) 또는 식약처 원료코드(M코드)",
+        ),
     ] = None,
     is_bioeq: Annotated[
         bool | None, Query(description="생물학적동등성 인정 여부")
@@ -119,6 +127,7 @@ def search_drugs(
         has_dur_pregnancy=has_dur_pregnancy,
         has_active_recall=has_active_recall,
         atc_lvl4=atc_lvl4,
+        ingr_code=ingr_code,
         is_bioeq=is_bioeq,
         is_narcotic=is_narcotic,
         is_rare_drug=is_rare_drug,
