@@ -130,6 +130,22 @@ export function App() {
             }
           />
           <Route
+            path="supply-shortages"
+            element={
+              <LazyPage>
+                <RecallsPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="admin-dispositions"
+            element={
+              <LazyPage>
+                <RecallsPage />
+              </LazyPage>
+            }
+          />
+          <Route
             path="safety-letters"
             element={
               <LazyPage>

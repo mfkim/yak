@@ -16,6 +16,8 @@ _MASTER_CARD_COLS = (
     "m.has_renal_info, m.has_hepatic_info, m.has_monograph, "
     "m.dur_rule_count, m.dur_combo_count, "
     "m.bundle_count, m.patent_count, m.reval_count, m.safety_letter_count, "
+    "m.supply_shortage_count, m.has_recent_supply_shortage, m.is_supply_report_target, "
+    "m.admin_disposition_count, m.has_active_admin_disposition, "
     "EXISTS ("
     "SELECT 1 FROM gold.v_drug_code_packages cp "
     "WHERE cp.item_seq = m.item_seq AND cp.is_safety_otc"
@@ -47,7 +49,10 @@ _DETAIL_COLS = (
     "d.has_renal_info, d.has_hepatic_info, d.parsed_main_ingr_count, "
     "d.additive_count, d.dur_combo_count, d.disease_link_count, "
     "d.monograph_count, d.has_monograph, "
-    "d.bundle_count, d.patent_count, d.reval_count, d.safety_letter_count, d.rank_score"
+    "d.bundle_count, d.patent_count, d.reval_count, d.safety_letter_count, "
+    "d.supply_shortage_count, d.has_recent_supply_shortage, d.latest_supply_shortage_date, "
+    "d.is_supply_report_target, d.supply_report_year, "
+    "d.admin_disposition_count, d.has_active_admin_disposition, d.rank_score"
 )
 
 _ETC_OTC_ALIASES = {
@@ -189,6 +194,8 @@ def search_drugs(
     has_bundle: bool | None = None,
     has_patent: bool | None = None,
     has_safety_letter: bool | None = None,
+    has_supply_shortage: bool | None = None,
+    is_supply_report_target: bool | None = None,
     sort: str,
     page: int,
     size: int,
@@ -339,6 +346,14 @@ def search_drugs(
             if has_safety_letter
             else "m.safety_letter_count = 0"
         )
+
+    if has_supply_shortage is not None:
+        base_clauses.append("m.has_recent_supply_shortage = :has_supply_shortage")
+        params["has_supply_shortage"] = has_supply_shortage
+
+    if is_supply_report_target is not None:
+        base_clauses.append("m.is_supply_report_target = :is_supply_report_target")
+        params["is_supply_report_target"] = is_supply_report_target
 
     facet_where = ("WHERE " + " AND ".join(base_clauses)) if base_clauses else ""
 

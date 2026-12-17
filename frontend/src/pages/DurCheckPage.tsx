@@ -469,16 +469,42 @@ export function DurCheckPage() {
                     key={`${ind.item_seq}-${ind.dur_type}-${idx}`}
                     className="p-3.5 text-xs"
                   >
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant={
                           ind.dur_type === "pregnancy" || ind.dur_type === "age"
                             ? "rose"
                             : "amber"
                         }
+                        emphasis={
+                          ind.dur_type === "pregnancy" || ind.dur_type === "age"
+                            ? "solid"
+                            : "soft"
+                        }
                       >
                         {ind.type_name ?? ind.dur_type}
                       </Badge>
+                      {ind.preg_grade && (
+                        <Badge
+                          variant="rose"
+                          emphasis={
+                            ind.preg_grade.startsWith("1") ? "solid" : "soft"
+                          }
+                        >
+                          임부 {ind.preg_grade}
+                        </Badge>
+                      )}
+                      {ind.age_base && (
+                        <Badge variant="rose">{ind.age_base}</Badge>
+                      )}
+                      {ind.max_qty && (
+                        <Badge variant="amber">1일 최대 {ind.max_qty}</Badge>
+                      )}
+                      {ind.max_dosage_term && (
+                        <Badge variant="amber">
+                          최대 {ind.max_dosage_term}
+                        </Badge>
+                      )}
                       <Link
                         to={`/drugs/${ind.item_seq}`}
                         className="font-bold text-slate-900 hover:text-brand-700 hover:underline"

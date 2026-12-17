@@ -237,6 +237,10 @@ def check_multi_drug_dur(
                     dur_type=dtype,
                     type_name=r.get("type_name"),
                     ingr_name=r.get("ingr_name"),
+                    preg_grade=r.get("preg_grade"),
+                    max_qty=r.get("max_qty"),
+                    max_dosage_term=r.get("max_dosage_term"),
+                    age_base=r.get("age_base"),
                     prohibit_content=r.get("prohibit_content"),
                     remark=r.get("remark"),
                 )

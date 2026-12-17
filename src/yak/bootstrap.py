@@ -20,6 +20,7 @@ BASE_DDL_FILES: tuple[str, ...] = (
     "sql/03b_src_hira_std_codes.sql",
     "sql/04_src_external.sql",
     "sql/04b_src_mfds_ext.sql",
+    "sql/04c_src_supply_dur_admin.sql",
     "sql/05_core_derived.sql",
 )
 GOLD_DDL_FILE = "sql/06_gold_serving.sql"

@@ -61,6 +61,11 @@ class DrugSearchItem(BaseModel):
     patent_count: int = 0
     reval_count: int = 0
     safety_letter_count: int = 0
+    supply_shortage_count: int = 0
+    has_recent_supply_shortage: bool = False
+    is_supply_report_target: bool = False
+    admin_disposition_count: int = 0
+    has_active_admin_disposition: bool = False
 
 
 class DrugSearchResponse(BaseModel):
@@ -136,6 +141,12 @@ class DrugSpecialFlags(BaseModel):
     reexam_period: str | None = None
     data_protect_start_date: date | None = None
     data_protect_end_date: date | None = None
+    is_supply_report_target: bool = Field(
+        False, description="생산·수입·공급중단 보고대상 의약품 여부"
+    )
+    supply_report_year: int | None = Field(
+        None, description="공급중단 보고대상 최근 공고연도"
+    )
 
 
 class DrugSafetyBrief(BaseModel):
@@ -143,6 +154,11 @@ class DrugSafetyBrief(BaseModel):
     recall_count: int = 0
     latest_recall_date: date | None = None
     safety_letter_count: int = 0
+    supply_shortage_count: int = 0
+    has_recent_supply_shortage: bool = False
+    latest_supply_shortage_date: date | None = None
+    admin_disposition_count: int = 0
+    has_active_admin_disposition: bool = False
     dur_rule_count: int = 0
     dur_combo_count: int = 0
     dur_type_codes: list[str] = Field(default_factory=list)
@@ -167,6 +183,8 @@ class DrugTabCounts(BaseModel):
     patent_count: int = 0
     reval_count: int = 0
     safety_letter_count: int = 0
+    supply_shortage_count: int = 0
+    admin_disposition_count: int = 0
 
 
 class DrugDetailResponse(BaseModel):
@@ -262,6 +280,11 @@ class DrugCompareItem(BaseModel):
     latest_patent_end_date: date | None = None
     reval_count: int = 0
     safety_letter_count: int = 0
+    supply_shortage_count: int = 0
+    has_recent_supply_shortage: bool = False
+    is_supply_report_target: bool = False
+    admin_disposition_count: int = 0
+    has_active_admin_disposition: bool = False
     special_flags: DrugSpecialFlags
     safety_brief: DrugSafetyBrief
 

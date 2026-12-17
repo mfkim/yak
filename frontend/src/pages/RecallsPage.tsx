@@ -8,9 +8,11 @@ import {
 } from "react-router-dom";
 import {
   AlertOctagon,
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
   FileDown,
+  Gavel,
   Megaphone,
   Search,
 } from "lucide-react";
@@ -25,31 +27,45 @@ import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
-import { formatDate, formatNumber } from "@/lib/format";
+import { formatDate, formatNumber, formatPrice } from "@/lib/format";
 
-type SafetyCenterTab = "recalls" | "safety-letters";
+type SafetyCenterTab =
+  | "recalls"
+  | "supply-shortages"
+  | "admin-dispositions"
+  | "safety-letters";
 
 function parsePage(raw: string | null): number {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 1 ? n : 1;
 }
 
+function resolveTab(pathname: string, tabParam: string | null): SafetyCenterTab {
+  if (pathname === "/supply-shortages" || tabParam === "supply-shortages") {
+    return "supply-shortages";
+  }
+  if (pathname === "/admin-dispositions" || tabParam === "admin-dispositions") {
+    return "admin-dispositions";
+  }
+  if (pathname === "/safety-letters" || tabParam === "safety-letters") {
+    return "safety-letters";
+  }
+  return "recalls";
+}
+
 export function RecallsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [expandedLetters, setExpandedLetters] = useState<Record<string, boolean>>(
-    {},
-  );
+  const [expandedLetters, setExpandedLetters] = useState<
+    Record<string, boolean>
+  >({});
 
-  const activeTab: SafetyCenterTab =
-    location.pathname === "/safety-letters" ||
-    searchParams.get("tab") === "safety-letters"
-      ? "safety-letters"
-      : "recalls";
+  const activeTab = resolveTab(location.pathname, searchParams.get("tab"));
 
   const q = searchParams.get("q") ?? "";
   const activeOnly = searchParams.get("active_only") !== "0";
+  const drugsOnly = searchParams.get("drugs_only") !== "0";
   const page = parsePage(searchParams.get("page"));
   const debouncedQ = useDebounce(q.trim(), 250);
 
@@ -57,6 +73,21 @@ export function RecallsPage() {
     active_only: activeOnly,
     q: debouncedQ || undefined,
     page: activeTab === "recalls" ? page : 1,
+    size: 20,
+  };
+
+  const shortageParams = {
+    recent_only: activeOnly,
+    q: debouncedQ || undefined,
+    page: activeTab === "supply-shortages" ? page : 1,
+    size: 20,
+  };
+
+  const adminDispParams = {
+    active_only: activeOnly,
+    drugs_only: drugsOnly,
+    q: debouncedQ || undefined,
+    page: activeTab === "admin-dispositions" ? page : 1,
     size: 20,
   };
 
@@ -78,6 +109,30 @@ export function RecallsPage() {
       ),
   });
 
+  const shortagesQuery = useQuery({
+    queryKey: queryKeys.supplyShortages.list(shortageParams),
+    enabled: activeTab === "supply-shortages",
+    placeholderData: (prev) => prev,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/supply-shortages", {
+          params: { query: shortageParams },
+        }),
+      ),
+  });
+
+  const adminDispsQuery = useQuery({
+    queryKey: queryKeys.adminDispositions.list(adminDispParams),
+    enabled: activeTab === "admin-dispositions",
+    placeholderData: (prev) => prev,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/admin-dispositions", {
+          params: { query: adminDispParams },
+        }),
+      ),
+  });
+
   const safetyLettersQuery = useQuery({
     queryKey: queryKeys.safetyLetters.list(letterParams),
     enabled: activeTab === "safety-letters",
@@ -90,7 +145,7 @@ export function RecallsPage() {
       ),
   });
 
-  // 비활성 탭의 전체 건수 배지용 경량 조회 (캐시 공유)
+  // 상단 탭 배지용 경량 카운트 쿼리
   const recallTotalQuery = useQuery({
     queryKey: queryKeys.recalls.list({ active_only: true, page: 1, size: 1 }),
     staleTime: 5 * 60_000,
@@ -98,6 +153,39 @@ export function RecallsPage() {
       unwrapApi(
         await apiClient.GET("/api/v1/recalls", {
           params: { query: { active_only: true, page: 1, size: 1 } },
+        }),
+      ),
+  });
+
+  const shortageTotalQuery = useQuery({
+    queryKey: queryKeys.supplyShortages.list({
+      recent_only: true,
+      page: 1,
+      size: 1,
+    }),
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/supply-shortages", {
+          params: { query: { recent_only: true, page: 1, size: 1 } },
+        }),
+      ),
+  });
+
+  const adminDispTotalQuery = useQuery({
+    queryKey: queryKeys.adminDispositions.list({
+      active_only: true,
+      drugs_only: true,
+      page: 1,
+      size: 1,
+    }),
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/admin-dispositions", {
+          params: {
+            query: { active_only: true, drugs_only: true, page: 1, size: 1 },
+          },
         }),
       ),
   });
@@ -117,7 +205,13 @@ export function RecallsPage() {
     if (nextTab === activeTab) {
       return;
     }
-    navigate(nextTab === "safety-letters" ? "/safety-letters" : "/recalls");
+    const routeMap: Record<SafetyCenterTab, string> = {
+      recalls: "/recalls",
+      "supply-shortages": "/supply-shortages",
+      "admin-dispositions": "/admin-dispositions",
+      "safety-letters": "/safety-letters",
+    };
+    navigate(routeMap[nextTab]);
   }
 
   function update(updates: Record<string, string | null>, resetPage = true) {
@@ -140,48 +234,64 @@ export function RecallsPage() {
     setExpandedLetters((prev) => ({ ...prev, [letterNo]: !prev[letterNo] }));
   }
 
+  const headerMeta: Record<
+    SafetyCenterTab,
+    { title: string; desc: string; placeholder: string }
+  > = {
+    recalls: {
+      title: "회수 · 판매중지 의약품",
+      desc: "품목명, 업체명, 회수사유 또는 제조번호(Lot)로 위해의약품 회수 명령을 조회합니다.",
+      placeholder: "품목명 · 업체명 · 회수사유 · 제조번호 검색",
+    },
+    "supply-shortages": {
+      title: "식약처 공급부족 보고 의약품",
+      desc: "제약사·수입사가 식약처에 보고한 의약품 공급부족 내역과 동일제조 묶음 대체 가능 여부를 확인합니다.",
+      placeholder: "품목명 · 업체명 · 품목코드 · 표준코드 검색",
+    },
+    "admin-dispositions": {
+      title: "식약처 의약품 행정처분",
+      desc: "약사법 및 GMP 위반 등에 따른 식약처 행정처분 확정 내역과 대상 품목을 조회합니다.",
+      placeholder: "업체명 · 품목명 · 처분내용 · 위반법령 검색",
+    },
+    "safety-letters": {
+      title: "의약품 안전성 서한 · 속보",
+      desc: "식약처가 발령한 긴급 의약품 안전성 서한·속보 원문과 의료인·환자 조치사항을 확인합니다.",
+      placeholder: "제목 · 성분명 · 요약 · 본문 키워드 검색",
+    },
+  };
+
   const recallItems = recallsQuery.data?.data ?? [];
   const recallPagination = recallsQuery.data?.pagination;
+
+  const shortageItems = shortagesQuery.data?.data ?? [];
+  const shortagePagination = shortagesQuery.data?.pagination;
+
+  const adminDispItems = adminDispsQuery.data?.data ?? [];
+  const adminDispPagination = adminDispsQuery.data?.pagination;
 
   const letterItems = safetyLettersQuery.data?.data ?? [];
   const letterPagination = safetyLettersQuery.data?.pagination;
 
-  const activeRecallBadgeCount = recallTotalQuery.data?.pagination.total;
-  const totalLetterBadgeCount = letterTotalQuery.data?.pagination.total;
-
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <div>
-        <span
-          className={cn(
-            "inline-flex items-center gap-1.5 text-xs font-bold",
-            activeTab === "recalls" ? "text-rose-600" : "text-amber-600",
-          )}
-        >
-          {activeTab === "recalls" ? (
-            <AlertOctagon className="h-4 w-4" />
-          ) : (
-            <Megaphone className="h-4 w-4" />
-          )}
-          식약처 의약품 안전센터
+        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-rose-600">
+          <AlertOctagon className="h-4 w-4" />
+          식약처 의약품 안전 · 수급 센터
         </span>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
-          {activeTab === "recalls"
-            ? "회수 · 판매중지 의약품"
-            : "의약품 안전성 서한 · 속보"}
+          {headerMeta[activeTab].title}
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          {activeTab === "recalls"
-            ? "품목명, 업체명, 회수사유 또는 제조번호(Lot)로 위해의약품 회수 명령 이력을 조회합니다."
-            : "식약처가 발령한 긴급 의약품 안전성 서한·속보 원문과 의료인·환자 조치사항을 확인합니다."}
+          {headerMeta[activeTab].desc}
         </p>
       </div>
 
-      {/* 상단 도메인 전환 탭 */}
+      {/* 상단 4탭 전환 바 */}
       <div
         role="tablist"
-        aria-label="의약품 안전 정보 구분"
-        className="flex items-center gap-6 border-b border-line"
+        aria-label="의약품 안전 및 수급 정보 구분"
+        className="flex items-center gap-5 overflow-x-auto border-b border-line"
       >
         <button
           type="button"
@@ -189,17 +299,68 @@ export function RecallsPage() {
           aria-selected={activeTab === "recalls"}
           onClick={() => switchTab("recalls")}
           className={cn(
-            "relative -mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-bold transition",
+            "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm font-bold transition",
             activeTab === "recalls"
               ? "border-rose-600 text-rose-700"
               : "border-transparent text-slate-500 hover:text-slate-800",
           )}
         >
           <AlertOctagon className="h-4 w-4" />
-          <span>회수 · 판매중지</span>
-          {activeRecallBadgeCount !== undefined && (
-            <Badge variant={activeTab === "recalls" ? "rose" : "slate"}>
-              활성 {formatNumber(activeRecallBadgeCount)}
+          <span>회수·판매중지</span>
+          {recallTotalQuery.data !== undefined && (
+            <Badge
+              variant={activeTab === "recalls" ? "rose" : "slate"}
+              emphasis={activeTab === "recalls" ? "solid" : "soft"}
+            >
+              {formatNumber(recallTotalQuery.data.pagination.total)}
+            </Badge>
+          )}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "supply-shortages"}
+          onClick={() => switchTab("supply-shortages")}
+          className={cn(
+            "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm font-bold transition",
+            activeTab === "supply-shortages"
+              ? "border-amber-600 text-amber-800"
+              : "border-transparent text-slate-500 hover:text-slate-800",
+          )}
+        >
+          <AlertTriangle className="h-4 w-4" />
+          <span>공급부족 보고</span>
+          {shortageTotalQuery.data !== undefined && (
+            <Badge
+              variant={activeTab === "supply-shortages" ? "amber" : "slate"}
+              emphasis={activeTab === "supply-shortages" ? "solid" : "soft"}
+            >
+              최근 {formatNumber(shortageTotalQuery.data.pagination.total)}
+            </Badge>
+          )}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "admin-dispositions"}
+          onClick={() => switchTab("admin-dispositions")}
+          className={cn(
+            "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm font-bold transition",
+            activeTab === "admin-dispositions"
+              ? "border-rose-600 text-rose-700"
+              : "border-transparent text-slate-500 hover:text-slate-800",
+          )}
+        >
+          <Gavel className="h-4 w-4" />
+          <span>행정처분</span>
+          {adminDispTotalQuery.data !== undefined && (
+            <Badge
+              variant={activeTab === "admin-dispositions" ? "rose" : "slate"}
+              emphasis={activeTab === "admin-dispositions" ? "solid" : "soft"}
+            >
+              {formatNumber(adminDispTotalQuery.data.pagination.total)}
             </Badge>
           )}
         </button>
@@ -210,17 +371,20 @@ export function RecallsPage() {
           aria-selected={activeTab === "safety-letters"}
           onClick={() => switchTab("safety-letters")}
           className={cn(
-            "relative -mb-px inline-flex items-center gap-2 border-b-2 pb-3 text-sm font-bold transition",
+            "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-3 text-sm font-bold transition",
             activeTab === "safety-letters"
               ? "border-amber-600 text-amber-800"
               : "border-transparent text-slate-500 hover:text-slate-800",
           )}
         >
           <Megaphone className="h-4 w-4" />
-          <span>안전성 서한 · 속보</span>
-          {totalLetterBadgeCount !== undefined && (
-            <Badge variant={activeTab === "safety-letters" ? "amber" : "slate"}>
-              {formatNumber(totalLetterBadgeCount)}
+          <span>안전성 서한</span>
+          {letterTotalQuery.data !== undefined && (
+            <Badge
+              variant={activeTab === "safety-letters" ? "amber" : "slate"}
+              emphasis={activeTab === "safety-letters" ? "solid" : "soft"}
+            >
+              {formatNumber(letterTotalQuery.data.pagination.total)}
             </Badge>
           )}
         </button>
@@ -228,8 +392,8 @@ export function RecallsPage() {
 
       {/* 필터 & 검색 바 */}
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {activeTab === "recalls" ? (
-          <div className="flex items-center gap-1.5">
+        {activeTab === "recalls" && (
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => update({ active_only: null })}
@@ -255,31 +419,99 @@ export function RecallsPage() {
               전체 이력
             </button>
           </div>
-        ) : (
+        )}
+
+        {activeTab === "supply-shortages" && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => update({ active_only: null })}
+              className={cn(
+                "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                activeOnly
+                  ? "border-amber-600 bg-amber-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+              )}
+            >
+              최근 1년 보고만
+            </button>
+            <button
+              type="button"
+              onClick={() => update({ active_only: "0" })}
+              className={cn(
+                "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                !activeOnly
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+              )}
+            >
+              전체 누적 이력
+            </button>
+          </div>
+        )}
+
+        {activeTab === "admin-dispositions" && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => update({ active_only: null })}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                activeOnly
+                  ? "border-rose-600 bg-rose-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+              )}
+            >
+              공개 진행 중
+            </button>
+            <button
+              type="button"
+              onClick={() => update({ active_only: "0" })}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                !activeOnly
+                  ? "border-brand-600 bg-brand-600 text-white"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+              )}
+            >
+              전체 처분
+            </button>
+            <button
+              type="button"
+              onClick={() => update({ drugs_only: drugsOnly ? "0" : null })}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                drugsOnly
+                  ? "border-brand-500 bg-brand-50 text-brand-700"
+                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
+              )}
+            >
+              허가 의약품만
+            </button>
+          </div>
+        )}
+
+        {activeTab === "safety-letters" && (
           <p className="text-xs font-medium text-slate-500">
             성분명·제품명·부작용 키워드로 발령 서한을 검색하고 원문 첨부파일을 내려받을 수 있습니다.
           </p>
         )}
 
-        <div className="relative w-full sm:w-84">
+        <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <ImeInput
             type="search"
             value={q}
             onValueChange={(value) => update({ q: value || null })}
-            placeholder={
-              activeTab === "recalls"
-                ? "품목명 · 업체명 · 회수사유 · 제조번호 검색"
-                : "제목 · 성분명 · 요약 · 본문 키워드 검색"
-            }
+            placeholder={headerMeta[activeTab].placeholder}
             className="h-9 w-full rounded-xl border border-slate-200 bg-surface-card pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
           />
         </div>
       </Card>
 
-      {/* 탭별 본문 목록 */}
-      {activeTab === "recalls" ? (
-        recallsQuery.isError ? (
+      {/* 1. 회수·판매중지 목록 */}
+      {activeTab === "recalls" &&
+        (recallsQuery.isError ? (
           <ErrorBanner
             error={recallsQuery.error}
             onRetry={() => void recallsQuery.refetch()}
@@ -312,8 +544,11 @@ export function RecallsPage() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={rec.is_active ? "rose" : "slate"}>
-                      {rec.is_active ? "진행 중(활성)" : "공개 종료"}
+                    <Badge
+                      variant={rec.is_active ? "rose" : "slate"}
+                      emphasis={rec.is_active ? "solid" : "soft"}
+                    >
+                      {rec.is_active ? "진행 중" : "종료"}
                     </Badge>
                     {rec.item_seq ? (
                       <Link
@@ -376,159 +611,386 @@ export function RecallsPage() {
               />
             )}
           </div>
-        )
-      ) : safetyLettersQuery.isError ? (
-        <ErrorBanner
-          error={safetyLettersQuery.error}
-          onRetry={() => void safetyLettersQuery.refetch()}
-        />
-      ) : safetyLettersQuery.isPending ? (
-        <div className="space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
-          ))}
-        </div>
-      ) : letterItems.length === 0 ? (
-        <EmptyState
-          icon={<Megaphone className="h-6 w-6 text-amber-600" />}
-          title="조건에 일치하는 의약품 안전성 서한·속보가 없습니다"
-          description="다른 성분명이나 키워드로 다시 검색해 보세요."
-        />
-      ) : (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold text-slate-500">
-            총{" "}
-            <strong className="text-slate-900">
-              {formatNumber(letterPagination?.total)}
-            </strong>
-            건
-          </p>
+        ))}
 
-          {letterItems.map((sl) => {
-            const isExpanded = Boolean(expandedLetters[sl.letter_no]);
-            const hasMoreDetail = Boolean(
-              (sl.content && sl.content !== sl.summary) || sl.action_detail,
-            );
-            const previewText = sl.summary ?? sl.content;
+      {/* 2. 공급부족 보고 목록 */}
+      {activeTab === "supply-shortages" &&
+        (shortagesQuery.isError ? (
+          <ErrorBanner
+            error={shortagesQuery.error}
+            onRetry={() => void shortagesQuery.refetch()}
+          />
+        ) : shortagesQuery.isPending ? (
+          <div className="space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-24 rounded-2xl" />
+            ))}
+          </div>
+        ) : shortageItems.length === 0 ? (
+          <EmptyState title="조건에 해당하는 식약처 공급부족 보고 이력이 없습니다" />
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-slate-500">
+              총{" "}
+              <strong className="text-slate-900">
+                {formatNumber(shortagePagination?.total)}
+              </strong>
+              건
+            </p>
 
-            return (
+            {shortageItems.map((sh) => (
               <Card
-                key={sl.letter_no}
-                className="space-y-3 border-amber-200/80 bg-amber-50/15"
+                key={sh.shortage_key}
+                className={cn(
+                  "space-y-2",
+                  sh.is_recent && "border-amber-200 bg-amber-50/20",
+                )}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant="amber">
-                        {sl.div_name ?? "안전성서한"}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      variant={sh.is_recent ? "amber" : "slate"}
+                      emphasis={sh.is_recent ? "solid" : "soft"}
+                    >
+                      {sh.is_recent ? "최근 1년 보고" : "과거 이력"}
+                    </Badge>
+                    {sh.etc_otc_name && (
+                      <Badge
+                        variant={
+                          sh.etc_otc_name === "전문의약품" ? "blue" : "sky"
+                        }
+                      >
+                        {sh.etc_otc_name === "전문의약품" ? "전문" : "일반"}
                       </Badge>
-                      {sl.notice_no && (
-                        <Badge variant="slate">{sl.notice_no}</Badge>
-                      )}
-                      {sl.dept_name && (
-                        <span className="text-xs text-slate-500">
-                          {sl.dept_name}
-                        </span>
-                      )}
-                    </div>
-                    <h2 className="text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
-                      {sl.title}
-                    </h2>
+                    )}
+                    {sh.has_drug_detail && sh.item_seq ? (
+                      <Link
+                        to={`/drugs/${sh.item_seq}`}
+                        className="text-sm font-extrabold text-slate-900 hover:text-brand-700 hover:underline"
+                      >
+                        {sh.item_name ?? sh.item_seq}
+                      </Link>
+                    ) : (
+                      <span className="text-sm font-extrabold text-slate-900">
+                        {sh.item_name ?? sh.item_seq ?? "품목명 미상"}
+                      </span>
+                    )}
+                    <span className="text-xs text-slate-500">
+                      {sh.entp_name ?? "-"}
+                    </span>
                   </div>
 
-                  <span className="shrink-0 font-mono text-xs text-slate-500">
-                    공고일 {formatDate(sl.notice_date)}
+                  <span className="font-mono text-xs text-slate-500">
+                    보고일 {formatDate(sh.report_date)}
                   </span>
                 </div>
 
-                {previewText && (
-                  <p
-                    className={cn(
-                      "whitespace-pre-line text-xs leading-relaxed text-slate-700",
-                      !isExpanded && "line-clamp-3",
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      variant={
+                        sh.pay_type_label === "급여" ? "emerald" : "slate"
+                      }
+                    >
+                      {sh.pay_type_label}
+                      {sh.max_price && sh.max_price > 0
+                        ? ` ${formatPrice(sh.max_price)}`
+                        : ""}
+                    </Badge>
+                    {sh.bundle_count > 0 && sh.item_seq && (
+                      <Link to={`/drugs/${sh.item_seq}`}>
+                        <Badge variant="blue">
+                          동일제조 묶음 {sh.bundle_count}품목 →
+                        </Badge>
+                      </Link>
                     )}
-                  >
-                    {previewText}
-                  </p>
-                )}
-
-                {isExpanded && (
-                  <div className="space-y-2.5 rounded-xl border border-amber-200/70 bg-white p-3.5 text-xs">
-                    {sl.content && sl.content !== sl.summary && (
-                      <div>
-                        <p className="font-bold text-slate-800">상세 내용</p>
-                        <p className="mt-1 whitespace-pre-line leading-relaxed text-slate-700">
-                          {sl.content}
-                        </p>
-                      </div>
-                    )}
-                    {sl.action_detail && (
-                      <div className="rounded-lg bg-amber-50/70 p-3">
-                        <p className="font-bold text-amber-900">
-                          주요 조치 및 당부사항
-                        </p>
-                        <p className="mt-1 whitespace-pre-line leading-relaxed text-slate-800">
-                          {sl.action_detail}
-                        </p>
-                      </div>
+                    {sh.std_codes_raw && (
+                      <span className="truncate font-mono text-[11px] text-slate-400">
+                        바코드: {sh.std_codes_raw}
+                      </span>
                     )}
                   </div>
-                )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    {sl.attach_file_url && (
-                      <a
-                        href={sl.attach_file_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-50"
-                      >
-                        <FileDown className="h-3.5 w-3.5" />
-                        식약처 서한 원문 다운로드
-                      </a>
-                    )}
+                  {sh.has_drug_detail && sh.item_seq && (
                     <Link
-                      to="/drugs?safety_letter=1"
-                      className="inline-flex items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                      to={`/drugs/${sh.item_seq}`}
+                      className="font-bold text-brand-700 hover:underline"
                     >
-                      연관 의약품 모아보기
+                      대체·상세 보기 →
                     </Link>
-                  </div>
-
-                  {hasMoreDetail && (
-                    <button
-                      type="button"
-                      onClick={() => toggleLetterExpand(sl.letter_no)}
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-                    >
-                      {isExpanded ? (
-                        <>
-                          접기
-                          <ChevronUp className="h-3.5 w-3.5" />
-                        </>
-                      ) : (
-                        <>
-                          전문 · 조치사항 보기
-                          <ChevronDown className="h-3.5 w-3.5" />
-                        </>
-                      )}
-                    </button>
                   )}
                 </div>
               </Card>
-            );
-          })}
+            ))}
 
-          {letterPagination && letterPagination.total_pages > 1 && (
-            <Pagination
-              page={letterPagination.page}
-              totalPages={letterPagination.total_pages}
-              onChange={(p) => update({ page: String(p) }, false)}
-            />
-          )}
-        </div>
-      )}
+            {shortagePagination && shortagePagination.total_pages > 1 && (
+              <Pagination
+                page={shortagePagination.page}
+                totalPages={shortagePagination.total_pages}
+                onChange={(p) => update({ page: String(p) }, false)}
+              />
+            )}
+          </div>
+        ))}
+
+      {/* 3. 행정처분 목록 */}
+      {activeTab === "admin-dispositions" &&
+        (adminDispsQuery.isError ? (
+          <ErrorBanner
+            error={adminDispsQuery.error}
+            onRetry={() => void adminDispsQuery.refetch()}
+          />
+        ) : adminDispsQuery.isPending ? (
+          <div className="space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-28 rounded-2xl" />
+            ))}
+          </div>
+        ) : adminDispItems.length === 0 ? (
+          <EmptyState title="조건에 해당하는 식약처 행정처분 내역이 없습니다" />
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-slate-500">
+              총{" "}
+              <strong className="text-slate-900">
+                {formatNumber(adminDispPagination?.total)}
+              </strong>
+              건
+            </p>
+
+            {adminDispItems.map((ad) => (
+              <Card
+                key={ad.adm_disps_seq}
+                className={cn(
+                  "space-y-2.5",
+                  ad.is_active && "border-rose-200 bg-rose-50/15",
+                )}
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge
+                      variant={ad.is_active ? "rose" : "slate"}
+                      emphasis={ad.is_active ? "solid" : "soft"}
+                    >
+                      {ad.is_active ? "공개 중" : "공개 종료"}
+                    </Badge>
+                    <span className="text-sm font-extrabold text-slate-900">
+                      {ad.entp_name ?? "업체명 미상"}
+                    </span>
+                    {ad.entp_addr && (
+                      <span className="text-xs text-slate-400">
+                        ({ad.entp_addr})
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-xs text-slate-500">
+                    처분일 {formatDate(ad.settle_date)}
+                    {ad.open_end_date
+                      ? ` ~ ${formatDate(ad.open_end_date)}`
+                      : ""}
+                  </span>
+                </div>
+
+                {ad.disposition_detail && (
+                  <p className="whitespace-pre-line text-xs font-semibold leading-relaxed text-slate-800">
+                    {ad.disposition_detail}
+                  </p>
+                )}
+
+                {ad.violated_law && (
+                  <p className="whitespace-pre-line text-xs leading-relaxed text-slate-500">
+                    {ad.violated_law}
+                  </p>
+                )}
+
+                {ad.linked_drugs && ad.linked_drugs.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[11px] font-semibold text-slate-400">
+                      연결 의약품:
+                    </span>
+                    {ad.linked_drugs.map((ld) => (
+                      <Link
+                        key={`${ad.adm_disps_seq}-${ld.item_seq}`}
+                        to={`/drugs/${ld.item_seq}`}
+                      >
+                        <Badge variant="blue">{ld.item_name}</Badge>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  ad.item_name_raw && (
+                    <p className="text-xs text-slate-500">
+                      대상 품목: {ad.item_name_raw}
+                    </p>
+                  )
+                )}
+              </Card>
+            ))}
+
+            {adminDispPagination && adminDispPagination.total_pages > 1 && (
+              <Pagination
+                page={adminDispPagination.page}
+                totalPages={adminDispPagination.total_pages}
+                onChange={(p) => update({ page: String(p) }, false)}
+              />
+            )}
+          </div>
+        ))}
+
+      {/* 4. 안전성 서한 목록 */}
+      {activeTab === "safety-letters" &&
+        (safetyLettersQuery.isError ? (
+          <ErrorBanner
+            error={safetyLettersQuery.error}
+            onRetry={() => void safetyLettersQuery.refetch()}
+          />
+        ) : safetyLettersQuery.isPending ? (
+          <div className="space-y-3">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-32 rounded-2xl" />
+            ))}
+          </div>
+        ) : letterItems.length === 0 ? (
+          <EmptyState
+            icon={<Megaphone className="h-6 w-6 text-amber-600" />}
+            title="조건에 일치하는 의약품 안전성 서한·속보가 없습니다"
+            description="다른 성분명이나 키워드로 다시 검색해 보세요."
+          />
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold text-slate-500">
+              총{" "}
+              <strong className="text-slate-900">
+                {formatNumber(letterPagination?.total)}
+              </strong>
+              건
+            </p>
+
+            {letterItems.map((sl) => {
+              const isExpanded = Boolean(expandedLetters[sl.letter_no]);
+              const hasMoreDetail = Boolean(
+                (sl.content && sl.content !== sl.summary) || sl.action_detail,
+              );
+              const previewText = sl.summary ?? sl.content;
+
+              return (
+                <Card
+                  key={sl.letter_no}
+                  className="space-y-3 border-amber-200/80 bg-amber-50/15"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="amber" emphasis="solid">
+                          {sl.div_name ?? "안전성서한"}
+                        </Badge>
+                        {sl.notice_no && (
+                          <Badge variant="slate">{sl.notice_no}</Badge>
+                        )}
+                        {sl.dept_name && (
+                          <span className="text-xs text-slate-500">
+                            {sl.dept_name}
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="text-sm font-extrabold leading-snug text-slate-900 sm:text-base">
+                        {sl.title}
+                      </h2>
+                    </div>
+
+                    <span className="shrink-0 font-mono text-xs text-slate-500">
+                      공고일 {formatDate(sl.notice_date)}
+                    </span>
+                  </div>
+
+                  {previewText && (
+                    <p
+                      className={cn(
+                        "whitespace-pre-line text-xs leading-relaxed text-slate-700",
+                        !isExpanded && "line-clamp-3",
+                      )}
+                    >
+                      {previewText}
+                    </p>
+                  )}
+
+                  {isExpanded && (
+                    <div className="space-y-2.5 rounded-xl border border-amber-200/70 bg-white p-3.5 text-xs">
+                      {sl.content && sl.content !== sl.summary && (
+                        <div>
+                          <p className="font-bold text-slate-800">상세 내용</p>
+                          <p className="mt-1 whitespace-pre-line leading-relaxed text-slate-700">
+                            {sl.content}
+                          </p>
+                        </div>
+                      )}
+                      {sl.action_detail && (
+                        <div className="rounded-lg bg-amber-50/70 p-3">
+                          <p className="font-bold text-amber-900">
+                            주요 조치 및 당부사항
+                          </p>
+                          <p className="mt-1 whitespace-pre-line leading-relaxed text-slate-800">
+                            {sl.action_detail}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {sl.attach_file_url && (
+                        <a
+                          href={sl.attach_file_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-50"
+                        >
+                          <FileDown className="h-3.5 w-3.5" />
+                          식약처 서한 원문 다운로드
+                        </a>
+                      )}
+                      <Link
+                        to="/drugs?has_safety_letter=true"
+                        className="inline-flex items-center rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-50"
+                      >
+                        연관 의약품 모아보기
+                      </Link>
+                    </div>
+
+                    {hasMoreDetail && (
+                      <button
+                        type="button"
+                        onClick={() => toggleLetterExpand(sl.letter_no)}
+                        className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        {isExpanded ? (
+                          <>
+                            접기
+                            <ChevronUp className="h-3.5 w-3.5" />
+                          </>
+                        ) : (
+                          <>
+                            전문 · 조치사항 보기
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+
+            {letterPagination && letterPagination.total_pages > 1 && (
+              <Pagination
+                page={letterPagination.page}
+                totalPages={letterPagination.total_pages}
+                onChange={(p) => update({ page: String(p) }, false)}
+              />
+            )}
+          </div>
+        ))}
     </div>
   );
 }

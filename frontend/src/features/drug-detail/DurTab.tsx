@@ -79,18 +79,21 @@ export function DurTab({ itemSeq }: DurTabProps) {
 
   return (
     <div className="space-y-5">
-      {/* 1. 품목 단위 DUR 7종 상세 규칙 */}
+      {/* 1. 품목 + 성분 정량 기준 DUR 7종 상세 규칙 */}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
           <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <ShieldAlert className="h-4 w-4 text-amber-600" />
-            DUR 안전성 규칙 ({dur.total_rules}건)
+            DUR 안전성 규칙
+            <Badge variant={dur.total_rules > 0 ? "amber" : "slate"}>
+              {dur.total_rules}건
+            </Badge>
           </h3>
           <Link
             to="/dur"
             className="text-xs font-semibold text-brand-600 hover:underline"
           >
-            다제 처방 통합 점검 도구로 이동 →
+            다제 처방 통합 점검 도구 →
           </Link>
         </div>
 
@@ -103,48 +106,70 @@ export function DurTab({ itemSeq }: DurTabProps) {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {dur.rules.map((r) => (
-                <div
-                  key={r.rule_key}
-                  className="rounded-xl border border-line bg-slate-50/50 p-4 text-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant={
-                          r.dur_type === "pregnancy" || r.dur_type === "age"
-                            ? "rose"
-                            : "amber"
-                        }
-                      >
-                        {r.type_name ?? r.dur_type}
-                      </Badge>
-                      <span className="font-bold text-slate-900">
-                        {r.ingr_name ?? "-"}
-                      </span>
-                      {r.effect_group_name && (
-                        <Badge variant="violet">{r.effect_group_name}</Badge>
-                      )}
-                      {r.series_name && (
-                        <Badge variant="slate">{r.series_name}</Badge>
+              {dur.rules.map((r) => {
+                const isCritical =
+                  r.dur_type === "pregnancy" || r.dur_type === "age";
+                return (
+                  <div
+                    key={r.rule_key}
+                    className="rounded-xl border border-line bg-slate-50/50 p-4 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge
+                          variant={isCritical ? "rose" : "amber"}
+                          emphasis={isCritical ? "solid" : "soft"}
+                        >
+                          {r.type_name ?? r.dur_type}
+                        </Badge>
+                        {r.preg_grade && (
+                          <Badge
+                            variant="rose"
+                            emphasis={
+                              r.preg_grade.startsWith("1") ? "solid" : "soft"
+                            }
+                          >
+                            임부 {r.preg_grade}
+                          </Badge>
+                        )}
+                        {r.age_base && (
+                          <Badge variant="rose">{r.age_base}</Badge>
+                        )}
+                        {r.max_qty && (
+                          <Badge variant="amber">1일 최대 {r.max_qty}</Badge>
+                        )}
+                        {r.max_dosage_term && (
+                          <Badge variant="amber">
+                            최대 {r.max_dosage_term}
+                          </Badge>
+                        )}
+                        <span className="font-bold text-slate-900">
+                          {r.ingr_name ?? "-"}
+                        </span>
+                        {r.effect_group_name && (
+                          <Badge variant="violet">{r.effect_group_name}</Badge>
+                        )}
+                        {r.series_name && (
+                          <Badge variant="slate">{r.series_name}</Badge>
+                        )}
+                      </div>
+                      {r.notice_date && (
+                        <span className="font-mono text-[11px] text-slate-400">
+                          고시 {formatDate(r.notice_date)}
+                        </span>
                       )}
                     </div>
-                    {r.notice_date && (
-                      <span className="font-mono text-[11px] text-slate-400">
-                        고시 {formatDate(r.notice_date)}
-                      </span>
+                    {r.prohibit_content && (
+                      <p className="mt-2 leading-relaxed text-slate-700">
+                        {r.prohibit_content}
+                      </p>
+                    )}
+                    {r.remark && (
+                      <p className="mt-1 text-slate-500">비고: {r.remark}</p>
                     )}
                   </div>
-                  {r.prohibit_content && (
-                    <p className="mt-2 leading-relaxed text-slate-700">
-                      {r.prohibit_content}
-                    </p>
-                  )}
-                  {r.remark && (
-                    <p className="mt-1 text-slate-500">비고: {r.remark}</p>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -152,8 +177,14 @@ export function DurTab({ itemSeq }: DurTabProps) {
 
       {/* 2. 병용금기 상대 성분 요약 */}
       <Card>
-        <h3 className="text-base font-bold text-slate-900">
-          병용금기 상대 성분 ({dur.total_combos}종)
+        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+          병용금기 상대 성분
+          <Badge
+            variant={dur.total_combos > 0 ? "rose" : "slate"}
+            emphasis={dur.total_combos > 0 ? "solid" : "soft"}
+          >
+            {dur.total_combos}종
+          </Badge>
         </h3>
         <p className="mt-1 text-xs text-slate-500">
           성분 행을 클릭하면 아래 국내 병용금기 해당 의약품 목록이 필터링됩니다.
@@ -188,7 +219,9 @@ export function DurTab({ itemSeq }: DurTabProps) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="rose">병용금기</Badge>
+                        <Badge variant="rose" emphasis="solid">
+                          병용금기
+                        </Badge>
                         <span className="text-sm font-bold text-slate-900">
                           {c.target_ingr_kor_name ?? c.target_ingr_code}
                         </span>
@@ -236,7 +269,7 @@ export function DurTab({ itemSeq }: DurTabProps) {
                     setSelectedTargetIngr(null);
                     setComboPage(1);
                   }}
-                  className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700"
+                  className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700"
                 >
                   성분 필터: {selectedTargetIngr}
                   <X className="h-3 w-3" />

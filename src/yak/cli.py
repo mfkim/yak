@@ -31,7 +31,10 @@ MFDS_TABLES: tuple[str, ...] = (
     "mfds_dur_efficacy_dup",
     "mfds_dur_split",
     "mfds_dur_ingr_combo",
+    "mfds_dur_ingr_rules",
     "mfds_drug_recalls",
+    "mfds_supply_shortages",
+    "mfds_admin_dispositions",
     "mfds_safety_letters",
     "mfds_drug_bundles",
     "mfds_drug_patents",
@@ -45,6 +48,7 @@ HIRA_KPIS_TABLES: tuple[str, ...] = (
     "hira_atc_master",
     "hira_disease_master",
     "hira_std_code_master",
+    "hira_supply_report_targets",
 )
 
 EXT_TABLES: tuple[str, ...] = (
@@ -59,6 +63,7 @@ CORE_TABLES: tuple[str, ...] = (
     "drug_disease_links",
     "drug_monograph_links",
     "drug_safety_letter_links",
+    "drug_admin_disposition_links",
     "ingr_monograph_summaries",
 )
 

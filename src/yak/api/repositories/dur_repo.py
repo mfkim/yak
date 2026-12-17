@@ -16,6 +16,7 @@ def get_drug_dur_details(conn: Connection, item_seq: str) -> list[dict[str, Any]
             text(
                 """
             SELECT rule_key, dur_type, type_name, ingr_code, ingr_name, ingr_eng_name,
+                   form_name, preg_grade, max_qty, max_dosage_term, age_base,
                    mix_type, mix_ingr, main_ingr, effect_group_name, series_name,
                    prohibit_content, remark, permit_date, notice_date, change_date
             FROM gold.v_drug_dur_details
@@ -161,6 +162,7 @@ def get_dur_rules_for_items(
             text(
                 """
             SELECT item_seq, dur_type, type_name, ingr_name,
+                   preg_grade, max_qty, max_dosage_term, age_base,
                    effect_group_name, series_name, prohibit_content, remark
             FROM gold.v_drug_dur_details
             WHERE item_seq = ANY(:seqs)

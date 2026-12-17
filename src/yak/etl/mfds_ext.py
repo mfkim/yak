@@ -41,6 +41,12 @@ URL_DOMESTIC_PATENTS = (
 URL_REVALUATIONS = (
     "https://apis.data.go.kr/1471000/MdcinRevalService03/getMdcinRevalList03"
 )
+URL_SUPPLY_SHORTAGES = (
+    "https://apis.data.go.kr/1471000/MdcinSuplyLackService03/getMdcinSuplyLackList01"
+)
+URL_ADMIN_DISPOSITIONS = (
+    "https://apis.data.go.kr/1471000/MdcinExaathrService04/getMdcinExaathrList04"
+)
 
 _EMPTY_TOKENS = frozenset({"-", "없음", "해당없음", "해당사항없음", "0"})
 _PATENT_TRAILING_ZEROS_RE = re.compile(r"-0{3,4}$")
@@ -182,7 +188,10 @@ def _run_mfds_parallel_full(
                 rec = transform(raw)
                 if rec is None:
                     continue
-                active_keys.add(tuple(rec[c] for c in pk_columns))
+                k_tup = tuple(rec[c] for c in pk_columns)
+                if k_tup in active_keys:
+                    continue
+                active_keys.add(k_tup)
                 buffer.append(rec)
             if len(buffer) >= flush_size:
                 ctx.stats.add(
@@ -758,6 +767,225 @@ def sync_safety_letter_links(
         return ctx.stats
 
 
+def transform_supply_shortage(raw: dict[str, Any]) -> dict[str, Any] | None:
+    item_seq = _clean_meaningful(raw.get("ITEM_SEQ"), 20)
+    item_name = clean_str(raw.get("ITEM_NAME"))
+    entp_name = clean_str(raw.get("ENTP_NAME"))
+    if not item_seq and not item_name:
+        return None
+    biz_reg_no = _clean_meaningful(raw.get("BIZRNO"), 20)
+    std_codes_raw = _clean_meaningful(raw.get("EDI_CODE"))
+    report_date_raw = _clean_meaningful(raw.get("REPORT_DATE"), 30)
+    report_date = parse_date(report_date_raw)
+    skey = sha256_key(
+        item_seq,
+        item_name,
+        entp_name,
+        biz_reg_no,
+        report_date_raw,
+        std_codes_raw,
+    )
+    return {
+        "shortage_key": skey,
+        "item_seq": item_seq,
+        "item_name": item_name,
+        "entp_name": entp_name,
+        "biz_reg_no": biz_reg_no,
+        "std_codes_raw": std_codes_raw,
+        "report_date": report_date,
+        "report_date_raw": report_date_raw,
+    }
+
+
+def transform_admin_disposition(raw: dict[str, Any]) -> dict[str, Any] | None:
+    adm_seq = _clean_meaningful(raw.get("ADM_DISPS_SEQ"), 30)
+    entp_name = clean_str(raw.get("ENTP_NAME"))
+    disp_detail = _clean_meaningful(raw.get("ADM_DISPS_NAME"))
+    if not entp_name and not disp_detail and not adm_seq:
+        return None
+    if not adm_seq:
+        adm_seq = sha256_key(
+            entp_name,
+            raw.get("ITEM_SEQ"),
+            raw.get("LAST_SETTLE_DATE"),
+            disp_detail,
+        )[:30]
+    return {
+        "adm_disps_seq": adm_seq,
+        "entp_name": entp_name,
+        "entp_addr": _clean_meaningful(raw.get("ADDR")),
+        "entp_no": _clean_meaningful(raw.get("ENTP_NO"), 30),
+        "biz_reg_no": _clean_meaningful(raw.get("BIZRNO"), 20),
+        "item_name_raw": _clean_meaningful(raw.get("ITEM_NAME")),
+        "item_seq_raw": _clean_meaningful(raw.get("ITEM_SEQ")),
+        "violated_law": _clean_meaningful(raw.get("BEF_APPLY_LAW")),
+        "disposition_detail": disp_detail,
+        "settle_date": parse_date(raw.get("LAST_SETTLE_DATE")),
+        "open_end_date": parse_date(raw.get("RLS_END_DATE")),
+    }
+
+
+def sync_supply_shortages(
+    *, run_mode: str = "full", run_date: str | None = None
+) -> UpsertStats:
+    return _run_mfds_parallel_full(
+        source_name="mfds_supply_shortages",
+        url=URL_SUPPLY_SHORTAGES,
+        pk_columns=["shortage_key"],
+        transform=transform_supply_shortage,
+        run_mode=run_mode,
+        run_date=run_date,
+        workers=4,
+    )
+
+
+def sync_admin_dispositions(
+    *, run_mode: str = "full", run_date: str | None = None
+) -> UpsertStats:
+    return _run_mfds_parallel_full(
+        source_name="mfds_admin_dispositions",
+        url=URL_ADMIN_DISPOSITIONS,
+        pk_columns=["adm_disps_seq"],
+        transform=transform_admin_disposition,
+        run_mode=run_mode,
+        run_date=run_date,
+        workers=4,
+    )
+
+
+def sync_admin_disposition_links(
+    *,
+    run_mode: str = "full",
+    run_date: str | None = None,
+) -> UpsertStats:
+    """행정처분의 쉼표 구분 ITEM_SEQ를 분해하여 src.mfds_drugs 허가 의약품만 정밀 연결."""
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    started = time.perf_counter()
+    engine = get_engine()
+
+    with etl_run(
+        "drug_admin_disposition_links",
+        schema_name="core",
+        run_mode=run_mode,
+        watermark_to=today,
+    ) as ctx:
+        with engine.connect() as conn:
+            disps = (
+                conn.execute(
+                    text(
+                        "SELECT adm_disps_seq, item_seq_raw, item_name_raw, entp_no, biz_reg_no "
+                        "FROM src.mfds_admin_dispositions WHERE NOT is_deleted"
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            drugs = conn.execute(
+                text(
+                    "SELECT item_seq, item_name, entp_no, biz_reg_no "
+                    "FROM src.mfds_drugs WHERE NOT is_deleted"
+                )
+            ).all()
+
+        valid_seqs: set[str] = set()
+        by_biz_item: dict[tuple[str, str], str | None] = {}
+        by_entp_item: dict[tuple[str, str], str | None] = {}
+        for seq, iname, eno, biz in drugs:
+            s_seq = str(seq).strip()
+            valid_seqs.add(s_seq)
+            nm = (str(iname or "")).strip()
+            if biz and nm:
+                k = (str(biz).strip(), nm)
+                by_biz_item[k] = (
+                    None if (k in by_biz_item and by_biz_item[k] != s_seq) else s_seq
+                )
+            if eno and nm:
+                k2 = (str(eno).strip(), nm)
+                by_entp_item[k2] = (
+                    None
+                    if (k2 in by_entp_item and by_entp_item[k2] != s_seq)
+                    else s_seq
+                )
+
+        matched: dict[tuple[str, str], str] = {}
+        for row in disps:
+            adm_seq = str(row["adm_disps_seq"])
+            raw_seqs = str(row["item_seq_raw"] or "")
+            hit_any = False
+            for tok in re.split(r"[,;/\s]+", raw_seqs):
+                t = tok.strip()
+                if t and t in valid_seqs:
+                    matched[(t, adm_seq)] = "ITEM_SEQ"
+                    hit_any = True
+            if not hit_any and row["item_name_raw"]:
+                biz = str(row["biz_reg_no"] or "").strip()
+                eno = str(row["entp_no"] or "").strip()
+                for nm_tok in str(row["item_name_raw"]).split(","):
+                    nm = nm_tok.strip()
+                    if not nm:
+                        continue
+                    resolved = (by_biz_item.get((biz, nm)) if biz else None) or (
+                        by_entp_item.get((eno, nm)) if eno else None
+                    )
+                    if resolved:
+                        matched.setdefault((resolved, adm_seq), "ENTP_ITEM_NAME")
+
+        links = [
+            {"item_seq": seq, "adm_disps_seq": adm, "match_type": mtype}
+            for (seq, adm), mtype in sorted(matched.items())
+        ]
+        ctx.api_total_count = len(links)
+
+        with engine.begin() as conn:
+            if links:
+                ctx.stats.add(
+                    upsert_records(
+                        "core",
+                        "drug_admin_disposition_links",
+                        links,
+                        ["item_seq", "adm_disps_seq"],
+                        chunk_size=1500,
+                        conn=conn,
+                    )
+                )
+            conn.execute(text("DROP TABLE IF EXISTS pg_temp._yak_admdisp_keep"))
+            conn.execute(
+                text(
+                    "CREATE TEMP TABLE _yak_admdisp_keep ON COMMIT DROP AS "
+                    "SELECT item_seq, adm_disps_seq FROM core.drug_admin_disposition_links WHERE FALSE"
+                )
+            )
+            if links:
+                ins_sql = text(
+                    "INSERT INTO pg_temp._yak_admdisp_keep (item_seq, adm_disps_seq) VALUES (:i, :a)"
+                )
+                for s in range(0, len(links), 5000):
+                    conn.execute(
+                        ins_sql,
+                        [
+                            {"i": r["item_seq"], "a": r["adm_disps_seq"]}
+                            for r in links[s : s + 5000]
+                        ],
+                    )
+            res = conn.execute(
+                text(
+                    "DELETE FROM core.drug_admin_disposition_links t "
+                    "WHERE NOT EXISTS ("
+                    "    SELECT 1 FROM pg_temp._yak_admdisp_keep k "
+                    "    WHERE t.item_seq = k.item_seq AND t.adm_disps_seq = k.adm_disps_seq"
+                    ")"
+                )
+            )
+            ctx.stats.deleted = int(res.rowcount or 0)
+
+        print(
+            f"[drug_admin_disposition_links] 완료 ({time.perf_counter() - started:.1f}s) | "
+            f"links={len(links):,}, ins={ctx.stats.inserted:,}, upd={ctx.stats.updated:,}, "
+            f"unchg={ctx.stats.unchanged:,}, del={ctx.stats.deleted:,}"
+        )
+        return ctx.stats
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="식약처 확장 공공 API 5종(안전성서한·묶음·특허·국내특허·재평가) 병렬 ETL"
@@ -770,6 +998,8 @@ def main() -> None:
             "patents",
             "domestic_patents",
             "revaluations",
+            "supply_shortages",
+            "admin_dispositions",
             "all",
         ],
         default="all",
@@ -789,6 +1019,11 @@ def main() -> None:
         sync_patents(run_mode=args.mode, run_date=args.run_date)
     if args.target in {"revaluations", "all"}:
         sync_revaluations(run_mode=args.mode, run_date=args.run_date)
+    if args.target in {"supply_shortages", "all"}:
+        sync_supply_shortages(run_mode=args.mode, run_date=args.run_date)
+    if args.target in {"admin_dispositions", "all"}:
+        sync_admin_dispositions(run_mode=args.mode, run_date=args.run_date)
+        sync_admin_disposition_links(run_mode=args.mode, run_date=args.run_date)
 
 
 if __name__ == "__main__":
