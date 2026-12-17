@@ -82,6 +82,14 @@ export type DrugSafetyLettersPayload = Json200<
   "/api/v1/drugs/{item_seq}/safety-letters",
   "get"
 >["data"];
+export type DrugSupplyShortagesPayload = Json200<
+  "/api/v1/drugs/{item_seq}/supply-shortages",
+  "get"
+>["data"];
+export type DrugAdminDispositionsPayload = Json200<
+  "/api/v1/drugs/{item_seq}/admin-dispositions",
+  "get"
+>["data"];
 export type DrugDurPayload = Json200<"/api/v1/drugs/{item_seq}/dur", "get">["data"];
 export type DrugDurComboDrugsQuery = QueryOf<
   "/api/v1/drugs/{item_seq}/dur/combo-drugs",
@@ -121,3 +129,9 @@ export type RecallListResponse = Json200<"/api/v1/recalls", "get">;
 
 export type SafetyLetterListQuery = QueryOf<"/api/v1/safety-letters", "get">;
 export type SafetyLetterListResponse = Json200<"/api/v1/safety-letters", "get">;
+
+export type SupplyShortageListQuery = QueryOf<"/api/v1/supply-shortages", "get">;
+export type SupplyShortageListResponse = Json200<"/api/v1/supply-shortages", "get">;
+
+export type AdminDispositionListQuery = QueryOf<"/api/v1/admin-dispositions", "get">;
+export type AdminDispositionListResponse = Json200<"/api/v1/admin-dispositions", "get">;

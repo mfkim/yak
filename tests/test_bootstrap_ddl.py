@@ -59,7 +59,7 @@ def test_base_ddl_idempotent_execution_and_69_object_catalog_integrity() -> None
                 )
             ).all()
         }
-        assert counts == {"ops": 2, "src": 28, "core": 7, "gold": 33}
+        assert counts == {"ops": 2, "src": 32, "core": 8, "gold": 36}
 
         unvalidated_cnt = int(
             conn.execute(

@@ -74,7 +74,7 @@ export function AlternativesSection({
   const bundleItems = bundleQuery.data?.items ?? [];
 
   return (
-    <section className="mt-10">
+    <section id="drug-alternatives-section" className="mt-10 scroll-mt-32">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
@@ -330,7 +330,7 @@ export function AlternativesSection({
                           {ALT_TYPE_LABEL[alt.alt_type] ?? alt.alt_type}
                         </Badge>
                         {alt.alt_is_same_bundle && (
-                          <Badge variant="blue">동일제조 묶음</Badge>
+                          <Badge variant="blue" emphasis="solid">동일제조</Badge>
                         )}
                         {alt.alt_etc_otc_name && (
                           <Badge

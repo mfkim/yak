@@ -435,6 +435,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drugs/{item_seq}/supply-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 품목별 식약처 의약품 공급부족 보고 이력 조회 */
+        get: operations["get_drug_supply_shortages_api_v1_drugs__item_seq__supply_shortages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/admin-dispositions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 품목별 식약처 의약품 행정처분 이력 조회 */
+        get: operations["get_drug_admin_dispositions_api_v1_drugs__item_seq__admin_dispositions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ident/search": {
         parameters: {
             query?: never;
@@ -537,10 +571,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/supply-shortages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 식약처 의약품 공급부족 보고 목록 조회 */
+        get: operations["list_supply_shortages_api_v1_supply_shortages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin-dispositions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 식약처 의약품 등 행정처분 목록 조회 */
+        get: operations["list_admin_dispositions_api_v1_admin_dispositions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdminDispositionLinkedDrug */
+        AdminDispositionLinkedDrug: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+        };
+        /** AdminDispositionListItem */
+        AdminDispositionListItem: {
+            /** Adm Disps Seq */
+            adm_disps_seq: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Entp Addr */
+            entp_addr?: string | null;
+            /** Item Name Raw */
+            item_name_raw?: string | null;
+            /** Violated Law */
+            violated_law?: string | null;
+            /** Disposition Detail */
+            disposition_detail?: string | null;
+            /** Settle Date */
+            settle_date?: string | null;
+            /** Open End Date */
+            open_end_date?: string | null;
+            /**
+             * Is Active
+             * @default false
+             */
+            is_active: boolean;
+            /**
+             * Linked Drug Count
+             * @default 0
+             */
+            linked_drug_count: number;
+            /** Linked Drugs */
+            linked_drugs?: components["schemas"]["AdminDispositionLinkedDrug"][];
+        };
+        /** AdminDispositionListResponse */
+        AdminDispositionListResponse: {
+            /** Data */
+            data: components["schemas"]["AdminDispositionListItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[DrugAdminDispositionsResponse] */
+        ApiResponse_DrugAdminDispositionsResponse_: {
+            data: components["schemas"]["DrugAdminDispositionsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugBundlesResponse] */
         ApiResponse_DrugBundlesResponse_: {
             data: components["schemas"]["DrugBundlesResponse"];
@@ -614,6 +732,11 @@ export interface components {
         /** ApiResponse[DrugSectionsResponse] */
         ApiResponse_DrugSectionsResponse_: {
             data: components["schemas"]["DrugSectionsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[DrugSupplyShortagesResponse] */
+        ApiResponse_DrugSupplyShortagesResponse_: {
+            data: components["schemas"]["DrugSupplyShortagesResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /** ApiResponse[DurCheckResponse] */
@@ -720,6 +843,43 @@ export interface components {
             data: components["schemas"]["DiseaseSearchItem"][];
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
+        };
+        /** DrugAdminDispositionItem */
+        DrugAdminDispositionItem: {
+            /** Adm Disps Seq */
+            adm_disps_seq: string;
+            /** Match Type */
+            match_type?: string | null;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Entp Addr */
+            entp_addr?: string | null;
+            /** Item Name Raw */
+            item_name_raw?: string | null;
+            /** Violated Law */
+            violated_law?: string | null;
+            /** Disposition Detail */
+            disposition_detail?: string | null;
+            /** Settle Date */
+            settle_date?: string | null;
+            /** Open End Date */
+            open_end_date?: string | null;
+            /**
+             * Is Active
+             * @default false
+             */
+            is_active: boolean;
+        };
+        /** DrugAdminDispositionsResponse */
+        DrugAdminDispositionsResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Has Active Disposition */
+            has_active_disposition: boolean;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DrugAdminDispositionItem"][];
         };
         /** DrugAlternativeCounts */
         DrugAlternativeCounts: {
@@ -1055,6 +1215,31 @@ export interface components {
              * @default 0
              */
             safety_letter_count: number;
+            /**
+             * Supply Shortage Count
+             * @default 0
+             */
+            supply_shortage_count: number;
+            /**
+             * Has Recent Supply Shortage
+             * @default false
+             */
+            has_recent_supply_shortage: boolean;
+            /**
+             * Is Supply Report Target
+             * @default false
+             */
+            is_supply_report_target: boolean;
+            /**
+             * Admin Disposition Count
+             * @default 0
+             */
+            admin_disposition_count: number;
+            /**
+             * Has Active Admin Disposition
+             * @default false
+             */
+            has_active_admin_disposition: boolean;
             special_flags: components["schemas"]["DrugSpecialFlags"];
             safety_brief: components["schemas"]["DrugSafetyBrief"];
         };
@@ -1353,6 +1538,16 @@ export interface components {
             ingr_name?: string | null;
             /** Ingr Eng Name */
             ingr_eng_name?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+            /** Preg Grade */
+            preg_grade?: string | null;
+            /** Max Qty */
+            max_qty?: string | null;
+            /** Max Dosage Term */
+            max_dosage_term?: string | null;
+            /** Age Base */
+            age_base?: string | null;
             /** Mix Type */
             mix_type?: string | null;
             /** Mix Ingr */
@@ -1787,6 +1982,28 @@ export interface components {
              */
             safety_letter_count: number;
             /**
+             * Supply Shortage Count
+             * @default 0
+             */
+            supply_shortage_count: number;
+            /**
+             * Has Recent Supply Shortage
+             * @default false
+             */
+            has_recent_supply_shortage: boolean;
+            /** Latest Supply Shortage Date */
+            latest_supply_shortage_date?: string | null;
+            /**
+             * Admin Disposition Count
+             * @default 0
+             */
+            admin_disposition_count: number;
+            /**
+             * Has Active Admin Disposition
+             * @default false
+             */
+            has_active_admin_disposition: boolean;
+            /**
              * Dur Rule Count
              * @default 0
              */
@@ -2015,6 +2232,31 @@ export interface components {
              * @default 0
              */
             safety_letter_count: number;
+            /**
+             * Supply Shortage Count
+             * @default 0
+             */
+            supply_shortage_count: number;
+            /**
+             * Has Recent Supply Shortage
+             * @default false
+             */
+            has_recent_supply_shortage: boolean;
+            /**
+             * Is Supply Report Target
+             * @default false
+             */
+            is_supply_report_target: boolean;
+            /**
+             * Admin Disposition Count
+             * @default 0
+             */
+            admin_disposition_count: number;
+            /**
+             * Has Active Admin Disposition
+             * @default false
+             */
+            has_active_admin_disposition: boolean;
         };
         /** DrugSearchResponse */
         DrugSearchResponse: {
@@ -2144,6 +2386,74 @@ export interface components {
             data_protect_start_date?: string | null;
             /** Data Protect End Date */
             data_protect_end_date?: string | null;
+            /**
+             * Is Supply Report Target
+             * @description 생산·수입·공급중단 보고대상 의약품 여부
+             * @default false
+             */
+            is_supply_report_target: boolean;
+            /**
+             * Supply Report Year
+             * @description 공급중단 보고대상 최근 공고연도
+             */
+            supply_report_year?: number | null;
+        };
+        /** DrugSupplyShortageItem */
+        DrugSupplyShortageItem: {
+            /** Shortage Key */
+            shortage_key: string;
+            /** Item Seq */
+            item_seq?: string | null;
+            /** Item Name */
+            item_name?: string | null;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Biz Reg No */
+            biz_reg_no?: string | null;
+            /** Std Codes Raw */
+            std_codes_raw?: string | null;
+            /** Report Date */
+            report_date?: string | null;
+            /**
+             * Is Recent
+             * @default false
+             */
+            is_recent: boolean;
+            /**
+             * Has Drug Detail
+             * @default false
+             */
+            has_drug_detail: boolean;
+            /**
+             * Is Active Permit
+             * @default false
+             */
+            is_active_permit: boolean;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /**
+             * Pay Type Label
+             * @default 비급여
+             */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /**
+             * Bundle Count
+             * @default 0
+             */
+            bundle_count: number;
+        };
+        /** DrugSupplyShortagesResponse */
+        DrugSupplyShortagesResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Has Recent Shortage */
+            has_recent_shortage: boolean;
+            /** Total */
+            total: number;
+            /** Items */
+            items: components["schemas"]["DrugSupplyShortageItem"][];
         };
         /** DrugTabCounts */
         DrugTabCounts: {
@@ -2217,6 +2527,16 @@ export interface components {
              * @default 0
              */
             safety_letter_count: number;
+            /**
+             * Supply Shortage Count
+             * @default 0
+             */
+            supply_shortage_count: number;
+            /**
+             * Admin Disposition Count
+             * @default 0
+             */
+            admin_disposition_count: number;
         };
         /** DurCheckComboAlert */
         DurCheckComboAlert: {
@@ -2283,6 +2603,14 @@ export interface components {
             type_name?: string | null;
             /** Ingr Name */
             ingr_name?: string | null;
+            /** Preg Grade */
+            preg_grade?: string | null;
+            /** Max Qty */
+            max_qty?: string | null;
+            /** Max Dosage Term */
+            max_dosage_term?: string | null;
+            /** Age Base */
+            age_base?: string | null;
             /** Prohibit Content */
             prohibit_content?: string | null;
             /** Remark */
@@ -2707,6 +3035,13 @@ export interface components {
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** SupplyShortageListResponse */
+        SupplyShortageListResponse: {
+            /** Data */
+            data: components["schemas"]["DrugSupplyShortageItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2824,6 +3159,10 @@ export interface operations {
                 has_bundle?: boolean | null;
                 /** @description 식약처 등재특허 보유 여부 */
                 has_patent?: boolean | null;
+                /** @description 최근 1년 이내 식약처 공급부족 보고 품목 필터 */
+                has_supply_shortage?: boolean | null;
+                /** @description 생산·수입·공급중단 보고대상 지정 의약품 필터 */
+                is_supply_report_target?: boolean | null;
                 /** @description 식약처 안전성 서한·속보 연관 여부 */
                 has_safety_letter?: boolean | null;
                 /** @description 정렬 기준 */
@@ -3574,6 +3913,70 @@ export interface operations {
             };
         };
     };
+    get_drug_supply_shortages_api_v1_drugs__item_seq__supply_shortages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugSupplyShortagesResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_admin_dispositions_api_v1_drugs__item_seq__admin_dispositions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugAdminDispositionsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_pill_ident_api_v1_ident_search_get: {
         parameters: {
             query?: {
@@ -3781,6 +4184,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SafetyLetterListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_supply_shortages_api_v1_supply_shortages_get: {
+        parameters: {
+            query?: {
+                /** @description 최근 1년 이내 보고 건만 조회 */
+                recent_only?: boolean;
+                /** @description 품목명·업체명·품목코드·표준코드 검색 */
+                q?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplyShortageListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_admin_dispositions_api_v1_admin_dispositions_get: {
+        parameters: {
+            query?: {
+                /** @description 현재 공개 진행 중인 처분만 조회 */
+                active_only?: boolean;
+                /** @description 허가 의약품(mfds_drugs)이 매핑된 처분만 조회 */
+                drugs_only?: boolean;
+                /** @description 업체명·품목명·처분내용·위반법령 검색 */
+                q?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDispositionListResponse"];
                 };
             };
             /** @description Validation Error */

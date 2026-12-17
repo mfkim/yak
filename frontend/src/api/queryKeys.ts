@@ -1,10 +1,12 @@
 import type {
+  AdminDispositionListQuery,
   DrugAlternativesQuery,
   DrugDurComboDrugsQuery,
   DrugSearchQuery,
   PillIdentSearchQuery,
   RecallListQuery,
   SafetyLetterListQuery,
+  SupplyShortageListQuery,
 } from "./types";
 
 export const queryKeys = {
@@ -38,6 +40,10 @@ export const queryKeys = {
       ["drugs", "detail", itemSeq, "revaluations"] as const,
     safetyLetters: (itemSeq: string) =>
       ["drugs", "detail", itemSeq, "safety-letters"] as const,
+    supplyShortages: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "supply-shortages"] as const,
+    adminDispositions: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "admin-dispositions"] as const,
     dur: (itemSeq: string) => ["drugs", "detail", itemSeq, "dur"] as const,
     durComboDrugs: (itemSeq: string, params: DrugDurComboDrugsQuery) =>
       ["drugs", "detail", itemSeq, "dur-combo-drugs", params] as const,
@@ -82,5 +88,15 @@ export const queryKeys = {
   safetyLetters: {
     list: (params: SafetyLetterListQuery) =>
       ["safety-letters", "list", params] as const,
+  },
+
+  supplyShortages: {
+    list: (params: SupplyShortageListQuery) =>
+      ["supply-shortages", "list", params] as const,
+  },
+
+  adminDispositions: {
+    list: (params: AdminDispositionListQuery) =>
+      ["admin-dispositions", "list", params] as const,
   },
 } as const;

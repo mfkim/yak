@@ -1,5 +1,5 @@
 -- =============================================================================
--- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 5 + 마트 5 + 서빙 뷰 23 = 33)
+-- 06_gold_serving.sql : FastAPI 전용 Gold 서빙 계층 (보조 뷰 5 + 마트 5 + 서빙 뷰 26 = 36)
 -- -----------------------------------------------------------------------------
 -- 요구 버전 : PostgreSQL 12+ (pg_trgm 확장 필수)
 -- 실행 방법 : psql -v ON_ERROR_STOP=1 -U yak -d yak -f sql/06_gold_serving.sql
@@ -57,6 +57,9 @@ DROP VIEW IF EXISTS
     gold.v_drug_bundles,
     gold.v_drug_patents,
     gold.v_drug_revaluations,
+    gold.v_drug_supply_shortages,
+    gold.v_drug_admin_dispositions,
+    gold.v_admin_dispositions,
     gold.v_drug_safety_letters,
     gold.v_safety_letters,
     gold.v_drug_diseases,
@@ -147,37 +150,37 @@ ORDER BY edi_code,
 -- [1-3] gold.v_dur_rules_all : 식약처 품목 DUR 7개 원천 테이블 통합 뷰
 CREATE VIEW gold.v_dur_rules_all AS
 SELECT rule_key, 'age'::TEXT AS dur_type, item_seq, type_name, ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, NULL::TEXT AS effect_group_name, NULL::TEXT AS series_name,
+       form_name, mix_type, mix_ingr, main_ingr, NULL::TEXT AS effect_group_name, NULL::TEXT AS series_name,
        prohibit_content, remark, permit_date, notice_date, change_date
 FROM src.mfds_dur_age WHERE NOT is_deleted
 UNION ALL
 SELECT rule_key, 'pregnancy'::TEXT, item_seq, type_name, ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
+       form_name, mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
        prohibit_content, remark, permit_date, notice_date, change_date
 FROM src.mfds_dur_pregnancy WHERE NOT is_deleted
 UNION ALL
 SELECT rule_key, 'elderly'::TEXT, item_seq, type_name, ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
+       form_name, mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
        prohibit_content, remark, permit_date, notice_date, change_date
 FROM src.mfds_dur_elderly WHERE NOT is_deleted
 UNION ALL
 SELECT rule_key, 'dosage'::TEXT, item_seq, type_name, ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
+       form_name, mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
        prohibit_content, remark, permit_date, notice_date, change_date
 FROM src.mfds_dur_dosage WHERE NOT is_deleted
 UNION ALL
 SELECT rule_key, 'duration'::TEXT, item_seq, type_name, ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
+       form_name, mix_type, mix_ingr, main_ingr, NULL::TEXT, NULL::TEXT,
        prohibit_content, remark, permit_date, notice_date, change_date
 FROM src.mfds_dur_duration WHERE NOT is_deleted
 UNION ALL
 SELECT rule_key, 'efficacy_dup'::TEXT, item_seq, type_name, ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, effect_group_name, series_name,
+       form_name, mix_type, mix_ingr, main_ingr, effect_group_name, series_name,
        prohibit_content, remark, permit_date, notice_date, change_date
 FROM src.mfds_dur_efficacy_dup WHERE NOT is_deleted
 UNION ALL
 SELECT rule_key, 'split'::TEXT, item_seq, type_name, NULL::TEXT, NULL::TEXT, NULL::TEXT,
-       mix_type, NULL::TEXT, main_ingr, NULL::TEXT, NULL::TEXT,
+       form_code_name AS form_name, mix_type, NULL::TEXT, main_ingr, NULL::TEXT, NULL::TEXT,
        prohibit_content, remark, permit_date, NULL::DATE, change_date
 FROM src.mfds_dur_split WHERE NOT is_deleted;
 
@@ -981,34 +984,94 @@ sletter_agg AS (
     FROM core.drug_safety_letter_links l
     JOIN src.mfds_safety_letters s ON s.letter_no = l.letter_no AND NOT s.is_deleted
     GROUP BY l.item_seq
+),
+shortage_agg AS (
+    SELECT item_seq,
+           COUNT(*)::INTEGER AS supply_shortage_count,
+           COALESCE(
+               BOOL_OR(
+                   report_date IS NOT NULL
+                   AND report_date >= (CURRENT_DATE - INTERVAL '1 year')::DATE
+               ),
+               FALSE
+           ) AS has_recent_supply_shortage,
+           MAX(report_date) AS latest_supply_shortage_date
+    FROM src.mfds_supply_shortages
+    WHERE NOT is_deleted
+      AND item_seq IS NOT NULL
+    GROUP BY item_seq
+),
+supply_target_agg AS (
+    SELECT COALESCE(NULLIF(BTRIM(t.item_seq), ''), std.item_seq) AS item_seq,
+           TRUE AS is_supply_report_target,
+           MAX(t.announce_year)::SMALLINT AS supply_report_year
+    FROM src.hira_supply_report_targets t
+    LEFT JOIN LATERAL (
+        SELECT s0.item_seq
+        FROM src.hira_std_code_master s0
+        WHERE NOT s0.is_deleted
+          AND s0.item_seq IS NOT NULL
+          AND t.rep_code IS NOT NULL
+          AND (s0.kd_barcode = t.rep_code OR s0.rep_kd_barcode = t.rep_code)
+        LIMIT 1
+    ) std ON NULLIF(BTRIM(t.item_seq), '') IS NULL
+    WHERE NOT t.is_deleted
+      AND COALESCE(NULLIF(BTRIM(t.item_seq), ''), std.item_seq) IS NOT NULL
+    GROUP BY 1
+),
+admin_disp_agg AS (
+    SELECT l.item_seq,
+           COUNT(*)::INTEGER AS admin_disposition_count,
+           COALESCE(
+               BOOL_OR(
+                   (a.open_end_date IS NOT NULL AND a.open_end_date >= CURRENT_DATE)
+                   OR (a.open_end_date IS NULL AND a.settle_date >= (CURRENT_DATE - INTERVAL '1 year')::DATE)
+               ),
+               FALSE
+           ) AS has_active_admin_disposition
+    FROM core.drug_admin_disposition_links l
+    JOIN src.mfds_admin_dispositions a
+      ON a.adm_disps_seq = l.adm_disps_seq
+     AND NOT a.is_deleted
+    GROUP BY l.item_seq
 )
 SELECT m.item_seq,
-       COALESCE(r.recall_count, 0)               AS recall_count,
-       COALESCE(r.has_active_recall, FALSE)      AS has_active_recall,
+       COALESCE(r.recall_count, 0)                  AS recall_count,
+       COALESCE(r.has_active_recall, FALSE)         AS has_active_recall,
        r.latest_recall_date,
-       COALESCE(o.has_renal_info, FALSE)         AS has_renal_info,
-       COALESCE(o.has_hepatic_info, FALSE)       AS has_hepatic_info,
-       COALESCE(i.parsed_main_ingr_count, 0)     AS parsed_main_ingr_count,
-       COALESCE(i.additive_count, 0)             AS additive_count,
-       COALESCE(c.dur_combo_count, 0)            AS dur_combo_count,
-       COALESCE(d.disease_link_count, 0)         AS disease_link_count,
-       COALESCE(mg.monograph_count, 0)           AS monograph_count,
-       (COALESCE(mg.monograph_count, 0) > 0)     AS has_monograph,
-       COALESCE(bd.bundle_count, 0)              AS bundle_count,
-       COALESCE(pt.patent_count, 0)              AS patent_count,
-       COALESCE(rv.reval_count, 0)               AS reval_count,
-       COALESCE(sl.safety_letter_count, 0)       AS safety_letter_count
+       COALESCE(o.has_renal_info, FALSE)            AS has_renal_info,
+       COALESCE(o.has_hepatic_info, FALSE)          AS has_hepatic_info,
+       COALESCE(i.parsed_main_ingr_count, 0)        AS parsed_main_ingr_count,
+       COALESCE(i.additive_count, 0)                AS additive_count,
+       COALESCE(c.dur_combo_count, 0)               AS dur_combo_count,
+       COALESCE(d.disease_link_count, 0)            AS disease_link_count,
+       COALESCE(mg.monograph_count, 0)              AS monograph_count,
+       (COALESCE(mg.monograph_count, 0) > 0)        AS has_monograph,
+       COALESCE(bd.bundle_count, 0)                 AS bundle_count,
+       COALESCE(pt.patent_count, 0)                 AS patent_count,
+       COALESCE(rv.reval_count, 0)                  AS reval_count,
+       COALESCE(sl.safety_letter_count, 0)          AS safety_letter_count,
+       COALESCE(sh.supply_shortage_count, 0)        AS supply_shortage_count,
+       COALESCE(sh.has_recent_supply_shortage, FALSE) AS has_recent_supply_shortage,
+       sh.latest_supply_shortage_date,
+       COALESCE(st.is_supply_report_target, FALSE)  AS is_supply_report_target,
+       st.supply_report_year,
+       COALESCE(ad.admin_disposition_count, 0)      AS admin_disposition_count,
+       COALESCE(ad.has_active_admin_disposition, FALSE) AS has_active_admin_disposition
 FROM src.mfds_drugs m
-LEFT JOIN recall_agg r     ON r.item_seq  = m.item_seq
-LEFT JOIN organ_agg o      ON o.item_seq  = m.item_seq
-LEFT JOIN ingr_agg i       ON i.item_seq  = m.item_seq
-LEFT JOIN combo_agg c      ON c.item_seq  = m.item_seq
-LEFT JOIN disease_agg d    ON d.item_seq  = m.item_seq
-LEFT JOIN monograph_agg mg ON mg.item_seq = m.item_seq
-LEFT JOIN bundle_agg bd    ON bd.item_seq = m.item_seq
-LEFT JOIN patent_agg pt    ON pt.item_seq = m.item_seq
-LEFT JOIN reval_agg rv     ON rv.item_seq = m.item_seq
-LEFT JOIN sletter_agg sl   ON sl.item_seq = m.item_seq
+LEFT JOIN recall_agg r          ON r.item_seq  = m.item_seq
+LEFT JOIN organ_agg o           ON o.item_seq  = m.item_seq
+LEFT JOIN ingr_agg i            ON i.item_seq  = m.item_seq
+LEFT JOIN combo_agg c           ON c.item_seq  = m.item_seq
+LEFT JOIN disease_agg d         ON d.item_seq  = m.item_seq
+LEFT JOIN monograph_agg mg      ON mg.item_seq = m.item_seq
+LEFT JOIN bundle_agg bd         ON bd.item_seq = m.item_seq
+LEFT JOIN patent_agg pt         ON pt.item_seq = m.item_seq
+LEFT JOIN reval_agg rv          ON rv.item_seq = m.item_seq
+LEFT JOIN sletter_agg sl        ON sl.item_seq = m.item_seq
+LEFT JOIN shortage_agg sh       ON sh.item_seq = m.item_seq
+LEFT JOIN supply_target_agg st  ON st.item_seq = m.item_seq
+LEFT JOIN admin_disp_agg ad     ON ad.item_seq = m.item_seq
 WHERE NOT m.is_deleted
   AND m.item_seq IS NOT NULL;
 
@@ -1018,11 +1081,17 @@ CREATE INDEX idx_gold_mv_drug_flags_active_recall
     ON gold.mv_drug_flags (item_seq) WHERE has_active_recall;
 CREATE INDEX idx_gold_mv_drug_flags_monograph
     ON gold.mv_drug_flags (item_seq) WHERE has_monograph;
+CREATE INDEX idx_gold_mv_drug_flags_shortage
+    ON gold.mv_drug_flags (item_seq) WHERE has_recent_supply_shortage;
+CREATE INDEX idx_gold_mv_drug_flags_supply_target
+    ON gold.mv_drug_flags (item_seq) WHERE is_supply_report_target;
+CREATE INDEX idx_gold_mv_drug_flags_admin_disp
+    ON gold.mv_drug_flags (item_seq) WHERE admin_disposition_count > 0;
 
 ANALYZE gold.mv_drug_flags;
 
 -- =============================================================================
--- [PART 3] FastAPI 서빙 뷰 (23종)
+-- [PART 3] FastAPI 서빙 뷰 (26종)
 -- =============================================================================
 
 -- [3-1] gold.v_drug_master : 검색·목록·필터용 통합 마스터 서빙 뷰
@@ -1115,7 +1184,14 @@ SELECT m.item_seq,
        COALESCE(f.bundle_count, 0)           AS bundle_count,
        COALESCE(f.patent_count, 0)           AS patent_count,
        COALESCE(f.reval_count, 0)            AS reval_count,
-       COALESCE(f.safety_letter_count, 0)    AS safety_letter_count,
+       COALESCE(f.safety_letter_count, 0)          AS safety_letter_count,
+       COALESCE(f.supply_shortage_count, 0)        AS supply_shortage_count,
+       COALESCE(f.has_recent_supply_shortage, FALSE) AS has_recent_supply_shortage,
+       f.latest_supply_shortage_date,
+       COALESCE(f.is_supply_report_target, FALSE)  AS is_supply_report_target,
+       f.supply_report_year,
+       COALESCE(f.admin_disposition_count, 0)      AS admin_disposition_count,
+       COALESCE(f.has_active_admin_disposition, FALSE) AS has_active_admin_disposition,
        m.rank_score
 FROM gold.mv_drug_master m
 LEFT JOIN gold.mv_drug_flags f ON f.item_seq = m.item_seq;
@@ -1215,6 +1291,13 @@ SELECT vm.item_seq,
        vm.patent_count,
        vm.reval_count,
        vm.safety_letter_count,
+       vm.supply_shortage_count,
+       vm.has_recent_supply_shortage,
+       vm.latest_supply_shortage_date,
+       vm.is_supply_report_target,
+       vm.supply_report_year,
+       vm.admin_disposition_count,
+       vm.has_active_admin_disposition,
        vm.rank_score
 FROM gold.v_drug_master vm
 JOIN src.mfds_drugs d
@@ -1345,13 +1428,63 @@ SELECT k.item_seq, h.edi_code, h.apply_start_date, h.pay_type, h.max_price,
 FROM item_edi_map k
 JOIN src.hira_dgamt h ON k.edi_code = h.edi_code AND NOT h.is_deleted;
 
--- [3-8] gold.v_drug_dur_details : 품목 단위 DUR 7종 상세 규칙 뷰
+-- [3-8] gold.v_drug_dur_details : 품목 단위 DUR 7종 상세 규칙 + 성분 DUR 정량 기준 결합 뷰
 CREATE VIEW gold.v_drug_dur_details AS
-SELECT rule_key, item_seq, dur_type, type_name,
-       ingr_code, ingr_name, ingr_eng_name,
-       mix_type, mix_ingr, main_ingr, effect_group_name, series_name,
-       prohibit_content, remark, permit_date, notice_date, change_date
-FROM gold.v_dur_rules_all;
+SELECT r.rule_key,
+       r.item_seq,
+       r.dur_type,
+       r.type_name,
+       r.ingr_code,
+       r.ingr_name,
+       r.ingr_eng_name,
+       r.form_name,
+       r.mix_type,
+       r.mix_ingr,
+       r.main_ingr,
+       COALESCE(r.effect_group_name, ir.effect_code)     AS effect_group_name,
+       COALESCE(r.series_name, ir.series_name)           AS series_name,
+       ir.grade                                          AS preg_grade,
+       ir.max_qty,
+       ir.max_dosage_term,
+       ir.age_base,
+       COALESCE(r.prohibit_content, ir.prohibit_content) AS prohibit_content,
+       COALESCE(r.remark, ir.remark)                     AS remark,
+       r.permit_date,
+       COALESCE(r.notice_date, ir.notice_date)           AS notice_date,
+       r.change_date
+FROM gold.v_dur_rules_all r
+LEFT JOIN LATERAL (
+    SELECT ir0.grade,
+           ir0.max_qty,
+           ir0.max_dosage_term,
+           ir0.age_base,
+           ir0.effect_code,
+           ir0.series_name,
+           ir0.prohibit_content,
+           ir0.remark,
+           ir0.notice_date
+    FROM src.mfds_dur_ingr_rules ir0
+    WHERE NOT ir0.is_deleted
+      AND COALESCE(ir0.status_name, '정상') <> '삭제'
+      AND ir0.dur_type = r.dur_type
+      AND r.ingr_code IS NOT NULL
+      AND ir0.ingr_code = r.ingr_code
+    ORDER BY
+        (
+            NULLIF(BTRIM(COALESCE(r.prohibit_content, '')), '') IS NOT NULL
+            AND BTRIM(COALESCE(ir0.prohibit_content, '')) = BTRIM(COALESCE(r.prohibit_content, ''))
+        ) DESC,
+        (
+            NULLIF(BTRIM(COALESCE(r.form_name, '')), '') IS NOT NULL
+            AND NULLIF(BTRIM(COALESCE(ir0.form_name, '')), '') IS NOT NULL
+            AND POSITION(BTRIM(r.form_name) IN ir0.form_name) > 0
+        ) DESC,
+        (ir0.notice_date IS NOT DISTINCT FROM r.notice_date) DESC,
+        (COALESCE(ir0.mix_type, '') = COALESCE(r.mix_type, '')) DESC,
+        ir0.notice_date DESC NULLS LAST,
+        ir0.dur_seq DESC NULLS LAST
+    LIMIT 1
+) ir ON TRUE;
 
 -- [3-9] gold.v_drug_dur_combo : 품목별 DUR 병용금기 성분 목록 뷰
 CREATE VIEW gold.v_drug_dur_combo AS
@@ -1821,6 +1954,99 @@ FROM core.drug_safety_letter_links l
 JOIN src.mfds_safety_letters s
   ON s.letter_no = l.letter_no
  AND NOT s.is_deleted;
+
+-- [3-24] gold.v_drug_supply_shortages : 품목별·전체 식약처 의약품 공급부족 보고 서빙 뷰
+CREATE VIEW gold.v_drug_supply_shortages AS
+SELECT s.shortage_key,
+       s.item_seq,
+       COALESCE(m.item_name, s.item_name) AS item_name,
+       COALESCE(m.entp_name, s.entp_name) AS entp_name,
+       s.biz_reg_no,
+       s.std_codes_raw,
+       s.report_date,
+       COALESCE(
+           s.report_date IS NOT NULL
+           AND s.report_date >= (CURRENT_DATE - INTERVAL '1 year')::DATE,
+           FALSE
+       ) AS is_recent,
+       (m.item_seq IS NOT NULL) AS has_drug_detail,
+       COALESCE(m.is_active_permit, FALSE) AS is_active_permit,
+       m.etc_otc_name,
+       m.pay_type,
+       m.max_price,
+       COALESCE(m.bundle_count, 0) AS bundle_count
+FROM src.mfds_supply_shortages s
+LEFT JOIN gold.v_drug_master m ON m.item_seq = s.item_seq
+WHERE NOT s.is_deleted;
+
+COMMENT ON VIEW gold.v_drug_supply_shortages IS '[서빙 뷰] 식약처 의약품 공급부족 보고 이력 및 최근 1년 내 보고 여부';
+
+-- [3-25] gold.v_drug_admin_dispositions : 품목별 연관 식약처 의약품 행정처분 서빙 뷰
+CREATE VIEW gold.v_drug_admin_dispositions AS
+SELECT l.item_seq,
+       l.match_type,
+       a.adm_disps_seq,
+       a.entp_name,
+       a.entp_addr,
+       a.entp_no,
+       a.biz_reg_no,
+       a.item_name_raw,
+       a.violated_law,
+       a.disposition_detail,
+       a.settle_date,
+       a.open_end_date,
+       COALESCE(
+           (a.open_end_date IS NOT NULL AND a.open_end_date >= CURRENT_DATE)
+           OR (a.open_end_date IS NULL AND a.settle_date >= (CURRENT_DATE - INTERVAL '1 year')::DATE),
+           FALSE
+       ) AS is_active
+FROM core.drug_admin_disposition_links l
+JOIN src.mfds_admin_dispositions a
+  ON a.adm_disps_seq = l.adm_disps_seq
+ AND NOT a.is_deleted;
+
+COMMENT ON VIEW gold.v_drug_admin_dispositions IS '[서빙 뷰] 품목별 연관 식약처 의약품 행정처분 이력';
+
+-- [3-26] gold.v_admin_dispositions : 식약처 의약품 행정처분 전체 목록 + 허가 의약품 연결 집계 서빙 뷰
+CREATE VIEW gold.v_admin_dispositions AS
+WITH link_agg AS (
+    SELECT l.adm_disps_seq,
+           COUNT(*)::INTEGER AS linked_drug_count,
+           JSONB_AGG(
+               JSONB_BUILD_OBJECT(
+                   'item_seq', l.item_seq,
+                   'item_name', COALESCE(d.item_name, l.item_seq)
+               )
+               ORDER BY COALESCE(d.item_name, l.item_seq) ASC
+           ) AS linked_drugs
+    FROM core.drug_admin_disposition_links l
+    LEFT JOIN src.mfds_drugs d
+      ON d.item_seq = l.item_seq AND NOT d.is_deleted
+    GROUP BY l.adm_disps_seq
+)
+SELECT a.adm_disps_seq,
+       a.entp_name,
+       a.entp_addr,
+       a.entp_no,
+       a.biz_reg_no,
+       a.item_name_raw,
+       a.item_seq_raw,
+       a.violated_law,
+       a.disposition_detail,
+       a.settle_date,
+       a.open_end_date,
+       COALESCE(
+           (a.open_end_date IS NOT NULL AND a.open_end_date >= CURRENT_DATE)
+           OR (a.open_end_date IS NULL AND a.settle_date >= (CURRENT_DATE - INTERVAL '1 year')::DATE),
+           FALSE
+       ) AS is_active,
+       COALESCE(la.linked_drug_count, 0) AS linked_drug_count,
+       COALESCE(la.linked_drugs, '[]'::JSONB) AS linked_drugs
+FROM src.mfds_admin_dispositions a
+LEFT JOIN link_agg la ON la.adm_disps_seq = a.adm_disps_seq
+WHERE NOT a.is_deleted;
+
+COMMENT ON VIEW gold.v_admin_dispositions IS '[서빙 뷰] 식약처 의약품 행정처분 전체 목록 및 연결 의약품 요약';
 
 -- yak_api 읽기 전용 계정이 이미 존재하는 경우 서빙 뷰 재생성 즉시 권한 자동 복원
 DO $do$

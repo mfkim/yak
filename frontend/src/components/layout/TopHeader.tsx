@@ -47,7 +47,7 @@ const TOOL_LINKS = [
     to: "/recalls",
     label: "안전",
     menuLabel: "안전 알림",
-    desc: "회수·안전성 서한",
+    desc: "회수·공급부족·처분·서한",
     icon: AlertOctagon,
   },
 ] as const;
@@ -126,7 +126,7 @@ export function TopHeader() {
                   cn(
                     "whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition",
                     isActive ||
-                    (item.to === "/recalls" && location.pathname === "/safety-letters")
+                    (item.to === "/recalls" && ["/safety-letters", "/supply-shortages", "/admin-dispositions"].includes(location.pathname))
                       ? "bg-brand-50 text-brand-700"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                   )

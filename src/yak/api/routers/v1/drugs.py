@@ -106,6 +106,12 @@ def search_drugs(
     has_patent: Annotated[
         bool | None, Query(description="식약처 등재특허 보유 여부")
     ] = None,
+    has_supply_shortage: Annotated[
+        bool | None, Query(description="최근 1년 이내 식약처 공급부족 보고 품목 필터")
+    ] = None,
+    is_supply_report_target: Annotated[
+        bool | None, Query(description="생산·수입·공급중단 보고대상 지정 의약품 필터")
+    ] = None,
     has_safety_letter: Annotated[
         bool | None, Query(description="식약처 안전성 서한·속보 연관 여부")
     ] = None,
@@ -136,6 +142,8 @@ def search_drugs(
         has_bundle=has_bundle,
         has_patent=has_patent,
         has_safety_letter=has_safety_letter,
+        has_supply_shortage=has_supply_shortage,
+        is_supply_report_target=is_supply_report_target,
         sort=sort,
         page=page,
         size=size,

@@ -5,17 +5,25 @@ import time
 from collections.abc import Callable
 
 from yak.etl.ext_monographs import rebuild_drug_monograph_links, run_monograph_etl
-from yak.etl.hira_odcloud import sync_hira_atc, sync_hira_disease, sync_hira_std_codes
+from yak.etl.hira_odcloud import (
+    sync_hira_atc,
+    sync_hira_disease,
+    sync_hira_std_codes,
+    sync_hira_supply_targets,
+)
 from yak.etl.hira_xml import sync_hira_dgamt, sync_hira_ingr
 from yak.etl.link_drug_diseases import sync_drug_disease_links
-from yak.etl.mfds_dur import DUR_TARGETS, sync_dur_target
+from yak.etl.mfds_dur import DUR_TARGETS, sync_dur_ingr_rules, sync_dur_target
 from yak.etl.mfds_ext import (
+    sync_admin_disposition_links,
+    sync_admin_dispositions,
     sync_bundles,
     sync_domestic_patents,
     sync_patents,
     sync_revaluations,
     sync_safety_letter_links,
     sync_safety_letters,
+    sync_supply_shortages,
 )
 from yak.etl.mfds_permit import (
     find_missing_main_ingr_items,
@@ -61,8 +69,20 @@ def _build_domestic_steps(
     steps.extend(
         [
             (
+                "mfds_dur_ingr_rules",
+                lambda: sync_dur_ingr_rules(run_mode=run_mode, run_date=run_date),
+            ),
+            (
                 "mfds_drug_recalls",
                 lambda: sync_recalls(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "mfds_supply_shortages",
+                lambda: sync_supply_shortages(run_mode=run_mode, run_date=run_date),
+            ),
+            (
+                "mfds_admin_dispositions",
+                lambda: sync_admin_dispositions(run_mode=run_mode, run_date=run_date),
             ),
             (
                 "mfds_safety_letters",
@@ -104,6 +124,10 @@ def _build_domestic_steps(
                 "hira_std_code_master",
                 lambda: sync_hira_std_codes(run_mode=run_mode, run_date=run_date),
             ),
+            (
+                "hira_supply_report_targets",
+                lambda: sync_hira_supply_targets(run_mode=run_mode, run_date=run_date),
+            ),
         ]
     )
     return steps
@@ -142,6 +166,7 @@ def run_full_domestic(
         sync_drug_disease_links(run_mode="full", run_date=today)
         rebuild_drug_monograph_links(run_mode="full", run_date=today)
         sync_safety_letter_links(run_mode="full", run_date=today)
+        sync_admin_disposition_links(run_mode="full", run_date=today)
 
     if refresh_gold:
         print("\n--- [gold] Materialized Views 무중단 갱신 ---")
@@ -164,6 +189,7 @@ def run_daily(*, run_date: str | None = None, lookback_days: int = 2) -> None:
     if touched_seqs:
         sync_main_ingrs_for_items(touched_seqs, run_date=today, run_mode="daily")
     sync_recalls(run_mode="daily", run_date=today)
+    sync_supply_shortages(run_mode="daily", run_date=today)
     sync_safety_letters(run_mode="daily", run_date=today)
     sync_safety_letter_links(run_mode="daily", run_date=today)
 
@@ -203,13 +229,17 @@ def run_weekly(*, run_date: str | None = None) -> None:
     sync_comp(run_mode="weekly", run_date=today)
     for dur_key in DUR_TARGETS:
         sync_dur_target(dur_key, run_mode="weekly", run_date=today)
+    sync_dur_ingr_rules(run_mode="weekly", run_date=today)
     sync_recalls(run_mode="weekly", run_date=today)
+    sync_supply_shortages(run_mode="weekly", run_date=today)
+    sync_admin_dispositions(run_mode="weekly", run_date=today)
     sync_safety_letters(run_mode="weekly", run_date=today)
     sync_bundles(run_mode="weekly", run_date=today)
     sync_domestic_patents(run_mode="weekly", run_date=today)
     sync_patents(run_mode="weekly", run_date=today)
     sync_revaluations(run_mode="weekly", run_date=today)
     sync_safety_letter_links(run_mode="weekly", run_date=today)
+    sync_admin_disposition_links(run_mode="weekly", run_date=today)
 
     if diff_seqs:
         seq_list = sorted(diff_seqs)
@@ -245,6 +275,7 @@ def run_monthly(
     sync_hira_disease(run_mode="monthly", run_date=today)
 
     sync_hira_std_codes(run_mode="monthly", run_date=today)
+    sync_hira_supply_targets(run_mode="monthly", run_date=today)
 
     sync_drug_disease_links(run_mode="monthly", run_date=today)
     refresh_matviews(concurrent=True)

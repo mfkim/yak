@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
+  AlertTriangle,
   ArrowLeft,
   ExternalLink,
   FileText,
@@ -29,16 +30,19 @@ export type DetailSectionKey =
   | "ingredients"
   | "dur"
   | "reimbursement"
+  | "diseases"
   | "special";
 
 interface DrugDetailHeroProps {
   detail: DrugDetail;
   onNavigateToSection: (section: DetailSectionKey) => void;
+  onNavigateToAlternatives?: () => void;
 }
 
 export function DrugDetailHero({
   detail,
   onNavigateToSection,
+  onNavigateToAlternatives,
 }: DrugDetailHeroProps) {
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
@@ -63,9 +67,15 @@ export function DrugDetailHero({
 
   const mfdsDetailUrl = getMfdsItemDetailUrl(detail.item_seq);
   const fullImageUrl = detail.big_image_url || detail.item_image;
+  const etcShort =
+    detail.etc_otc_name === "전문의약품"
+      ? "전문"
+      : detail.etc_otc_name === "일반의약품"
+        ? "일반"
+        : detail.etc_otc_name;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-3">
         <button
           type="button"
@@ -83,37 +93,76 @@ export function DrugDetailHero({
         </button>
 
         <span className="font-mono text-xs text-slate-400">
-          품목기준코드 {detail.item_seq}
+          품목코드 {detail.item_seq}
         </span>
       </div>
 
       {detail.safety_brief.has_active_recall && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-3">
             <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
             <div>
               <p className="text-sm font-bold text-rose-900">
-                현재 활성 회수·판매중지 명령이 등록된 의약품입니다
+                활성 회수 · 판매중지 명령이 등록된 품목입니다
               </p>
               <p className="mt-0.5 text-xs text-rose-700">
                 회수 이력 {detail.safety_brief.recall_count}건
                 {detail.safety_brief.latest_recall_date
                   ? ` · 최근 명령일 ${formatDate(detail.safety_brief.latest_recall_date)}`
-                  : ""}
-                . 제조번호와 사용기한을 반드시 확인하세요.
+                  : ""}{" "}
+                — 제조번호(Lot)와 사용기한을 확인하세요.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => onNavigateToSection("special")}
-            className="shrink-0 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
+            className="shrink-0 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
           >
-            회수 이력 확인
+            회수 내역 보기
           </button>
+        </div>
+      )}
+
+      {detail.safety_brief.has_recent_supply_shortage && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+            <div>
+              <p className="text-sm font-bold text-amber-900">
+                최근 1년 내 식약처 공급부족 보고가 접수된 품목입니다
+              </p>
+              <p className="mt-0.5 text-xs text-amber-800">
+                최근 보고일{" "}
+                {formatDate(detail.safety_brief.latest_supply_shortage_date)} ·
+                누적 보고 {detail.safety_brief.supply_shortage_count}건
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {onNavigateToAlternatives && (
+              <button
+                type="button"
+                onClick={onNavigateToAlternatives}
+                className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100/60"
+              >
+                대체·묶음약 확인
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => onNavigateToSection("special")}
+              className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-700"
+            >
+              보고 이력
+            </button>
+          </div>
         </div>
       )}
 
@@ -151,48 +200,93 @@ export function DrugDetailHero({
 
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                {detail.etc_otc_name && (
+                {etcShort && (
                   <Badge
-                    variant={
-                      detail.etc_otc_name === "전문의약품" ? "blue" : "sky"
-                    }
+                    variant={etcShort === "전문" ? "blue" : "sky"}
+                    emphasis="solid"
+                    size="md"
                   >
-                    {detail.etc_otc_name}
+                    {etcShort}
                   </Badge>
                 )}
                 <Badge
                   variant={
                     detail.pay_type_label === "급여" ? "emerald" : "slate"
                   }
+                  size="md"
                 >
                   {detail.pay_type_label}
                   {detail.max_price && detail.max_price > 0
-                    ? ` · ${formatPrice(detail.max_price)}`
+                    ? ` ${formatPrice(detail.max_price)}`
                     : ""}
                 </Badge>
-                <Badge variant={detail.is_active_permit ? "emerald" : "rose"}>
+                <Badge
+                  variant={detail.is_active_permit ? "emerald" : "rose"}
+                  emphasis={detail.is_active_permit ? "soft" : "solid"}
+                  dot={detail.is_active_permit}
+                  size="md"
+                >
                   {detail.is_active_permit
-                    ? "유통 중(정상)"
-                    : (detail.cancel_status ?? "유통 중지")}
+                    ? "정상"
+                    : (detail.cancel_status ?? "중지")}
                 </Badge>
-                {detail.special_flags.is_comp_drug && (
-                  <Badge variant="violet">대조약</Badge>
+
+                {detail.safety_brief.has_active_recall && (
+                  <Badge variant="rose" emphasis="solid" size="md">
+                    회수중
+                  </Badge>
                 )}
-                {detail.special_flags.is_bioeq && (
-                  <Badge variant="emerald">생동성 인정</Badge>
+                {detail.safety_brief.has_recent_supply_shortage && (
+                  <Badge variant="amber" emphasis="solid" size="md">
+                    공급부족
+                  </Badge>
                 )}
-                {detail.special_flags.is_rare_drug && (
-                  <Badge variant="amber">희귀의약품</Badge>
+                {detail.safety_brief.has_active_admin_disposition && (
+                  <Badge variant="rose" emphasis="solid" size="md">
+                    행정처분
+                  </Badge>
                 )}
                 {detail.special_flags.is_narcotic && (
-                  <Badge variant="rose">
+                  <Badge variant="rose" emphasis="solid" size="md">
                     {detail.special_flags.narcotic_kind ?? "마약류"}
                   </Badge>
                 )}
-                {detail.tab_counts.bundle_count > 0 && (
-                  <Badge variant="blue">
-                    위수탁 묶음 {detail.tab_counts.bundle_count}품목
+
+                {detail.special_flags.is_comp_drug && (
+                  <Badge variant="violet" size="md">
+                    대조약
                   </Badge>
+                )}
+                {detail.special_flags.is_bioeq && (
+                  <Badge variant="emerald" size="md">
+                    생동
+                  </Badge>
+                )}
+                {detail.special_flags.is_safety_otc && (
+                  <Badge variant="emerald" size="md">
+                    안전상비
+                  </Badge>
+                )}
+                {detail.special_flags.is_rare_drug && (
+                  <Badge variant="amber" size="md">
+                    희귀
+                  </Badge>
+                )}
+                {detail.special_flags.is_supply_report_target && (
+                  <Badge variant="sky" size="md">
+                    수급관리
+                  </Badge>
+                )}
+                {detail.tab_counts.bundle_count > 0 && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToAlternatives}
+                    className="inline-flex"
+                  >
+                    <Badge variant="blue" size="md">
+                      묶음 {detail.tab_counts.bundle_count}
+                    </Badge>
+                  </button>
                 )}
                 {detail.tab_counts.safety_letter_count > 0 && (
                   <button
@@ -200,8 +294,8 @@ export function DrugDetailHero({
                     onClick={() => onNavigateToSection("special")}
                     className="inline-flex"
                   >
-                    <Badge variant="amber">
-                      안전성 서한 {detail.tab_counts.safety_letter_count}건
+                    <Badge variant="amber" size="md">
+                      서한 {detail.tab_counts.safety_letter_count}
                     </Badge>
                   </button>
                 )}
@@ -343,9 +437,9 @@ export function DrugDetailHero({
                   {detail.atc_lvl4 && (
                     <Link
                       to={`/drugs?atc_lvl4=${encodeURIComponent(detail.atc_lvl4)}`}
-                      className="inline-flex items-center rounded-md border border-brand-200 bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
+                      className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
                     >
-                      동일 계열 검색
+                      동일 계열
                     </Link>
                   )}
                 </span>

@@ -23,7 +23,16 @@ from yak.api.schemas.drug_tabs import (
 )
 from yak.api.schemas.dur import DrugDurComboDrugsResponse, DrugDurResponse
 from yak.api.schemas.recall import DrugRecallsResponse
-from yak.api.services import drug_tabs_service, dur_service, recall_service
+from yak.api.schemas.supply_admin import (
+    DrugAdminDispositionsResponse,
+    DrugSupplyShortagesResponse,
+)
+from yak.api.services import (
+    drug_tabs_service,
+    dur_service,
+    recall_service,
+    supply_admin_service,
+)
 
 router = APIRouter(prefix="/drugs", tags=["drugs"])
 
@@ -412,6 +421,46 @@ def get_drug_safety_letters(
     ],
 ) -> ApiResponse[DrugSafetyLettersResponse]:
     data, cached = drug_tabs_service.get_drug_safety_letters(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/supply-shortages",
+    response_model=ApiResponse[DrugSupplyShortagesResponse],
+    summary="품목별 식약처 의약품 공급부족 보고 이력 조회",
+)
+def get_drug_supply_shortages(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugSupplyShortagesResponse]:
+    data, cached = supply_admin_service.get_drug_supply_shortages(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/admin-dispositions",
+    response_model=ApiResponse[DrugAdminDispositionsResponse],
+    summary="품목별 식약처 의약품 행정처분 이력 조회",
+)
+def get_drug_admin_dispositions(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugAdminDispositionsResponse]:
+    data, cached = supply_admin_service.get_drug_admin_dispositions(
         conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
     )
     return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))

@@ -10,22 +10,21 @@ export type BadgeVariant =
   | "violet"
   | "sky";
 
-const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  blue: "bg-blue-50 text-blue-700 border-blue-200/70",
-  emerald: "bg-emerald-50 text-emerald-700 border-emerald-200/70",
-  slate: "bg-slate-100 text-slate-600 border-slate-200/80",
-  amber: "bg-amber-50 text-amber-800 border-amber-200/80",
-  rose: "bg-rose-50 text-rose-700 border-rose-200/80",
-  violet: "bg-violet-50 text-violet-700 border-violet-200/70",
-  sky: "bg-sky-50 text-sky-700 border-sky-200/70",
-};
+export type BadgeEmphasis = "soft" | "solid";
+export type BadgeSize = "sm" | "md";
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   variant?: BadgeVariant;
+  emphasis?: BadgeEmphasis;
+  size?: BadgeSize;
+  dot?: boolean;
 }
 
 export function Badge({
   variant = "slate",
+  emphasis = "soft",
+  size = "sm",
+  dot = false,
   className,
   children,
   ...rest
@@ -33,12 +32,14 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium leading-tight whitespace-nowrap",
-        VARIANT_CLASSES[variant],
+        "yak-badge",
+        size === "md" ? "yak-badge-md" : "yak-badge-sm",
+        `yak-badge-${emphasis}-${variant}`,
         className,
       )}
       {...rest}
     >
+      {dot && <span aria-hidden="true" className="yak-badge-dot" />}
       {children}
     </span>
   );

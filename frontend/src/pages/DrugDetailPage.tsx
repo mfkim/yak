@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { AlternativesSection } from "@/features/drug-detail/AlternativesSection";
+import { DiseasesTab } from "@/features/drug-detail/DiseasesTab";
 import {
   DrugDetailHero,
   type DetailSectionKey,
@@ -83,11 +84,20 @@ export function DrugDetailPage() {
   const detail = detailQuery.data;
   const durTotal =
     detail.tab_counts.dur_rule_count + detail.tab_counts.dur_combo_count;
+  const pkgCount =
+    detail.tab_counts.barcode_count || detail.tab_counts.edi_count;
+  const specialTotal =
+    detail.tab_counts.recall_count +
+    detail.tab_counts.supply_shortage_count +
+    detail.tab_counts.admin_disposition_count +
+    detail.tab_counts.safety_letter_count +
+    detail.tab_counts.patent_count;
 
   const sections: ReadonlyArray<{
     key: DetailSectionKey;
     label: string;
     badge?: number;
+    alert?: boolean;
   }> = [
     { key: "permit", label: "허가사항" },
     { key: "guide", label: "복약·식별" },
@@ -98,21 +108,28 @@ export function DrugDetailPage() {
     },
     {
       key: "dur",
-      label: "DUR정보(금기)",
+      label: "DUR·금기",
       badge: durTotal || undefined,
+      alert: durTotal > 0,
     },
     {
       key: "reimbursement",
-      label: "급여·포장·상병",
+      label: "급여·포장",
+      badge: pkgCount || undefined,
+    },
+    {
+      key: "diseases",
+      label: "상병코드",
       badge: detail.tab_counts.disease_link_count || undefined,
     },
     {
       key: "special",
-      label: "특수의약품·특허·회수",
-      badge:
-        detail.tab_counts.recall_count +
-          detail.tab_counts.safety_letter_count +
-          detail.tab_counts.patent_count || undefined,
+      label: "규제·특허·수급",
+      badge: specialTotal || undefined,
+      alert:
+        detail.safety_brief.has_active_recall ||
+        detail.safety_brief.has_recent_supply_shortage ||
+        detail.safety_brief.has_active_admin_disposition,
     },
   ];
 
@@ -123,6 +140,12 @@ export function DrugDetailPage() {
         .getElementById("drug-detail-content")
         ?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
+  }
+
+  function scrollToAlternatives() {
+    document
+      .getElementById("drug-alternatives-section")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function handleTabKeyDown(
@@ -151,6 +174,7 @@ export function DrugDetailPage() {
       <DrugDetailHero
         detail={detail}
         onNavigateToSection={scrollToSection}
+        onNavigateToAlternatives={scrollToAlternatives}
       />
 
       <nav
@@ -160,7 +184,7 @@ export function DrugDetailPage() {
         <div
           role="tablist"
           aria-label="상세 정보 탭"
-          className="flex gap-1 overflow-x-auto"
+          className="flex gap-0.5 overflow-x-auto"
         >
           {sections.map((section, index) => {
             const selected = activeSection === section.key;
@@ -178,19 +202,21 @@ export function DrugDetailPage() {
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveSection(section.key)}
                 onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`relative inline-flex min-h-12 shrink-0 items-center gap-1.5 px-3 text-xs font-semibold transition sm:min-h-14 sm:px-4 sm:text-sm ${
+                className={`relative inline-flex min-h-12 shrink-0 items-center gap-1.5 px-3 text-xs font-bold transition sm:min-h-13 sm:px-3.5 sm:text-sm ${
                   selected
-                    ? "text-brand-700 after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand-600 sm:after:inset-x-4"
+                    ? "text-brand-700 after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand-600 sm:after:inset-x-3.5"
                     : "text-slate-500 hover:text-slate-800"
                 }`}
               >
                 {section.label}
                 {section.badge !== undefined && (
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                      selected
-                        ? "bg-brand-50 text-brand-700"
-                        : "bg-slate-100 text-slate-500"
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] font-extrabold leading-none ${
+                      section.alert
+                        ? "bg-rose-600 text-white"
+                        : selected
+                          ? "bg-brand-600 text-white"
+                          : "bg-slate-200/80 text-slate-600"
                     }`}
                   >
                     {section.badge}
@@ -230,6 +256,9 @@ export function DrugDetailPage() {
             key={detail.item_seq}
             itemSeq={detail.item_seq}
           />
+        )}
+        {activeSection === "diseases" && (
+          <DiseasesTab key={detail.item_seq} itemSeq={detail.item_seq} />
         )}
         {activeSection === "special" && (
           <SpecialRecallTab key={detail.item_seq} detail={detail} />

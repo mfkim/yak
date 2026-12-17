@@ -14,6 +14,11 @@ class DrugDurRuleItem(BaseModel):
     ingr_code: str | None = None
     ingr_name: str | None = None
     ingr_eng_name: str | None = None
+    form_name: str | None = None
+    preg_grade: str | None = None
+    max_qty: str | None = None
+    max_dosage_term: str | None = None
+    age_base: str | None = None
     mix_type: str | None = None
     mix_ingr: str | None = None
     main_ingr: str | None = None
@@ -126,6 +131,10 @@ class DurCheckIndividualAlert(BaseModel):
     dur_type: str
     type_name: str | None = None
     ingr_name: str | None = None
+    preg_grade: str | None = None
+    max_qty: str | None = None
+    max_dosage_term: str | None = None
+    age_base: str | None = None
     prohibit_content: str | None = None
     remark: str | None = None
 

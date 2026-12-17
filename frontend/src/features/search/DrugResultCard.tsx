@@ -1,10 +1,5 @@
 import { Link } from "react-router-dom";
-import {
-  AlertOctagon,
-  Check,
-  GitCompareArrows,
-  ShieldAlert,
-} from "lucide-react";
+import { Check, GitCompareArrows, ShieldAlert } from "lucide-react";
 import type { DrugSearchItem } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
@@ -42,16 +37,28 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
   function handleDurToggle() {
     const res = toggleDur(trayPayload);
     if (res === "limit") {
-      onTrayNotice?.(`DUR 점검함은 최대 ${MAX_DUR_ITEMS}개까지 담을 수 있습니다.`);
+      onTrayNotice?.(
+        `DUR 점검함은 최대 ${MAX_DUR_ITEMS}개까지 담을 수 있습니다.`,
+      );
     }
   }
 
   function handleCompareToggle() {
     const res = toggleCompare(trayPayload);
     if (res === "limit") {
-      onTrayNotice?.(`의약품 비교함은 최대 ${MAX_COMPARE_ITEMS}개까지 담을 수 있습니다.`);
+      onTrayNotice?.(
+        `의약품 비교함은 최대 ${MAX_COMPARE_ITEMS}개까지 담을 수 있습니다.`,
+      );
     }
   }
+
+  const etcShort =
+    drug.etc_otc_name === "전문의약품"
+      ? "전문"
+      : drug.etc_otc_name === "일반의약품"
+        ? "일반"
+        : drug.etc_otc_name;
+  const durTotal = drug.dur_rule_count + drug.dur_combo_count;
 
   return (
     <article
@@ -92,6 +99,14 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          {etcShort && (
+            <Badge
+              variant={etcShort === "전문" ? "blue" : "sky"}
+              emphasis="solid"
+            >
+              {etcShort}
+            </Badge>
+          )}
           <Link
             to={`/drugs/${drug.item_seq}`}
             className="break-words text-sm font-bold text-slate-900 transition group-hover:text-brand-700 sm:text-base"
@@ -103,15 +118,10 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
               {drug.entp_name}
             </span>
           )}
-          {drug.etc_otc_name && (
-            <Badge
-              variant={drug.etc_otc_name === "전문의약품" ? "blue" : "sky"}
-            >
-              {drug.etc_otc_name}
-            </Badge>
-          )}
           {!drug.is_active_permit && (
-            <Badge variant="slate">{drug.cancel_status ?? "유통 중지"}</Badge>
+            <Badge variant="rose" emphasis="solid">
+              {drug.cancel_status ?? "중지"}
+            </Badge>
           )}
         </div>
 
@@ -122,61 +132,64 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
             </span>
           )}
           {drug.edi_code && (
-            <span>
-              <span className="text-slate-400">보험코드 </span>
-              <span className="font-mono font-medium text-slate-700">
-                {drug.edi_code}
-              </span>
-            </span>
+            <span className="font-mono text-slate-500">EDI {drug.edi_code}</span>
           )}
-          <span>
-            <span className="text-slate-400">보험구분 </span>
-            <span
-              className={cn(
-                "font-semibold",
-                drug.pay_type_label === "급여"
-                  ? "text-emerald-700"
-                  : "text-slate-600",
-              )}
-            >
-              {drug.pay_type_label}
-              {drug.max_price && drug.max_price > 0
-                ? ` (${formatPrice(drug.max_price)})`
-                : ""}
-            </span>
+          <span
+            className={cn(
+              "font-bold",
+              drug.pay_type_label === "급여"
+                ? "text-emerald-700"
+                : "text-slate-500",
+            )}
+          >
+            {drug.pay_type_label}
+            {drug.max_price && drug.max_price > 0
+              ? ` ${formatPrice(drug.max_price)}`
+              : ""}
           </span>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1">
           {drug.has_active_recall && (
-            <Badge variant="rose">
-              <AlertOctagon className="h-3 w-3" />
-              활성 회수·판매중지
+            <Badge variant="rose" emphasis="solid">
+              회수중
             </Badge>
           )}
+          {drug.has_recent_supply_shortage && (
+            <Badge variant="amber" emphasis="solid">
+              공급부족
+            </Badge>
+          )}
+          {drug.has_active_admin_disposition && (
+            <Badge variant="rose" emphasis="solid">
+              행정처분
+            </Badge>
+          )}
+          {drug.is_narcotic && (
+            <Badge variant="rose" emphasis="solid">
+              마약류
+            </Badge>
+          )}
+
+          {drug.has_dur_pregnancy && <Badge variant="rose">임부금기</Badge>}
           {(drug.safety_letter_count ?? 0) > 0 && (
-            <Badge variant="amber">
-              안전성 서한 {drug.safety_letter_count}건
-            </Badge>
+            <Badge variant="amber">서한 {drug.safety_letter_count}</Badge>
           )}
-          {drug.is_safety_otc && <Badge variant="emerald">안전상비약</Badge>}
           {drug.is_comp_drug && <Badge variant="violet">대조약</Badge>}
-          {drug.is_bioeq && <Badge variant="emerald">생동성 인정</Badge>}
-          {drug.is_rare_drug && <Badge variant="amber">희귀의약품</Badge>}
-          {drug.is_narcotic && <Badge variant="rose">마약류</Badge>}
-          {drug.has_dur_pregnancy && <Badge variant="amber">임부금기</Badge>}
-          {drug.dur_rule_count + drug.dur_combo_count > 0 && (
-            <Badge variant="slate">
-              DUR {drug.dur_rule_count + drug.dur_combo_count}건
-            </Badge>
+          {drug.is_bioeq && <Badge variant="emerald">생동</Badge>}
+          {drug.is_safety_otc && <Badge variant="emerald">안전상비</Badge>}
+          {drug.is_rare_drug && <Badge variant="amber">희귀</Badge>}
+          {drug.is_supply_report_target && (
+            <Badge variant="sky">수급관리</Badge>
           )}
           {(drug.bundle_count ?? 0) > 0 && (
-            <Badge variant="blue">위수탁 묶음 {drug.bundle_count}</Badge>
+            <Badge variant="blue">묶음 {drug.bundle_count}</Badge>
           )}
+          {durTotal > 0 && <Badge variant="slate">DUR {durTotal}</Badge>}
           {(drug.patent_count ?? 0) > 0 && (
-            <Badge variant="violet">등재특허 {drug.patent_count}</Badge>
+            <Badge variant="slate">특허 {drug.patent_count}</Badge>
           )}
-          {drug.has_monograph && <Badge variant="sky">FDA 모노그래프</Badge>}
+          {drug.has_monograph && <Badge variant="sky">FDA</Badge>}
           {drug.has_easy_guide && <Badge variant="slate">e약은요</Badge>}
         </div>
       </div>
@@ -188,7 +201,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
           aria-pressed={inCompare}
           aria-label={inCompare ? "비교함에서 제거" : "비교함에 담기"}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-medium transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
             inCompare
               ? "border-brand-300 bg-brand-50 text-brand-700"
               : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
@@ -206,7 +219,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
           aria-pressed={inDur}
           aria-label={inDur ? "DUR 점검함에서 제거" : "DUR 점검함에 담기"}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-medium transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
             inDur
               ? "border-amber-300 bg-amber-50 text-amber-800"
               : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",

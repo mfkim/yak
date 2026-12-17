@@ -17,7 +17,7 @@ from yak.config import get_settings
 from yak.db import UpsertStats, soft_delete_missing, upsert_records
 from yak.http import ApiRequestError, create_http_client, request_with_retry
 from yak.ops import WapViolationError, etl_run
-from yak.utils import clean_str, parse_bool_yn, parse_date, parse_int
+from yak.utils import clean_str, parse_bool_yn, parse_date, parse_int, sha256_key
 
 ODCLOUD_API_BASE = "https://api.odcloud.kr/api"
 ODCLOUD_OAS_URL = "https://infuser.odcloud.kr/oas/docs"
@@ -35,6 +35,11 @@ DEFAULT_DISEASE_URL = (
 STD_CODE_NAMESPACE = "15067462/v1"
 DEFAULT_STD_CODE_URL = (
     "https://api.odcloud.kr/api/15067462/v1/uddi:809646c2-7da2-4073-b23f-b0eeff3904d0"
+)
+
+SUPPLY_TARGET_NAMESPACE = "15054463/v1"
+DEFAULT_SUPPLY_TARGET_URL = (
+    "https://api.odcloud.kr/api/15054463/v1/uddi:45d57dc0-7039-4943-8c7a-96f844e814fa"
 )
 
 _ATC_REQUIRED_KEYS = (
@@ -615,12 +620,147 @@ def sync_hira_disease(
         return ctx.stats
 
 
+def transform_supply_target_row(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """심평원 생산·수입·공급중단 보고대상 의약품(15054463/v1) 단일 행 정형 변환."""
+    norm = _normalize_row(raw)
+    item_seq = _clean_code_token(norm.get("품목기준코드"), 20)
+    rep_raw = _clean_code_token(norm.get("대표코드") or norm.get("표준코드"), 20)
+    if rep_raw and rep_raw.isdigit() and 9 < len(rep_raw) < 13:
+        rep_raw = rep_raw.zfill(13)
+    item_name = norm.get("제품명") or norm.get("품목명")
+    if not item_seq and not rep_raw and not item_name:
+        return None
+
+    year_int = parse_int(norm.get("공고년도") or norm.get("공고연도"))
+    announce_year = (
+        year_int if (year_int is not None and 1990 <= year_int <= 2100) else None
+    )
+    etc_otc = norm.get("전문일반 구분") or norm.get("전문일반구분")
+    atc_raw = _clean_code_token(norm.get("ATC코드"), 20)
+    atc_code = atc_raw.upper() if atc_raw else None
+    tkey = sha256_key(announce_year, rep_raw, item_seq, item_name)
+
+    return {
+        "target_key": tkey,
+        "item_seq": item_seq,
+        "rep_code": rep_raw,
+        "item_name": item_name,
+        "entp_name": norm.get("업체명"),
+        "etc_otc_name": etc_otc[:30] if etc_otc else None,
+        "atc_code": atc_code,
+        "announce_year": announce_year,
+    }
+
+
+def sync_hira_supply_targets(
+    *,
+    run_mode: str = "full",
+    run_date: str | None = None,
+    url_override: str | None = None,
+) -> UpsertStats:
+    """심평원 생산·수입·공급중단 보고대상 의약품(15054463/v1) 최신 UDDI 자동 탐색 · 무인 동기화."""
+    today = run_date or datetime.datetime.now().strftime("%Y%m%d")
+    started = time.perf_counter()
+    pk_columns = ["target_key"]
+
+    with (
+        etl_run(
+            "hira_supply_report_targets",
+            schema_name="src",
+            run_mode=run_mode,
+            watermark_to=today,
+        ) as ctx,
+        create_http_client(timeout=45.0) as client,
+        BronzeWriter("hira_supply_report_targets", mode="full", run_date=today) as bw,
+    ):
+        ctx.bronze_path = bw.relative_path
+        api_url, summary = _resolve_target_url(
+            client,
+            namespace=SUPPLY_TARGET_NAMESPACE,
+            default_url=DEFAULT_SUPPLY_TARGET_URL,
+            env_var="HIRA_SUPPLY_TARGET_API_URL",
+            url_override=url_override,
+        )
+        print(f"[hira_supply_report_targets] 엔드포인트: {api_url} ({summary})")
+
+        buffer: list[dict[str, Any]] = []
+        active_keys: set[tuple[Any, ...]] = set()
+        wap_checked = False
+        header_checked = False
+        api_total = 0
+
+        for _page, total_count, raw_items in fetch_odcloud_pages(client, api_url):
+            if not wap_checked:
+                api_total = total_count
+                ctx.api_total_count = total_count
+                bw.api_total_count = total_count
+                ctx.assert_wap_safe(total_count)
+                wap_checked = True
+                print(
+                    f"[hira_supply_report_targets] 수집 시작 (api_total={total_count:,})"
+                )
+
+            if not header_checked and raw_items:
+                sample_keys = {str(k).strip() for k in raw_items[0]}
+                if "품목기준코드" not in sample_keys and "대표코드" not in sample_keys:
+                    raise KeyError(
+                        f"hira_supply_report_targets 필수 식별 컬럼 누락: {sample_keys}"
+                    )
+                header_checked = True
+
+            for raw in raw_items:
+                bw.write(raw)
+                rec = transform_supply_target_row(raw)
+                if rec is None:
+                    continue
+                k_tup = (rec["target_key"],)
+                if k_tup in active_keys:
+                    continue
+                active_keys.add(k_tup)
+                buffer.append(rec)
+
+            if len(buffer) >= 2000:
+                ctx.stats.add(
+                    upsert_records(
+                        "src", "hira_supply_report_targets", buffer, pk_columns
+                    )
+                )
+                buffer.clear()
+
+        if buffer:
+            ctx.stats.add(
+                upsert_records("src", "hira_supply_report_targets", buffer, pk_columns)
+            )
+            buffer.clear()
+
+        if api_total > 0 and bw.record_count < int(api_total * 0.95):
+            raise WapViolationError(
+                f"[수집 불완전] hira_supply_report_targets: total={api_total:,} vs 실수집={bw.record_count:,}"
+            )
+
+        if active_keys:
+            ctx.stats.deleted = soft_delete_missing(
+                "src", "hira_supply_report_targets", pk_columns, active_keys
+            )
+
+        elapsed = time.perf_counter() - started
+        print(
+            f"[hira_supply_report_targets] 완료 ({elapsed:.1f}s) | "
+            f"fetched={ctx.stats.fetched:,}, ins={ctx.stats.inserted:,}, "
+            f"upd={ctx.stats.updated:,}, unchg={ctx.stats.unchanged:,}, "
+            f"del={ctx.stats.deleted:,} | bronze={bw.relative_path}"
+        )
+        return ctx.stats
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="심평원 odcloud 3종(ATC 매핑 · KCD 상병마스터 · 의약품표준코드) ETL"
     )
     parser.add_argument(
-        "--target", choices=["atc", "disease", "std_code", "all"], default="all"
+        "--target",
+        choices=["atc", "disease", "std_code", "supply_target", "all"],
+        default="all",
     )
     parser.add_argument("--mode", choices=["full", "monthly"], default="full")
     parser.add_argument("--run-date", default=None, help="YYYYMMDD (기본: 오늘)")
@@ -646,6 +786,12 @@ def main() -> None:
             run_mode=args.mode,
             run_date=args.run_date,
             url_override=args.url if args.target == "std_code" else None,
+        )
+    if args.target in {"supply_target", "all"}:
+        sync_hira_supply_targets(
+            run_mode=args.mode,
+            run_date=args.run_date,
+            url_override=args.url if args.target == "supply_target" else None,
         )
 
 

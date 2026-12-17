@@ -99,6 +99,11 @@ def _to_search_item(row: dict[str, Any]) -> DrugSearchItem:
         patent_count=int(row.get("patent_count") or 0),
         reval_count=int(row.get("reval_count") or 0),
         safety_letter_count=int(row.get("safety_letter_count") or 0),
+        supply_shortage_count=int(row.get("supply_shortage_count") or 0),
+        has_recent_supply_shortage=bool(row.get("has_recent_supply_shortage")),
+        is_supply_report_target=bool(row.get("is_supply_report_target")),
+        admin_disposition_count=int(row.get("admin_disposition_count") or 0),
+        has_active_admin_disposition=bool(row.get("has_active_admin_disposition")),
     )
 
 
@@ -124,6 +129,8 @@ def _extract_special_flags(row: dict[str, Any]) -> DrugSpecialFlags:
         reexam_period=row.get("reexam_period"),
         data_protect_start_date=row.get("data_protect_start_date"),
         data_protect_end_date=row.get("data_protect_end_date"),
+        is_supply_report_target=bool(row.get("is_supply_report_target")),
+        supply_report_year=row.get("supply_report_year"),
     )
 
 
@@ -132,6 +139,12 @@ def _extract_safety_brief(row: dict[str, Any]) -> DrugSafetyBrief:
         has_active_recall=bool(row.get("has_active_recall")),
         recall_count=int(row.get("recall_count") or 0),
         latest_recall_date=row.get("latest_recall_date"),
+        safety_letter_count=int(row.get("safety_letter_count") or 0),
+        supply_shortage_count=int(row.get("supply_shortage_count") or 0),
+        has_recent_supply_shortage=bool(row.get("has_recent_supply_shortage")),
+        latest_supply_shortage_date=row.get("latest_supply_shortage_date"),
+        admin_disposition_count=int(row.get("admin_disposition_count") or 0),
+        has_active_admin_disposition=bool(row.get("has_active_admin_disposition")),
         dur_rule_count=int(row.get("dur_rule_count") or 0),
         dur_combo_count=int(row.get("dur_combo_count") or 0),
         dur_type_codes=[str(x) for x in (row.get("dur_type_codes") or [])],
@@ -164,6 +177,8 @@ def search_drugs(
     has_bundle: bool | None = None,
     has_patent: bool | None = None,
     has_safety_letter: bool | None = None,
+    has_supply_shortage: bool | None = None,
+    is_supply_report_target: bool | None = None,
     sort: str,
     page: int,
     size: int,
@@ -186,6 +201,8 @@ def search_drugs(
         "has_bundle": has_bundle,
         "has_patent": has_patent,
         "has_safety_letter": has_safety_letter,
+        "has_supply_shortage": has_supply_shortage,
+        "is_supply_report_target": is_supply_report_target,
         "sort": sort,
         "page": page,
         "size": size,
@@ -217,6 +234,8 @@ def search_drugs(
         has_bundle=has_bundle,
         has_patent=has_patent,
         has_safety_letter=has_safety_letter,
+        has_supply_shortage=has_supply_shortage,
+        is_supply_report_target=is_supply_report_target,
         sort=sort,
         page=page,
         size=size,
@@ -387,6 +406,13 @@ def compare_drugs(
                 latest_patent_end_date=row.get("latest_patent_end_date"),
                 reval_count=int(row.get("reval_count") or 0),
                 safety_letter_count=int(row.get("safety_letter_count") or 0),
+                supply_shortage_count=int(row.get("supply_shortage_count") or 0),
+                has_recent_supply_shortage=bool(row.get("has_recent_supply_shortage")),
+                is_supply_report_target=bool(row.get("is_supply_report_target")),
+                admin_disposition_count=int(row.get("admin_disposition_count") or 0),
+                has_active_admin_disposition=bool(
+                    row.get("has_active_admin_disposition")
+                ),
                 special_flags=_extract_special_flags(row),
                 safety_brief=_extract_safety_brief(row),
             )
@@ -489,6 +515,8 @@ def get_drug_detail(
             patent_count=int(row.get("patent_count") or 0),
             reval_count=int(row.get("reval_count") or 0),
             safety_letter_count=int(row.get("safety_letter_count") or 0),
+            supply_shortage_count=int(row.get("supply_shortage_count") or 0),
+            admin_disposition_count=int(row.get("admin_disposition_count") or 0),
         ),
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
