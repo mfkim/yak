@@ -1369,6 +1369,8 @@ export interface components {
             item_image?: string | null;
             /** Big Image Url */
             big_image_url?: string | null;
+            /** Image Gallery */
+            image_gallery?: components["schemas"]["DrugImageAsset"][];
             /**
              * Has Pill Ident
              * @default false
@@ -1671,6 +1673,20 @@ export interface components {
             image_regist_date?: string | null;
             /** Change Date */
             change_date?: string | null;
+        };
+        /** DrugImageAsset */
+        DrugImageAsset: {
+            /** Url */
+            url: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "ident" | "permit" | "guide";
+            /** Label */
+            label: string;
+            /** Caption */
+            caption?: string | null;
         };
         /** DrugIngredientsResponse */
         DrugIngredientsResponse: {
@@ -2183,6 +2199,10 @@ export interface components {
             hira_unit?: string | null;
             /** Class Name */
             class_name?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
             /** Atc Code */
             atc_code?: string | null;
             /** Atc Lvl4 */

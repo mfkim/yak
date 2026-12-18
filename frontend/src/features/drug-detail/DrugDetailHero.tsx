@@ -105,6 +105,10 @@ export function DrugDetailHero({
   const [copied, setCopied] = useState(false);
   const [consignOpen, setConsignOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
+  const [gallerySel, setGallerySel] = useState<{ seq: string; idx: number }>({
+    seq: "",
+    idx: 0,
+  });
 
   const inCompare = useTrayStore((s) =>
     s.compareItems.some((i) => i.item_seq === detail.item_seq),
@@ -135,7 +139,14 @@ export function DrugDetailHero({
         primaryConsign.company.length > 36));
 
   const mfdsDetailUrl = getMfdsItemDetailUrl(detail.item_seq);
-  const fullImageUrl = detail.big_image_url || detail.item_image;
+  const gallery = detail.image_gallery ?? [];
+  const activeGalleryIdx =
+    gallerySel.seq === detail.item_seq && gallerySel.idx < gallery.length
+      ? gallerySel.idx
+      : 0;
+  const activeHeroImage =
+    gallery[activeGalleryIdx]?.url ?? detail.item_image ?? detail.big_image_url;
+  const fullImageUrl = activeHeroImage || detail.big_image_url || detail.item_image;
   const etcShort =
     detail.etc_otc_name === "전문의약품"
       ? "전문"
@@ -249,7 +260,7 @@ export function DrugDetailHero({
         {/* 상단 헤더: 이미지 + 핵심 배지/제품명/업체 + 우측 한 줄 아이콘 툴바 */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
-            <div className="shrink-0">
+            <div className="shrink-0 space-y-1.5">
               {fullImageUrl ? (
                 <button
                   type="button"
@@ -259,10 +270,19 @@ export function DrugDetailHero({
                   className="group relative block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
                 >
                   <DrugThumb
-                    src={detail.item_image ?? fullImageUrl}
+                    src={activeHeroImage ?? fullImageUrl}
                     alt={detail.item_name}
                     size="lg"
-                    className="h-20 w-24 transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-24 sm:w-32"
+                    formName={detail.form_name}
+                    route={detail.route}
+                    badgeText={
+                      gallery.length > 1
+                        ? `사진 ${activeGalleryIdx + 1}/${gallery.length}`
+                        : !detail.has_pill_ident
+                          ? "제품사진"
+                          : null
+                    }
+                    className="h-[4.25rem] w-[7.5rem] transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-20 sm:w-36"
                   />
                   <span className="no-print absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/35 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                     <Maximize2 className="h-3.5 w-3.5 text-white" />
@@ -273,8 +293,36 @@ export function DrugDetailHero({
                   src={detail.item_image}
                   alt={detail.item_name}
                   size="lg"
-                  className="h-20 w-24 sm:h-24 sm:w-32"
+                  formName={detail.form_name}
+                  route={detail.route}
+                  className="h-[4.25rem] w-[7.5rem] sm:h-20 sm:w-36"
                 />
+              )}
+
+              {gallery.length > 1 && (
+                <div className="no-print flex items-center justify-center gap-1">
+                  {gallery.map((g, idx) => (
+                    <button
+                      key={g.url}
+                      type="button"
+                      onClick={() =>
+                        setGallerySel({ seq: detail.item_seq, idx })
+                      }
+                      className={cn(
+                        "rounded px-1.5 py-0.5 text-[10px] font-semibold transition",
+                        idx === activeGalleryIdx
+                          ? "bg-brand-600 text-white"
+                          : "bg-slate-100 text-slate-500 hover:bg-slate-200",
+                      )}
+                    >
+                      {g.source === "ident"
+                        ? `식별${idx > 0 ? idx + 1 : ""}`
+                        : g.source === "permit"
+                          ? "허가"
+                          : "복약"}
+                    </button>
+                  ))}
+                </div>
               )}
             </div>
 

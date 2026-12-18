@@ -233,6 +233,17 @@ export function GuideIdentTab({
             />
           ) : (
             <div className="space-y-6">
+              {guide.image_url && guide.image_url !== ident?.image_url && (
+                <div className="flex items-center gap-3 rounded-xl bg-slate-50/80 p-3 text-xs text-slate-500">
+                  <DrugThumb
+                    src={guide.image_url}
+                    alt={`${guide.item_name ?? "의약품"} 복약안내 이미지`}
+                    size="md"
+                  />
+                  <span>식약처 e약은요 복약안내 등록 이미지</span>
+                </div>
+              )}
+
               {/* 상단 핵심 요약 (효능·효과 / 복용 방법 2열 + 보관 방법 바) */}
               {(efficacyLines.length > 0 || usageLines.length > 0) && (
                 <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
@@ -471,7 +482,7 @@ export function GuideIdentTab({
                   src={ident.image_url}
                   alt="낱알 식별 이미지"
                   size="lg"
-                  className="h-32 w-48"
+                  className="h-28 w-52"
                 />
               </div>
 

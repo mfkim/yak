@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { cn } from "@/lib/cn";
 import { formatPrice } from "@/lib/format";
 
 interface DrugImageDialogProps {
@@ -24,6 +25,16 @@ export function DrugImageDialog({
 }: DrugImageDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+  const gallery =
+    detail.image_gallery && detail.image_gallery.length > 0
+      ? detail.image_gallery
+      : [{ url: imageUrl, source: "permit" as const, label: "제품 이미지", caption: null }];
+
+  const [selectedUrl, setSelectedUrl] = useState<string>(imageUrl);
+  const activeAsset =
+    gallery.find((g) => g.url === selectedUrl) ?? gallery[0];
+
   const identQuery = useQuery({
     queryKey: queryKeys.drugs.ident(detail.item_seq),
     queryFn: async () =>
@@ -86,7 +97,10 @@ export function DrugImageDialog({
         detail.main_ingr_eng,
     },
     { label: "제조·판매사", value: detail.entp_name },
-    { label: "보험코드 · 약가", value: [detail.edi_code, price].filter(Boolean).join(" · ") },
+    {
+      label: "보험코드 · 약가",
+      value: [detail.edi_code, price].filter(Boolean).join(" · "),
+    },
     {
       label: "ATC 분류",
       value: [detail.atc_code, detail.atc_name].filter(Boolean).join(" · "),
@@ -165,13 +179,59 @@ export function DrugImageDialog({
         onKeyDown={handleKeyDown}
         className="grid max-h-[90dvh] w-full max-w-5xl grid-cols-1 overflow-y-auto rounded-3xl bg-white text-slate-900 shadow-2xl lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)] lg:overflow-hidden"
       >
-        <div className="flex h-[min(48vh,32rem)] items-center justify-center bg-slate-50 p-4 sm:p-8 lg:h-[min(78vh,48rem)]">
-          <DrugThumb
-            src={imageUrl}
-            alt={`${detail.item_name} 큰 이미지`}
-            size="lg"
-            className="h-full w-full rounded-none border-0 bg-transparent"
-          />
+        <div className="flex h-[min(50vh,34rem)] flex-col justify-between bg-slate-100/80 p-4 sm:p-6 lg:h-[min(78vh,48rem)]">
+          <div className="flex min-h-0 flex-1 items-center justify-center">
+            <DrugThumb
+              src={activeAsset.url}
+              alt={`${detail.item_name} ${activeAsset.label}`}
+              size="lg"
+              fit="contain"
+              formName={detail.form_name}
+              route={detail.route}
+              className="h-full w-full rounded-2xl border-0 bg-transparent"
+            />
+          </div>
+
+          {gallery.length > 1 ? (
+            <div className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-3">
+              <div className="flex flex-wrap items-center gap-2">
+                {gallery.map((g) => {
+                  const isCurrent = g.url === activeAsset.url;
+                  return (
+                    <button
+                      key={g.url}
+                      type="button"
+                      onClick={() => setSelectedUrl(g.url)}
+                      className={cn(
+                        "inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition",
+                        isCurrent
+                          ? "border-brand-500 bg-brand-50 text-brand-700 ring-1 ring-brand-400"
+                          : "border-line bg-white text-slate-600 hover:bg-slate-50",
+                      )}
+                    >
+                      <DrugThumb
+                        src={g.url}
+                        alt={g.label}
+                        size="xs"
+                        className="h-7 w-12 rounded-md"
+                      />
+                      <span>{g.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {activeAsset.caption && (
+                <p className="text-[11px] text-slate-500">
+                  {activeAsset.caption}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="mt-2 text-center text-[11px] font-medium text-slate-500">
+              출처: 식약처 {activeAsset.label}
+              {activeAsset.caption ? ` (${activeAsset.caption})` : ""}
+            </p>
+          )}
         </div>
 
         <section className="min-w-0 p-5 sm:p-7 lg:max-h-[min(78vh,48rem)] lg:overflow-y-auto">
@@ -213,7 +273,9 @@ export function DrugImageDialog({
                 {detail.etc_otc_name}
               </Badge>
             )}
-            <Badge variant={detail.pay_type_label === "급여" ? "emerald" : "slate"}>
+            <Badge
+              variant={detail.pay_type_label === "급여" ? "emerald" : "slate"}
+            >
               {detail.pay_type_label}
             </Badge>
             <Badge variant={detail.is_active_permit ? "emerald" : "rose"}>
@@ -244,9 +306,7 @@ export function DrugImageDialog({
           </dl>
 
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">
-              낱알 식별 정보
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">낱알 식별 정보</h3>
             {identQuery.isError ? (
               <div className="mt-3">
                 <ErrorBanner
@@ -270,7 +330,7 @@ export function DrugImageDialog({
                     src={ident.image_url}
                     alt={`${detail.item_name} 낱알 식별 이미지`}
                     size="sm"
-                    className="h-20 w-24 rounded-xl"
+                    className="h-16 w-28 rounded-xl"
                   />
                 )}
                 {identRows.length > 0 && (

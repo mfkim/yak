@@ -362,7 +362,8 @@ rep_edi AS (
 pkg_cnt AS (
     SELECT item_seq,
            COUNT(DISTINCT NULLIF(BTRIM(edi_code), ''))::INTEGER   AS edi_count,
-           COUNT(DISTINCT NULLIF(BTRIM(kd_barcode), ''))::INTEGER AS barcode_count
+           COUNT(DISTINCT NULLIF(BTRIM(kd_barcode), ''))::INTEGER AS barcode_count,
+           MAX(NULLIF(BTRIM(form_name), ''))                      AS std_form_name
     FROM gold.v_hira_std_latest_codes
     WHERE item_seq IS NOT NULL
     GROUP BY item_seq
@@ -445,6 +446,7 @@ ident_1to1 AS (
     WHERE NOT is_deleted
       AND item_seq IS NOT NULL
     ORDER BY item_seq,
+             (NULLIF(BTRIM(image_url), '') IS NOT NULL) DESC,
              change_date DESC NULLS LAST,
              image_regist_date DESC NULLS LAST,
              permit_date DESC NULLS LAST
@@ -457,6 +459,7 @@ guide_1to1 AS (
     WHERE NOT is_deleted
       AND item_seq IS NOT NULL
     ORDER BY item_seq,
+             (NULLIF(BTRIM(image_url), '') IS NOT NULL) DESC,
              update_date DESC NULLS LAST,
              open_date DESC NULLS LAST
 ),
@@ -571,7 +574,11 @@ SELECT m.item_seq,
            NULLIF(BTRIM(regexp_replace(pl.product_type, '^\[[^\]]+\]\s*', '')), '')
        )                                                           AS class_name,
        COALESCE(rep.route, ingr.ingr_route)                        AS route,
-       COALESCE(ingr.form_name, ident.dosage_form_name)            AS form_name,
+       COALESCE(
+           NULLIF(BTRIM(ingr.form_name), ''),
+           NULLIF(BTRIM(ident.dosage_form_name), ''),
+           pkg.std_form_name
+       )                                                           AS form_name,
        ingr.hira_ingr_summary,
 
        -- 심평원 · 식약처 공공데이터 기반 ATC 코드 (대문자·공백 정규화)
