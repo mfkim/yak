@@ -162,6 +162,7 @@ def _enrich_dur_rule_fields(raw: dict[str, Any]) -> dict[str, Any]:
             )
 
     r["prohibit_content"] = content
+    r["remark"] = clean_dur_text(r.get("remark"))
     return r
 
 
@@ -190,6 +191,7 @@ def get_drug_dur(
     combo_rows = dur_repo.get_drug_dur_combos(conn, item_seq)
     for c in combo_rows:
         c["prohibit_content"] = clean_dur_text(c.get("prohibit_content"))
+        c["remark"] = clean_dur_text(c.get("remark"))
 
     rules = [DrugDurRuleItem.model_validate(r) for r in rule_rows]
     combos = [DrugDurComboSummaryItem.model_validate(r) for r in combo_rows]
@@ -268,6 +270,7 @@ def get_drug_dur_combo_drugs(
             target_ingr_eng_name=r.get("target_ingr_eng_name"),
             target_class=r.get("target_class"),
             prohibit_content=clean_dur_text(r.get("prohibit_content")),
+            remark=clean_dur_text(r.get("remark")),
             notice_date=r.get("notice_date"),
         )
         for r in rows
@@ -347,6 +350,7 @@ def check_multi_drug_dur(
                 target_ingr_code=str(r["target_ingr_code"]),
                 target_ingr_kor_name=r.get("target_ingr_kor_name"),
                 prohibit_content=clean_dur_text(r.get("prohibit_content")),
+                remark=clean_dur_text(r.get("remark")),
                 notice_date=r.get("notice_date"),
             )
         )

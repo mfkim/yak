@@ -14,6 +14,7 @@ from yak.api.schemas.drug_tabs import (
     DrugAlternativeItem,
     DrugBundleMemberItem,
     DrugBundlesResponse,
+    DrugCodeTransitionItem,
     DrugDiseaseItem,
     DrugMonographItem,
     DrugMonographsResponse,
@@ -210,9 +211,10 @@ def get_drug_price_history(
     item_seq: str,
     edi_code: str | None,
 ) -> tuple[DrugPriceHistoryResponse, bool]:
+    clean_filter_edi = edi_code.strip() if edi_code and edi_code.strip() else None
     key = cache.build_key(
         "drug:price_history",
-        {"item_seq": item_seq, "edi_code": edi_code.strip() if edi_code else None},
+        {"item_seq": item_seq, "edi_code": clean_filter_edi},
     )
     cached = cache.get_json(key)
     if cached == NOT_FOUND_SENTINEL:
@@ -224,20 +226,44 @@ def get_drug_price_history(
         cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
         raise DrugNotFoundError(item_seq)
 
-    rows_asc, edi_codes = drug_tabs_repo.get_drug_price_history(
-        conn, item_seq=item_seq, edi_code=edi_code
+    rows_asc, _raw_edis = drug_tabs_repo.get_drug_price_history(
+        conn, item_seq=item_seq, edi_code=clean_filter_edi
     )
 
     forward_code_map: dict[str, str] = {}
+    legacy_deleted_dates: dict[str, Any] = {}
     for r in rows_asc:
         c_edi = str(r.get("edi_code") or "").strip()
         p_edi = str(r.get("prev_edi_code") or "").strip()
         if c_edi and p_edi and p_edi != c_edi:
             forward_code_map[p_edi] = c_edi
+        if r.get("is_legacy_code") and not (r.get("max_price") or 0) > 0:
+            legacy_deleted_dates[c_edi] = r.get("apply_start_date")
+
+    transitions: list[DrugCodeTransitionItem] = [
+        DrugCodeTransitionItem(
+            from_edi_code=old_c,
+            to_edi_code=new_c,
+            deleted_date=legacy_deleted_dates.get(old_c),
+        )
+        for old_c, new_c in sorted(forward_code_map.items())
+    ]
+
+    # 상한가 정보가 전혀 없는(0원·삭제) 구 코드 행은 전환 요약으로 분리하여 약가 시계열 표 노이즈 제거
+    has_non_legacy = any(not bool(r.get("is_legacy_code")) for r in rows_asc)
+    filtered_rows = (
+        rows_asc
+        if (clean_filter_edi is not None or not has_non_legacy)
+        else [
+            r
+            for r in rows_asc
+            if not (bool(r.get("is_legacy_code")) and int(r.get("max_price") or 0) <= 0)
+        ]
+    )
 
     prev_price_by_edi: dict[str, int] = {}
     enriched: list[DrugPriceHistoryItem] = []
-    for r in rows_asc:
+    for r in filtered_rows:
         row_data = dict(r)
         code_key = str(row_data.get("edi_code") or "").strip()
         prev_edi = str(row_data.get("prev_edi_code") or "").strip() or None
@@ -276,9 +302,27 @@ def get_drug_price_history(
         )
 
     enriched.reverse()
+    visible_edi_codes = sorted({i.edi_code for i in enriched if i.edi_code is not None})
+    latest = enriched[0] if enriched else None
+    has_price_change = any(
+        i.price_change is not None and i.price_change != 0 for i in enriched
+    )
+
     model = DrugPriceHistoryResponse(
         item_seq=item_seq,
-        edi_codes=edi_codes,
+        edi_codes=visible_edi_codes,
+        latest_edi_code=latest.edi_code if latest else None,
+        latest_pay_type_label=latest.pay_type_label if latest else None,
+        latest_max_price=latest.max_price if latest else None,
+        latest_spec=latest.spec if latest else None,
+        latest_unit=latest.unit if latest else None,
+        latest_apply_date=latest.apply_start_date if latest else None,
+        subst_possible_label=next(
+            (i.subst_possible_label for i in enriched if i.subst_possible_label),
+            None,
+        ),
+        has_price_change=has_price_change,
+        code_transitions=transitions,
         total=len(enriched),
         items=enriched,
     )

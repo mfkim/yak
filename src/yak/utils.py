@@ -318,15 +318,28 @@ _DUR_TRUNCATED_TAILS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+_DUR_SENTENCE_DOT_RE = re.compile(r"([가-힣])\.(?=[가-힣A-Za-z0-9])")
+_DUR_HANJA_UNITS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(\d+)\s*週"), r"\1주"),
+    (re.compile(r"(\d+)\s*歲"), r"\1세"),
+    (re.compile(r"(\d+)\s*日"), r"\1일"),
+)
+
+
 def clean_dur_text(val: Any) -> str | None:
-    """식약처 DUR 원문의 줄바꿈 누락(안전성 미확립HMG-CoA) 및 바이트 절단 어미(발생 가)를 보정."""
+    """식약처 DUR 원문의 외곽 따옴표, 마침표 공백 누락, 한자 단위(1週), 절단 어미를 정제."""
     s = clean_str(val)
     if not s:
         return None
+    if len(s) >= 2 and s[0] == '"' and s[-1] == '"' and s.count('"') == 2:
+        s = s[1:-1].strip()
+    for h_pat, h_repl in _DUR_HANJA_UNITS:
+        s = h_pat.sub(h_repl, s)
     s = _DUR_GLUED_HEADER_RE.sub(lambda m: f"{m.group(1) or m.group(2)} · ", s)
+    s = _DUR_SENTENCE_DOT_RE.sub(r"\1. ", s)
     for pat, repl in _DUR_TRUNCATED_TAILS:
         s = pat.sub(repl, s)
-    return s
+    return s or None
 
 
 def _split_top_level_commas(line: str) -> list[str]:

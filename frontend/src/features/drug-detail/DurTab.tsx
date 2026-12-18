@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Check, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, FileText, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
@@ -37,6 +37,7 @@ export function DurTab({ itemSeq }: DurTabProps) {
     null,
   );
   const [comboSearch, setComboSearch] = useState("");
+  const [permitRefOpen, setPermitRefOpen] = useState(false);
   const [comboPage, setComboPage] = useState(1);
   const debouncedQ = useDebounce(comboSearch.trim(), 250);
 
@@ -68,6 +69,20 @@ export function DurTab({ itemSeq }: DurTabProps) {
           params: { path: { item_seq: itemSeq }, query: comboQueryParams },
         }),
       ),
+  });
+
+  const nbSectionsQuery = useQuery({
+    queryKey: queryKeys.drugs.sections(itemSeq, "NB", false),
+    enabled: permitRefOpen,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}/sections", {
+          params: {
+            path: { item_seq: itemSeq },
+            query: { doc_type: "NB", organ_only: false },
+          },
+        }),
+      ).data,
   });
 
   if (durQuery.isError) {
@@ -383,6 +398,12 @@ export function DurTab({ itemSeq }: DurTabProps) {
                         {c.prohibit_content}
                       </p>
                     )}
+                    {c.remark && (
+                      <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-800">
+                        <span>적용 조건 · 비고:</span>
+                        <span>{c.remark}</span>
+                      </p>
+                    )}
                   </button>
                 );
               })}
@@ -526,6 +547,86 @@ export function DurTab({ itemSeq }: DurTabProps) {
             )}
         </Card>
       )}
+
+      {/* 4. 허가사항 원문 내 투여금기 · 상호작용 참고 (공식 DUR 고시 외 일반 병용주의 확인용) */}
+      <Card className="p-0 overflow-hidden">
+        <button
+          type="button"
+          aria-expanded={permitRefOpen}
+          onClick={() => setPermitRefOpen((prev) => !prev)}
+          className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left transition hover:bg-slate-50/70"
+        >
+          <div className="flex items-center gap-2">
+            <FileText className="h-4 w-4 text-brand-600" />
+            <div>
+              <span className="text-sm font-bold text-slate-900">
+                허가사항 원문 내 투여금기 · 상호작용 함께 보기
+              </span>
+              <p className="mt-0.5 text-xs text-slate-500">
+                식약처 DUR 고시 외에 허가사항 주의사항에 기재된 투여금기 및 병용주의 약물·음식 원문을 확인합니다.
+              </p>
+            </div>
+          </div>
+          {permitRefOpen ? (
+            <ChevronUp className="h-4 w-4 shrink-0 text-slate-400" />
+          ) : (
+            <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+          )}
+        </button>
+
+        {permitRefOpen && (
+          <div className="border-t border-slate-100 px-5 py-4">
+            {nbSectionsQuery.isError ? (
+              <ErrorBanner
+                error={nbSectionsQuery.error}
+                onRetry={() => void nbSectionsQuery.refetch()}
+              />
+            ) : nbSectionsQuery.isPending ? (
+              <Skeleton className="h-28 w-full rounded-xl" />
+            ) : (() => {
+                const matched = (nbSectionsQuery.data?.items ?? []).filter(
+                  (sec) =>
+                    /투여하지\s*말|복용하지\s*말|금기|상호작용|병용/.test(
+                      sec.section_title ?? "",
+                    ),
+                );
+                if (matched.length === 0) {
+                  return (
+                    <p className="text-xs text-slate-500">
+                      별도 분리된 금기·상호작용 문단이 없습니다. 허가사항 탭에서 전체 사용상의 주의사항을 확인하세요.
+                    </p>
+                  );
+                }
+                return (
+                  <div className="divide-y divide-slate-100">
+                    {matched.map((sec, idx) => (
+                      <article
+                        key={`${sec.section_seq ?? idx}-${sec.section_title ?? ""}`}
+                        className="py-3.5 first:pt-0 last:pb-0"
+                      >
+                        <h4 className="text-xs font-bold text-slate-900">
+                          {sec.section_title}
+                        </h4>
+                        {sec.content_html ? (
+                          <div
+                            className="mfds-doc-html mt-2 overflow-x-auto text-xs"
+                            dangerouslySetInnerHTML={{
+                              __html: sec.content_html,
+                            }}
+                          />
+                        ) : (
+                          <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-slate-700">
+                            {sec.content}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
+                );
+              })()}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

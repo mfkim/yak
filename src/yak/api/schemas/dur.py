@@ -72,6 +72,7 @@ class DrugDurComboDrugItem(BaseModel):
     target_ingr_eng_name: str | None = None
     target_class: str | None = None
     prohibit_content: str | None = None
+    remark: str | None = None
     notice_date: date | None = None
 
 
@@ -111,6 +112,7 @@ class DurCheckComboAlert(BaseModel):
     target_ingr_code: str
     target_ingr_kor_name: str | None = None
     prohibit_content: str | None = None
+    remark: str | None = None
     notice_date: date | None = None
 
 

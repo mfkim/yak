@@ -113,7 +113,7 @@ def get_drug_dur_combo_drugs(
                    target_route, target_form_name, target_rank_score,
                    base_ingr_code, base_ingr_kor_name, target_ingr_code,
                    target_ingr_kor_name, target_ingr_eng_name, target_class,
-                   prohibit_content, notice_date
+                   prohibit_content, remark, notice_date
             FROM gold.v_drug_dur_combo_drugs
             {where_sql}
             ORDER BY target_item_seq,
@@ -168,7 +168,7 @@ def get_combo_pairs_between_items(
             SELECT source_item_seq, target_item_seq, target_item_name,
                    base_ingr_code, base_ingr_kor_name,
                    target_ingr_code, target_ingr_kor_name,
-                   prohibit_content, notice_date
+                   prohibit_content, remark, notice_date
             FROM gold.v_drug_dur_combo_drugs
             WHERE source_item_seq = ANY(:seqs)
               AND target_item_seq = ANY(:seqs)

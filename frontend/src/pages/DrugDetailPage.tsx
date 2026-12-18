@@ -184,7 +184,7 @@ export function DrugDetailPage() {
 
       <nav
         aria-label="의약품 상세 정보"
-        className="sticky top-16 z-30 -mx-3 mt-5 border-y border-line bg-surface/95 px-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border"
+        className="sticky top-[6.75rem] md:top-16 z-30 -mx-3 mt-5 border-y border-line bg-surface/95 px-3 backdrop-blur sm:mx-0 sm:rounded-xl sm:border"
       >
         <div
           role="tablist"
