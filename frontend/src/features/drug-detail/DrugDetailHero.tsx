@@ -4,11 +4,15 @@ import {
   AlertOctagon,
   AlertTriangle,
   ArrowLeft,
+  Check,
+  Copy,
   ExternalLink,
   FileText,
   GitCompareArrows,
   Maximize2,
+  Printer,
   ShieldAlert,
+  Sparkles,
 } from "lucide-react";
 import type { DrugDetail } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
@@ -46,6 +50,7 @@ export function DrugDetailHero({
 }: DrugDetailHeroProps) {
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   const inCompare = useTrayStore((s) =>
@@ -74,9 +79,16 @@ export function DrugDetailHero({
         ? "일반"
         : detail.etc_otc_name;
 
+  function handleCopyLink() {
+    void navigator.clipboard.writeText(window.location.href).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    });
+  }
+
   return (
     <div className="space-y-3.5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="no-print flex items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => {
@@ -120,7 +132,7 @@ export function DrugDetailHero({
           <button
             type="button"
             onClick={() => onNavigateToSection("special")}
-            className="shrink-0 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
+            className="no-print shrink-0 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
           >
             회수 내역 보기
           </button>
@@ -145,7 +157,7 @@ export function DrugDetailHero({
               </p>
             </div>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="no-print flex shrink-0 flex-wrap items-center gap-2">
             {onNavigateToAlternatives && (
               <button
                 type="button"
@@ -168,7 +180,7 @@ export function DrugDetailHero({
 
       <Card>
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex items-start gap-3 sm:gap-4">
+          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
             <div className="shrink-0">
               {fullImageUrl ? (
                 <button
@@ -184,7 +196,7 @@ export function DrugDetailHero({
                     size="lg"
                     className="h-20 w-20 transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-24 sm:w-36"
                   />
-                  <span className="absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/40 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                  <span className="no-print absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/40 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                     <Maximize2 className="h-4 w-4 text-white" />
                   </span>
                 </button>
@@ -312,18 +324,23 @@ export function DrugDetailHero({
               )}
 
               <p className="mt-2 text-xs text-slate-600">
-                <span className="font-semibold text-slate-800">
+                <span className="font-bold text-slate-800">
                   {detail.entp_name ?? "업체 정보 없음"}
                 </span>
                 {detail.entp_eng_name ? ` (${detail.entp_eng_name})` : ""}
-                {detail.consign_manufacturer
-                  ? ` · 위탁제조: ${detail.consign_manufacturer}`
-                  : ""}
               </p>
+              {detail.consign_manufacturer && (
+                <p
+                  title={detail.consign_manufacturer}
+                  className="mt-0.5 line-clamp-1 text-xs text-slate-400"
+                >
+                  위탁제조: {detail.consign_manufacturer}
+                </p>
+              )}
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap gap-2 lg:w-44 lg:flex-col">
+          <div className="no-print flex shrink-0 flex-wrap gap-2 lg:w-46 lg:flex-col">
             <button
               type="button"
               onClick={() => {
@@ -370,6 +387,34 @@ export function DrugDetailHero({
               {inDur ? "DUR 점검 담김" : "DUR 점검 담기"}
             </button>
 
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                    복사됨
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    링크 복사
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                인쇄
+              </button>
+            </div>
+
             <a
               href={mfdsDetailUrl}
               target="_blank"
@@ -384,7 +429,7 @@ export function DrugDetailHero({
         </div>
 
         {notice && (
-          <p className="mt-3 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+          <p className="no-print mt-3 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
             {notice}
           </p>
         )}
@@ -437,7 +482,7 @@ export function DrugDetailHero({
                   {detail.atc_lvl4 && (
                     <Link
                       to={`/drugs?atc_lvl4=${encodeURIComponent(detail.atc_lvl4)}`}
-                      className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
+                      className="no-print inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
                     >
                       동일 계열
                     </Link>
@@ -457,6 +502,65 @@ export function DrugDetailHero({
             </dd>
           </div>
         </dl>
+
+        {/* 성상 · 포장단위 및 핵심 효능 요약 (어떤 탭을 보더라도 약의 외형과 주 용도를 즉시 파악) */}
+        {(detail.appearance ||
+          detail.package_unit ||
+          detail.efficacy_summary) && (
+          <div className="mt-4 space-y-2 border-t border-slate-100 pt-3.5 text-xs">
+            {(detail.appearance || detail.package_unit) && (
+              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-slate-600">
+                {detail.appearance && (
+                  <p>
+                    <span className="mr-1.5 font-semibold text-slate-400">
+                      성상
+                    </span>
+                    <span className="font-medium text-slate-800">
+                      {detail.appearance}
+                    </span>
+                  </p>
+                )}
+                {detail.package_unit && (
+                  <p className="line-clamp-1">
+                    <span className="mr-1.5 font-semibold text-slate-400">
+                      포장단위
+                    </span>
+                    <span className="text-slate-600">
+                      {detail.package_unit}
+                    </span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {detail.efficacy_summary && (
+              <div className="flex flex-col gap-2 rounded-xl border border-brand-200/60 bg-brand-50/40 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="min-w-0 leading-relaxed text-slate-700">
+                  <span className="mr-2 inline-flex items-center gap-1 font-bold text-brand-700">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {detail.efficacy_source === "easy_guide"
+                      ? "핵심 효능 (e약은요)"
+                      : "허가 효능 요약"}
+                  </span>
+                  {detail.efficacy_summary}
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigateToSection(
+                      detail.efficacy_source === "easy_guide"
+                        ? "guide"
+                        : "permit",
+                    )
+                  }
+                  className="no-print shrink-0 self-end text-[11px] font-bold text-brand-700 hover:underline sm:self-center"
+                >
+                  원문 보기 →
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </Card>
 
       {imageDialogOpen && fullImageUrl && (

@@ -188,20 +188,33 @@ def get_drug_alternatives(
     source_item_seq: str,
     group: str,
     sort: str,
-    page: int,
-    size: int,
+    q: str | None = None,
+    page: int = 1,
+    size: int = 20,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """4단계 상호배타 대체약 조회 (WHERE source_item_seq + LIMIT 가드 + 2개 탭 건수)."""
+    """4단계 상호배타 대체약 조회 (WHERE source_item_seq + q 필터 + LIMIT 가드)."""
+    base_clauses = ["source_item_seq = :seq"]
+    base_params: dict[str, Any] = {"seq": source_item_seq}
+
+    if q and q.strip():
+        base_params["q_like"] = f"%{_escape_like(q.strip())}%"
+        base_clauses.append(
+            r"(alt_item_name ILIKE :q_like ESCAPE '\' "
+            r"OR alt_entp_name ILIKE :q_like ESCAPE '\' "
+            r"OR alt_edi_code ILIKE :q_like ESCAPE '\')"
+        )
+
+    count_where = "WHERE " + " AND ".join(base_clauses)
     count_rows = conn.execute(
         text(
-            """
+            f"""
             SELECT alt_type, COUNT(*) AS cnt
             FROM gold.v_drug_alternatives
-            WHERE source_item_seq = :seq
+            {count_where}
             GROUP BY alt_type
             """
         ),
-        {"seq": source_item_seq},
+        base_params,
     ).all()
     by_type = {str(r[0]): int(r[1]) for r in count_rows}
     exact_cnt = by_type.get("SAME_INGR_EXACT", 0)
@@ -228,9 +241,9 @@ def get_drug_alternatives(
     if target_total == 0:
         return [], counts
 
-    clauses = ["source_item_seq = :seq"]
+    clauses = list(base_clauses)
     params: dict[str, Any] = {
-        "seq": source_item_seq,
+        **base_params,
         "limit": size,
         "offset": (page - 1) * size,
     }

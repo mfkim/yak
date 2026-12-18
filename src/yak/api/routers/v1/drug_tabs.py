@@ -166,6 +166,10 @@ def get_drug_alternatives(
         Literal["default", "price_asc", "price_desc", "bioeq_first", "name_asc"],
         Query(description="정렬 기준"),
     ] = "default",
+    q: Annotated[
+        str | None,
+        Query(max_length=80, description="대체약 품목명·제약사·보험코드 검색"),
+    ] = None,
     page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
     size: Annotated[
         int, Query(ge=1, le=50, description="페이지당 건수 (최대 50)")
@@ -178,6 +182,7 @@ def get_drug_alternatives(
         item_seq=item_seq,
         group=group,
         sort=sort,
+        q=q,
         page=page,
         size=size,
     )

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import re
 from collections import Counter
+from typing import Any
 
 from sqlalchemy.engine import Connection
 
 from yak.api.core.cache import NOT_FOUND_SENTINEL, CacheClient
 from yak.api.core.config import ApiSettings
-from yak.api.core.exceptions import DrugNotFoundError
+from yak.api.core.exceptions import DrugNotFoundError, InvalidParameterError
 from yak.api.repositories import drug_repo, dur_repo
 from yak.api.schemas.common import PaginationMeta
 from yak.api.schemas.dur import (
@@ -14,12 +16,153 @@ from yak.api.schemas.dur import (
     DrugDurComboSummaryItem,
     DrugDurResponse,
     DrugDurRuleItem,
+    DurCheckComboAlert,
+    DurCheckDrugBrief,
+    DurCheckEfficacyDupAlert,
+    DurCheckIndividualAlert,
+    DurCheckResponse,
+    DurCheckSameIngrAlert,
+    DurCheckSummary,
 )
 from yak.utils import clean_dur_text
+
+_INGR_CODE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*")
+_BARE_FORM_TOKEN_RE = re.compile(
+    r"^[가-힣A-Za-z0-9·\s]{1,14}(?:정|캡슐|캅셀|제|립|패취)$"
+)
 
 
 def _pay_label(raw: str | None) -> str:
     return raw.strip() if raw and raw.strip() else "비급여"
+
+
+def _extract_ingr_from_main_ingr(main_ingr: str | None) -> str | None:
+    if not main_ingr or not main_ingr.strip():
+        return None
+    names: list[str] = []
+    for tok in re.split(r"[/,;]+", main_ingr):
+        cleaned = _INGR_CODE_PREFIX_RE.sub("", tok.strip()).strip()
+        if cleaned and cleaned not in names:
+            names.append(cleaned)
+    if not names:
+        return None
+    if len(names) <= 2:
+        return " · ".join(names)
+    return f"{names[0]} 외 {len(names) - 1}종"
+
+
+def _enrich_dur_rule_fields(raw: dict[str, Any]) -> dict[str, Any]:
+    """품목 DUR의 누락 성분명(분할주의 '-')과 빈 사유·단답형('분할불가', '장용정')을 표준 임상 안내문으로 보강."""
+    r = dict(raw)
+    dtype = str(r.get("dur_type") or "").strip()
+    form_name = (str(r.get("form_name") or "")).strip() or None
+    content = clean_dur_text(r.get("prohibit_content"))
+
+    ingr_name = (str(r.get("ingr_name") or "")).strip() or None
+    if not ingr_name:
+        ingr_name = _extract_ingr_from_main_ingr(r.get("main_ingr"))
+    if not ingr_name and dtype == "split":
+        ingr_name = form_name or "분할주의 제형"
+    r["ingr_name"] = ingr_name
+
+    if dtype == "split":
+        is_bare_form = bool(content and _BARE_FORM_TOKEN_RE.match(content))
+        is_short_stub = bool(content and len(content.strip()) <= 12)
+        if not content or is_bare_form or is_short_stub:
+            if not form_name and is_bare_form:
+                r["form_name"] = content
+                form_name = content
+            cue = " ".join(
+                x
+                for x in (
+                    form_name,
+                    str(r.get("remark") or "").strip(),
+                    content,
+                )
+                if x
+            )
+            verdict_prefix = (
+                f"{content.strip()} · "
+                if (content and not is_bare_form and "분할" in content)
+                else ""
+            )
+            if "장용" in cue:
+                content = (
+                    f"{verdict_prefix}장용성 제제 — 분할·분쇄하거나 씹어서 복용할 경우 "
+                    "장용 피막이 손상되어 약효 감소 또는 위장관 자극이 발생할 수 있으므로 원형 그대로 복용"
+                )
+            elif "서방" in cue:
+                content = (
+                    f"{verdict_prefix}서방성 제제 — 분할·분쇄하거나 씹어서 복용할 경우 "
+                    "유효성분이 일시에 방출되어 과량투여 이상반응 위험이 있으므로 원형 그대로 복용"
+                )
+            else:
+                base_label = (
+                    content.strip()
+                    if (content and content.strip() != (form_name or ""))
+                    else (form_name or "분할주의 제제")
+                )
+                content = (
+                    f"{base_label} — 제형 특성상 분할·분쇄하거나 씹어서 복용하는 것이 "
+                    "권장되지 않으므로 원형 그대로 복용"
+                )
+    elif not content:
+        if dtype == "efficacy_dup":
+            grp = " · ".join(
+                x
+                for x in (
+                    (str(r.get("effect_group_name") or "")).strip(),
+                    (str(r.get("series_name") or "")).strip(),
+                )
+                if x
+            )
+            if grp:
+                content = (
+                    f"동일 효능군({grp}) 의약품과 중복 투여 시 약효 과다 또는 이상반응 위험이 "
+                    "증가할 수 있으므로 병용 여부 확인 필요"
+                )
+            else:
+                content = (
+                    "동일 효능군 의약품과 중복 투여 시 이상반응 위험이 증가할 수 있으므로 "
+                    "병용 여부 확인 필요"
+                )
+        elif dtype == "dosage":
+            mq = (str(r.get("max_qty") or "")).strip()
+            content = (
+                f"1일 최대 투여량({mq})을 초과하여 투여하지 않도록 용량 확인 필요"
+                if mq
+                else "식약처 DUR 용량주의 지정 성분 — 허가사항의 1일 최대 투여량 기준 확인 필요"
+            )
+        elif dtype == "duration":
+            mt = (str(r.get("max_dosage_term") or "")).strip()
+            content = (
+                f"최대 투여기간({mt})을 초과하여 장기 연속 투여하지 않도록 주의"
+                if mt
+                else "식약처 DUR 투여기간주의 지정 성분 — 허가사항의 최대 투여기간 기준 확인 필요"
+            )
+        elif dtype == "age":
+            ab = (str(r.get("age_base") or "")).strip()
+            content = (
+                f"{ab} 환자 투여 금기 — 연령별 안전성 기준 확인 필요"
+                if ab
+                else "특정 연령대 투여 금기 지정 성분 — 허가사항의 연령 제한 기준 확인 필요"
+            )
+        elif dtype == "pregnancy":
+            pg = (str(r.get("preg_grade") or "")).strip()
+            if pg.startswith("1"):
+                content = "임부금기 1등급 — 태아에 대한 위험성이 명확하여 원칙적으로 투여 금기"
+            elif pg.startswith("2"):
+                content = "임부금기 2등급 — 치료상의 유익성이 위험성을 상회하는 경우에만 신중 투여"
+            else:
+                content = "식약처 DUR 임부금기 지정 성분 — 임부 또는 임신 가능성이 있는 여성 투여 주의"
+        elif dtype == "elderly":
+            content = (
+                "고령자 투여 시 생리기능 저하로 이상반응이 나타나기 쉬우므로 "
+                "환자 상태를 관찰하며 신중 투여"
+            )
+
+    r["prohibit_content"] = content
+    return r
 
 
 def get_drug_dur(
@@ -40,13 +183,14 @@ def get_drug_dur(
         cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
         raise DrugNotFoundError(item_seq)
 
-    rule_rows = dur_repo.get_drug_dur_details(conn, item_seq)
+    rule_rows = [
+        _enrich_dur_rule_fields(r)
+        for r in dur_repo.get_drug_dur_details(conn, item_seq)
+    ]
     combo_rows = dur_repo.get_drug_dur_combos(conn, item_seq)
-
-    for r in rule_rows:
-        r["prohibit_content"] = clean_dur_text(r.get("prohibit_content"))
     for c in combo_rows:
         c["prohibit_content"] = clean_dur_text(c.get("prohibit_content"))
+
     rules = [DrugDurRuleItem.model_validate(r) for r in rule_rows]
     combos = [DrugDurComboSummaryItem.model_validate(r) for r in combo_rows]
     counts_by_type = dict(Counter(r.dur_type for r in rules))
@@ -115,6 +259,8 @@ def get_drug_dur_combo_drugs(
             target_pay_type_label=_pay_label(r.get("target_pay_type")),
             target_max_price=r.get("target_max_price"),
             target_item_image=r.get("target_item_image"),
+            target_route=r.get("target_route"),
+            target_form_name=r.get("target_form_name"),
             base_ingr_code=str(r["base_ingr_code"]),
             base_ingr_kor_name=r.get("base_ingr_kor_name"),
             target_ingr_code=str(r["target_ingr_code"]),
@@ -136,18 +282,6 @@ def get_drug_dur_combo_drugs(
         ttl=settings.ttl_detail,
     )
     return items, pagination, False
-
-
-from yak.api.core.exceptions import InvalidParameterError
-from yak.api.schemas.dur import (
-    DurCheckComboAlert,
-    DurCheckDrugBrief,
-    DurCheckEfficacyDupAlert,
-    DurCheckIndividualAlert,
-    DurCheckResponse,
-    DurCheckSameIngrAlert,
-    DurCheckSummary,
-)
 
 
 def check_multi_drug_dur(
@@ -181,7 +315,6 @@ def check_multi_drug_dur(
     missing = [seq for seq in deduped if seq not in drug_map]
     valid_seqs = [d.item_seq for d in drugs]
 
-    # 1) 병용금기 쌍 (A-B / B-A 중복 제거)
     combo_rows = dur_repo.get_combo_pairs_between_items(conn, valid_seqs)
     seen_pairs: set[tuple[str, str, str, str]] = set()
     combo_alerts: list[DurCheckComboAlert] = []
@@ -218,8 +351,10 @@ def check_multi_drug_dur(
             )
         )
 
-    # 2) 효능군중복 (서로 다른 2개 이상 품목이 동일 effect_group_name 보유)
-    rule_rows = dur_repo.get_dur_rules_for_items(conn, valid_seqs)
+    rule_rows = [
+        _enrich_dur_rule_fields(raw)
+        for raw in dur_repo.get_dur_rules_for_items(conn, valid_seqs)
+    ]
     eff_groups: dict[str, dict[str, object]] = {}
     individual_alerts: list[DurCheckIndividualAlert] = []
     for r in rule_rows:
@@ -242,11 +377,12 @@ def check_multi_drug_dur(
                     dur_type=dtype,
                     type_name=r.get("type_name"),
                     ingr_name=r.get("ingr_name"),
+                    form_name=r.get("form_name"),
                     preg_grade=r.get("preg_grade"),
                     max_qty=r.get("max_qty"),
                     max_dosage_term=r.get("max_dosage_term"),
                     age_base=r.get("age_base"),
-                    prohibit_content=clean_dur_text(r.get("prohibit_content")),
+                    prohibit_content=r.get("prohibit_content"),
                     remark=r.get("remark"),
                 )
             )
@@ -262,7 +398,6 @@ def check_multi_drug_dur(
         if isinstance((seqs_list := meta["seqs"]), list) and len(seqs_list) >= 2
     ]
 
-    # 3) 동일 주성분(ingr_base_code) 중복
     by_base: dict[str, list[str]] = {}
     for d in drugs:
         if d.ingr_base_code:

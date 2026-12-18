@@ -21,7 +21,18 @@ def get_drug_dur_details(conn: Connection, item_seq: str) -> list[dict[str, Any]
                    prohibit_content, remark, permit_date, notice_date, change_date
             FROM gold.v_drug_dur_details
             WHERE item_seq = :seq
-            ORDER BY dur_type ASC, notice_date DESC NULLS LAST, rule_key ASC
+            ORDER BY CASE dur_type
+                       WHEN 'pregnancy' THEN 1
+                       WHEN 'age' THEN 2
+                       WHEN 'dosage' THEN 3
+                       WHEN 'duration' THEN 4
+                       WHEN 'elderly' THEN 5
+                       WHEN 'efficacy_dup' THEN 6
+                       WHEN 'split' THEN 7
+                       ELSE 8
+                     END ASC,
+                     notice_date DESC NULLS LAST,
+                     rule_key ASC
             """
             ),
             {"seq": item_seq},
@@ -62,7 +73,7 @@ def get_drug_dur_combo_drugs(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """병용금기 상대 성분의 실제 국내 의약품 조회 (target_item_seq 기준 중복 제거 + 수출용 후순위 정렬)."""
+    """병용금기 상대 성분의 실제 국내 의약품 조회 (중복 제거 + 내수 급여·임상 랭킹 우선 정렬)."""
     clauses = ["source_item_seq = :seq"]
     params: dict[str, Any] = {"seq": source_item_seq}
 
@@ -73,10 +84,10 @@ def get_drug_dur_combo_drugs(
     if q and q.strip():
         params["q_like"] = f"%{_escape_like(q.strip())}%"
         clauses.append(
-            "(target_item_name ILIKE :q_like ESCAPE '\\' "
-            "OR target_entp_name ILIKE :q_like ESCAPE '\\' "
-            "OR target_ingr_kor_name ILIKE :q_like ESCAPE '\\' "
-            "OR target_ingr_eng_name ILIKE :q_like ESCAPE '\\')"
+            r"(target_item_name ILIKE :q_like ESCAPE '\' "
+            r"OR target_entp_name ILIKE :q_like ESCAPE '\' "
+            r"OR target_ingr_kor_name ILIKE :q_like ESCAPE '\' "
+            r"OR target_ingr_eng_name ILIKE :q_like ESCAPE '\')"
         )
 
     where_sql = "WHERE " + " AND ".join(clauses)
@@ -99,6 +110,7 @@ def get_drug_dur_combo_drugs(
             SELECT DISTINCT ON (target_item_seq)
                    target_item_seq, target_item_name, target_entp_name, target_etc_otc_name,
                    target_edi_code, target_pay_type, target_max_price, target_item_image,
+                   target_route, target_form_name, target_rank_score,
                    base_ingr_code, base_ingr_kor_name, target_ingr_code,
                    target_ingr_kor_name, target_ingr_eng_name, target_class,
                    prohibit_content, notice_date
@@ -114,7 +126,8 @@ def get_drug_dur_combo_drugs(
         FROM dedup_targets
         ORDER BY (COALESCE(target_item_name, '') LIKE '%수출용%') ASC,
                  (target_pay_type = '급여') DESC NULLS LAST,
-                 notice_date DESC NULLS LAST,
+                 COALESCE(target_rank_score, 0) DESC,
+                 (target_route = '내복') DESC NULLS LAST,
                  target_item_name ASC,
                  target_item_seq ASC
         LIMIT :limit OFFSET :offset
@@ -179,6 +192,7 @@ def get_dur_rules_for_items(
             text(
                 """
             SELECT item_seq, dur_type, type_name, ingr_name,
+                   form_name, main_ingr,
                    preg_grade, max_qty, max_dosage_term, age_base,
                    effect_group_name, series_name, prohibit_content, remark
             FROM gold.v_drug_dur_details

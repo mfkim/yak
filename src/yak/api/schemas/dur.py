@@ -63,6 +63,8 @@ class DrugDurComboDrugItem(BaseModel):
     target_pay_type_label: str
     target_max_price: int | None = None
     target_item_image: str | None = None
+    target_route: str | None = None
+    target_form_name: str | None = None
     base_ingr_code: str
     base_ingr_kor_name: str | None = None
     target_ingr_code: str
@@ -131,6 +133,7 @@ class DurCheckIndividualAlert(BaseModel):
     dur_type: str
     type_name: str | None = None
     ingr_name: str | None = None
+    form_name: str | None = None
     preg_grade: str | None = None
     max_qty: str | None = None
     max_dosage_term: str | None = None

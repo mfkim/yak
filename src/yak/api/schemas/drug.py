@@ -207,6 +207,8 @@ class DrugDetailResponse(BaseModel):
     cancel_date: date | None = None
     change_date: date | None = None
     appearance: str | None = None
+    efficacy_summary: str | None = None
+    efficacy_source: Literal["easy_guide", "permit_ee"] | None = None
     total_content: str | None = None
     package_unit: str | None = None
     storage_method: str | None = None

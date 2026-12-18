@@ -291,7 +291,7 @@ export function RecallsPage() {
       <div
         role="tablist"
         aria-label="의약품 안전 및 수급 정보 구분"
-        className="flex items-center gap-5 overflow-x-auto border-b border-line"
+        className="no-scrollbar flex items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-line"
       >
         <button
           type="button"

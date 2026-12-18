@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+
+from yak.api.core.cache import CacheClient
+from yak.api.core.config import get_api_settings
+from yak.api.core.database import create_api_engine
+from yak.api.main import create_app
+from yak.db import get_engine
+
+
+class _MemRedis:
+    def __init__(self) -> None:
+        self.store: dict[str, str] = {}
+
+    def get(self, key: str) -> str | None:
+        return self.store.get(key)
+
+    def set(self, key: str, value: str, *, nx: bool = False) -> bool:
+        if nx and key in self.store:
+            return False
+        self.store[key] = str(value)
+        return True
+
+    def setex(self, key: str, _ttl: int, value: str) -> bool:
+        self.store[key] = str(value)
+        return True
+
+    def incr(self, key: str) -> int:
+        cur = int(self.store.get(key, "0")) + 1
+        self.store[key] = str(cur)
+        return cur
+
+    def ping(self) -> bool:
+        return True
+
+    def close(self) -> None:
+        return None
+
+
+@pytest.fixture(scope="module")
+def client():
+    settings = replace(get_api_settings(), app_env="development")
+    engine = create_api_engine(settings)
+    app = create_app(settings)
+    app.state.db_engine = engine
+    app.state.cache = CacheClient(_MemRedis(), version_local_ttl=0.0)  # type: ignore[arg-type]
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        engine.dispose()
+
+
+def test_aspirin_protect_dur_enrichment_hero_summary_and_alternatives_filter(
+    client: TestClient,
+) -> None:
+    with get_engine().connect() as conn:
+        asp_seq = conn.execute(
+            text(
+                "SELECT item_seq FROM gold.v_drug_master "
+                "WHERE item_name LIKE '아스피린프로텍트정100%' LIMIT 1"
+            )
+        ).scalar_one_or_none()
+    assert asp_seq is not None
+
+    # 1) 상세 히어로에 핵심 효능 요약(efficacy_summary) 및 성상(appearance) 반환 확인
+    r_det = client.get(f"/api/v1/drugs/{asp_seq}")
+    assert r_det.status_code == 200
+    det = r_det.json()["data"]
+    assert det["efficacy_summary"] and len(det["efficacy_summary"]) >= 10
+    assert det["efficacy_source"] in {"easy_guide", "permit_ee"}
+    assert det["appearance"]
+
+    # 2) DUR 규칙에 빈 본문이나 '-' 성분명이 없고, 분할주의(장용정) 설명이 명확히 보강되었는지 확인
+    r_dur = client.get(f"/api/v1/drugs/{asp_seq}/dur")
+    assert r_dur.status_code == 200
+    rules = r_dur.json()["data"]["rules"]
+    assert len(rules) >= 2
+    for rule in rules:
+        assert rule["ingr_name"] and rule["ingr_name"] != "-"
+        assert rule["prohibit_content"] and len(rule["prohibit_content"]) >= 15
+
+    # 3) 병용금기 상대 의약품에 투여경로(target_route)가 포함되고 내수 급여 품목이 수출용보다 먼저 정렬되는지 확인
+    r_cd = client.get(f"/api/v1/drugs/{asp_seq}/dur/combo-drugs", params={"size": 30})
+    assert r_cd.status_code == 200
+    cd_items = r_cd.json()["data"]
+    assert len(cd_items) >= 5
+    assert any(item["target_route"] in {"내복", "주사", "외용"} for item in cd_items)
+    export_flags = ["수출용" in item["target_item_name"] for item in cd_items]
+    assert export_flags == sorted(export_flags)
+
+    # 4) 대체약 결과 내 검색 필터(q) 동작 및 pagination 정합성 확인
+    r_alt_all = client.get(f"/api/v1/drugs/{asp_seq}/alternatives")
+    assert r_alt_all.status_code == 200
+    all_total = r_alt_all.json()["pagination"]["total"]
+    assert all_total > 10
+
+    r_alt_q = client.get(f"/api/v1/drugs/{asp_seq}/alternatives", params={"q": "보령"})
+    assert r_alt_q.status_code == 200
+    q_body = r_alt_q.json()
+    assert 0 < q_body["pagination"]["total"] < all_total
+    assert all(
+        "보령" in (i["alt_item_name"] + " " + (i["alt_entp_name"] or ""))
+        for i in q_body["data"]
+    )

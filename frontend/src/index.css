@@ -314,3 +314,29 @@
 .dark .yak-badge-solid-rose    { background-color: #e11d48; color: #ffffff; border-color: #fb7185; }
 .dark .yak-badge-solid-violet  { background-color: #7c3aed; color: #ffffff; border-color: #8b5cf6; }
 .dark .yak-badge-solid-sky     { background-color: #0284c7; color: #ffffff; border-color: #38bdf8; }
+
+/* 가로 탭 네비게이션 스크롤바 잔상 숨김 */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 약품 상세 인쇄 전용 깔끔 레이아웃 */
+@media print {
+  header,
+  footer,
+  nav[aria-label="의약품 상세 정보"],
+  .no-print {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+}
