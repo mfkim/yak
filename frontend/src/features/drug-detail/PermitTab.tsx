@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, FileDown, History } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Eye, FileText, History } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { DrugDetail } from "@/api/types";
@@ -11,7 +11,8 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
-import { normalizeMfdsDocUrl } from "@/lib/mfds";
+import { toMfdsPdfProxyUrl } from "@/lib/mfds";
+import { MfdsPdfDialog, type MfdsPdfDocItem } from "./MfdsPdfDialog";
 
 type DocFilter = "ALL" | "EE" | "UD" | "NB" | "PN";
 
@@ -122,6 +123,31 @@ export function PermitTab({ detail }: PermitTabProps) {
     "default",
   );
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [docMenuOpen, setDocMenuOpen] = useState(false);
+  const [previewDocKey, setPreviewDocKey] = useState<string | null>(null);
+  const docMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!docMenuOpen) return;
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        docMenuRef.current &&
+        event.target instanceof Node &&
+        !docMenuRef.current.contains(event.target)
+      ) {
+        setDocMenuOpen(false);
+      }
+    }
+    function handleEsc(event: KeyboardEvent) {
+      if (event.key === "Escape") setDocMenuOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [docMenuOpen]);
   const [historyExpanded, setHistoryExpanded] = useState(false);
 
   const sectionsQuery = useQuery({
@@ -171,15 +197,50 @@ export function PermitTab({ detail }: PermitTabProps) {
   const items = sectionsQuery.data?.items ?? [];
   const fdaPopulations = organQuery.data?.fda_specific_populations ?? [];
 
-  const rawDocLinks: Array<{ label: string; url: string | null }> = [
-    { label: "첨부문서", url: normalizeMfdsDocUrl(detail.insert_file_url) },
-    { label: "효능·효과 PDF", url: normalizeMfdsDocUrl(detail.ee_doc_url) },
-    { label: "용법·용량 PDF", url: normalizeMfdsDocUrl(detail.ud_doc_url) },
-    { label: "주의사항 PDF", url: normalizeMfdsDocUrl(detail.nb_doc_url) },
-  ];
-  const docLinks = rawDocLinks.filter(
-    (item): item is { label: string; url: string } => item.url !== null,
-  );
+  const docLinks: MfdsPdfDocItem[] = [
+    {
+      key: "insert",
+      label: "첨부문서",
+      description: "제품 설명서 전문 PDF",
+      rawUrl: detail.insert_file_url,
+      suffix: "첨부문서",
+    },
+    {
+      key: "ee",
+      label: "효능·효과",
+      description: "허가 효능·효과 원문 PDF",
+      rawUrl: detail.ee_doc_url,
+      suffix: "효능효과",
+    },
+    {
+      key: "ud",
+      label: "용법·용량",
+      description: "허가 용법·용량 원문 PDF",
+      rawUrl: detail.ud_doc_url,
+      suffix: "용법용량",
+    },
+    {
+      key: "nb",
+      label: "사용상의 주의사항",
+      description: "허가 주의사항 원문 PDF",
+      rawUrl: detail.nb_doc_url,
+      suffix: "주의사항",
+    },
+  ].reduce<MfdsPdfDocItem[]>((acc, item) => {
+    const viewUrl = toMfdsPdfProxyUrl(item.rawUrl, "view");
+    const downloadUrl = toMfdsPdfProxyUrl(item.rawUrl, "download");
+    if (viewUrl && downloadUrl) {
+      acc.push({
+        key: item.key,
+        label: item.label,
+        description: item.description,
+        viewUrl,
+        downloadUrl,
+        filename: `${itemSeq}_${item.suffix}.pdf`,
+      });
+    }
+    return acc;
+  }, []);
 
   const changeGroups = parseChangeHistoryGroups(detail.change_history);
   const DEFAULT_HISTORY_LIMIT = 5;
@@ -225,7 +286,7 @@ export function PermitTab({ detail }: PermitTabProps) {
 
   return (
     <div className="space-y-5">
-      <header className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-baseline gap-2">
           <h2 className="text-lg font-bold tracking-tight text-slate-900">
             식약처 허가사항
@@ -234,21 +295,72 @@ export function PermitTab({ detail }: PermitTabProps) {
             식약처 의약품 제품 허가정보 원문
           </span>
         </div>
-
         {docLinks.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            {docLinks.map((doc) => (
-              <a
-                key={doc.label}
-                href={doc.url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 font-semibold text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700"
+          <div ref={docMenuRef} className="relative">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={docMenuOpen}
+              onClick={() => setDocMenuOpen((prev) => !prev)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-slate-50"
+            >
+              <FileText className="h-3.5 w-3.5 text-slate-400" />
+              <span>공식 원문</span>
+              <ChevronDown
+                className={cn(
+                  "h-3.5 w-3.5 text-slate-400 transition-transform",
+                  docMenuOpen && "rotate-180",
+                )}
+              />
+            </button>
+            {docMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 z-40 mt-1.5 w-64 rounded-xl border border-line bg-white p-1.5 shadow-lg"
               >
-                <FileDown className="h-3.5 w-3.5 text-slate-400" />
-                {doc.label}
-              </a>
-            ))}
+                <p className="px-2.5 py-1.5 text-[11px] font-medium text-slate-400">
+                  식약처 공식 PDF 미리보기
+                </p>
+                <div className="space-y-0.5">
+                  {docLinks.map((doc) => (
+                    <div
+                      key={doc.key}
+                      className="flex items-center gap-1 rounded-lg transition hover:bg-slate-50"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setDocMenuOpen(false);
+                          setPreviewDocKey(doc.key);
+                        }}
+                        className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left"
+                      >
+                        <Eye className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-semibold text-slate-800">
+                            {doc.label}
+                          </p>
+                          <p className="truncate text-[11px] text-slate-400">
+                            {doc.description}
+                          </p>
+                        </div>
+                      </button>
+                      <a
+                        href={doc.downloadUrl}
+                        download={doc.filename}
+                        title={`${doc.label} PDF 저장`}
+                        aria-label={`${doc.label} PDF 저장`}
+                        onClick={() => setDocMenuOpen(false)}
+                        className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </header>
@@ -562,6 +674,14 @@ export function PermitTab({ detail }: PermitTabProps) {
             </div>
           )}
         </Card>
+      )}
+      {previewDocKey && (
+        <MfdsPdfDialog
+          itemName={detail.item_name}
+          docs={docLinks}
+          initialKey={previewDocKey}
+          onClose={() => setPreviewDocKey(null)}
+        />
       )}
     </div>
   );
