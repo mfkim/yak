@@ -1,9 +1,25 @@
 # yak 데이터베이스 테이블 구조 가이드
 
-> **최종 동기화:** 2026-12-17 16:51:07 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
+> **최종 동기화:** 2026-12-18 22:28:51 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
 > **구성 요약:** **4개 스키마(`ops` 2 · `src` 32 · `core` 8 · `gold` 36) — 총 78개 오브젝트(물리 테이블 42 + Materialized View 5 + 일반 뷰 31)**
 
-## `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 자동 추출 · 36개 오브젝트)
+## 1. 4계층 아키텍처 및 핵심 설계 원칙
+
+| 계층 | 역할 | 적재·갱신 정책 |
+| --- | --- | --- |
+| `ops` | ETL 실행 감사(`etl_run_logs`), 워터마크·WAP 기준(`etl_watermarks`) | 파이프라인 자동 기록 |
+| `src` | 식약처·심평원·해외(RxNorm/openFDA) 원천 1:1 정형 저장 | SHA-256 `row_hash` 차등 Upsert, 일반 마스터 Soft Delete, `hira_dgamt` SCD Type 2 이력 누적 |
+| `core` | 비정형 허가 XML 파싱, KCD-8 최장일치 Trie 상병 매핑, 안전성 서한·행정처분·FDA 모노그래프 브리지 | `pg_temp` 대조 Stale Pruning |
+| `gold` | 보조 뷰 + 5대 Materialized View + `yak_api` 읽기 전용 서빙 뷰(`v_*`) | 2단계 `REFRESH MATERIALIZED VIEW CONCURRENTLY` + Redis `yak:cache:ver` O(1) 무효화 |
+
+### 5대 이기종 조인 키 & 1:N 팬아웃 방지 규칙
+
+- **조인 허브 체인:** `item_seq`(식약처 9자리 품목기준코드) ↔ `hira_std_code_master`(`kd_barcode` 13자리 · `edi_code` 9자리) ↔ `hira_dgamt` / `hira_atc_master` ↔ `ingr_code`(`Mxxxxxx` 주성분 · `Dxxxxxx` DUR) ↔ `disease_code`(KCD-8) / `monograph_key`(FDA)
+- **팬아웃 방지:** 1:N 하위 건수/플래그는 `gold.mv_drug_flags`에 사전 집계하고, 상세 1:1 결합은 `LATERAL ... LIMIT 1` 또는 `DISTINCT ON`으로 보장합니다.
+- **약가 이력 푸시다운:** `gold.v_drug_price_history`는 `NOT MATERIALIZED` CTE + `CROSS JOIN LATERAL` 구조로 `WHERE item_seq = :seq` 조건을 인덱스로 즉시 푸시다운합니다.
+- **마트 2단계 무중단 갱신 순서:** Step 1(`mv_drug_master`, `mv_drug_dur_combo`, `mv_drug_code_packages`) 완료 후 Step 2(`mv_dur_ingr_drugs`, `mv_drug_flags`) 실행.
+
+## 2. `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 자동 추출 · 36개 오브젝트)
 
 | 대상 오브젝트 (`gold.*`) | 유형 | 직접 참조 원천 (`pg_depend`) |
 | --- | --- | --- |

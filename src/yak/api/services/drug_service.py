@@ -20,7 +20,6 @@ from yak.api.schemas.drug import (
     DrugDetailResponse,
     DrugEasyGuideResponse,
     DrugIdentResponse,
-    DrugImageAsset,
     DrugIngredientsResponse,
     DrugSafetyBrief,
     DrugSearchFacets,
@@ -509,9 +508,6 @@ def get_drug_detail(
         atc_name=row.get("atc_name"),
         item_image=row.get("item_image"),
         big_image_url=row.get("big_image_url"),
-        image_gallery=[
-            DrugImageAsset.model_validate(a) for a in (row.get("image_gallery") or [])
-        ],
         has_pill_ident=bool(row.get("has_pill_ident")),
         has_easy_guide=bool(row.get("has_easy_guide")),
         has_pn_doc=bool(row.get("has_pn_doc")),

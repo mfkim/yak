@@ -653,100 +653,6 @@ def _fetch_efficacy_brief(
     return (joined, "permit_ee") if joined else (None, None)
 
 
-def _fetch_image_gallery(
-    conn: Connection,
-    item_seq: str,
-    *,
-    primary_image: str | None,
-    big_image_url: str | None,
-) -> list[dict[str, Any]]:
-    """품목에 연결된 낱알식별(복수 행 포함) · 허가목록(big_image_url) · e약은요 이미지를 중복 없이 수집."""
-    seen: set[str] = set()
-    assets: list[dict[str, Any]] = []
-
-    def _add(
-        url_raw: Any,
-        source: str,
-        label: str,
-        caption: str | None = None,
-    ) -> None:
-        u = str(url_raw or "").strip()
-        if not u or u in seen:
-            return
-        seen.add(u)
-        assets.append({"url": u, "source": source, "label": label, "caption": caption})
-
-    ident_rows = (
-        conn.execute(
-            text(
-                """
-                SELECT image_url, print_front, print_back, drug_shape, color_front
-                FROM gold.v_drug_ident
-                WHERE item_seq = :seq
-                  AND NULLIF(BTRIM(image_url), '') IS NOT NULL
-                ORDER BY change_date DESC NULLS LAST,
-                         image_regist_date DESC NULLS LAST,
-                         permit_date DESC NULLS LAST
-                """
-            ),
-            {"seq": item_seq},
-        )
-        .mappings()
-        .all()
-    )
-    for idx, ir in enumerate(ident_rows):
-        prints = " / ".join(
-            x.strip()
-            for x in (
-                str(ir.get("print_front") or ""),
-                str(ir.get("print_back") or ""),
-            )
-            if x and x.strip()
-        )
-        shape_color = " · ".join(
-            x.strip()
-            for x in (
-                str(ir.get("color_front") or ""),
-                str(ir.get("drug_shape") or ""),
-            )
-            if x and x.strip()
-        )
-        cap = (
-            " · ".join(
-                x for x in (shape_color, f"각인 {prints}" if prints else "") if x
-            )
-            or None
-        )
-        lbl = "낱알 식별" if idx == 0 else f"낱알 식별 ({idx + 1})"
-        _add(ir.get("image_url"), "ident", lbl, cap)
-
-    _add(big_image_url, "permit", "허가 제품 이미지", None)
-
-    guide_imgs = (
-        conn.execute(
-            text(
-                """
-                SELECT image_url
-                FROM gold.v_drug_easy_guide
-                WHERE item_seq = :seq
-                  AND NULLIF(BTRIM(image_url), '') IS NOT NULL
-                ORDER BY update_date DESC NULLS LAST, open_date DESC NULLS LAST
-                """
-            ),
-            {"seq": item_seq},
-        )
-        .scalars()
-        .all()
-    )
-    for g_url in guide_imgs:
-        _add(g_url, "guide", "e약은요 이미지", None)
-
-    if not assets and primary_image:
-        _add(primary_image, "permit", "제품 이미지", None)
-
-    return assets
-
-
 def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
     row = (
         conn.execute(
@@ -771,12 +677,6 @@ def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
     eff_raw, eff_src = _fetch_efficacy_brief(conn, item_seq)
     rec["efficacy_raw"] = eff_raw
     rec["efficacy_source"] = eff_src
-    rec["image_gallery"] = _fetch_image_gallery(
-        conn,
-        item_seq,
-        primary_image=rec.get("item_image"),
-        big_image_url=rec.get("big_image_url"),
-    )
     return rec
 
 
