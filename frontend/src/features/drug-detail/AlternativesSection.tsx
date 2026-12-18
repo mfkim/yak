@@ -156,7 +156,7 @@ export function AlternativesSection({
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
             >
               <option value="default">추천순 (동일성분·대조약·생동 우선)</option>
-              <option value="price_asc">약가 낮은순 (절감액 최대)</option>
+              <option value="price_asc">약가 낮은순</option>
               <option value="price_desc">약가 높은순</option>
               <option value="bioeq_first">대조약·생동성 우선</option>
               <option value="name_asc">제품명 가나다순</option>
@@ -331,7 +331,7 @@ export function AlternativesSection({
                         {!b.is_self && (
                           <Link
                             to={`/compare?items=${encodeURIComponent(`${itemSeq},${b.member_item_seq}`)}`}
-                            className="no-print inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                            className="no-print inline-flex items-center gap-1 rounded-md border border-line bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
                           >
                             <GitCompareArrows className="h-3 w-3" />
                             1:1 비교
@@ -483,20 +483,13 @@ export function AlternativesSection({
                         )}
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-end gap-1.5">
-                      {alt.monthly_saving_1x && alt.monthly_saving_1x > 0 ? (
-                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
-                          30일 {formatNumber(alt.monthly_saving_1x)}원 절감
-                        </span>
-                      ) : null}
-                      <Link
-                        to={`/compare?items=${encodeURIComponent(`${itemSeq},${alt.alt_item_seq}`)}`}
-                        className="no-print inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-                      >
-                        <GitCompareArrows className="h-3 w-3" />
-                        1:1 비교
-                      </Link>
-                    </div>
+                    <Link
+                      to={`/compare?items=${encodeURIComponent(`${itemSeq},${alt.alt_item_seq}`)}`}
+                      className="no-print inline-flex items-center gap-1 rounded-md border border-line bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                    >
+                      <GitCompareArrows className="h-3 w-3" />
+                      1:1 비교
+                    </Link>
                   </div>
                 </article>
               );
