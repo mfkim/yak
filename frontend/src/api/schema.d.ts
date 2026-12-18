@@ -1136,6 +1136,15 @@ export interface components {
             /** Items */
             items: components["schemas"]["DrugByCodeMatch"][];
         };
+        /** DrugCodeTransitionItem */
+        DrugCodeTransitionItem: {
+            /** From Edi Code */
+            from_edi_code: string;
+            /** To Edi Code */
+            to_edi_code: string;
+            /** Deleted Date */
+            deleted_date?: string | null;
+        };
         /** DrugCompareItem */
         DrugCompareItem: {
             /** Item Seq */
@@ -1482,6 +1491,8 @@ export interface components {
             target_class?: string | null;
             /** Prohibit Content */
             prohibit_content?: string | null;
+            /** Remark */
+            remark?: string | null;
             /** Notice Date */
             notice_date?: string | null;
         };
@@ -1904,6 +1915,27 @@ export interface components {
             item_seq: string;
             /** Edi Codes */
             edi_codes?: string[];
+            /** Latest Edi Code */
+            latest_edi_code?: string | null;
+            /** Latest Pay Type Label */
+            latest_pay_type_label?: string | null;
+            /** Latest Max Price */
+            latest_max_price?: number | null;
+            /** Latest Spec */
+            latest_spec?: string | null;
+            /** Latest Unit */
+            latest_unit?: string | null;
+            /** Latest Apply Date */
+            latest_apply_date?: string | null;
+            /** Subst Possible Label */
+            subst_possible_label?: string | null;
+            /**
+             * Has Price Change
+             * @default false
+             */
+            has_price_change: boolean;
+            /** Code Transitions */
+            code_transitions?: components["schemas"]["DrugCodeTransitionItem"][];
             /** Total */
             total: number;
             /** Items */
@@ -2573,6 +2605,8 @@ export interface components {
             target_ingr_kor_name?: string | null;
             /** Prohibit Content */
             prohibit_content?: string | null;
+            /** Remark */
+            remark?: string | null;
             /** Notice Date */
             notice_date?: string | null;
         };

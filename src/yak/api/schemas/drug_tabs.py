@@ -109,9 +109,24 @@ class DrugPriceHistoryItem(BaseModel):
     low_price_ess_add_price: int | None = None
 
 
+class DrugCodeTransitionItem(BaseModel):
+    from_edi_code: str
+    to_edi_code: str
+    deleted_date: date | None = None
+
+
 class DrugPriceHistoryResponse(BaseModel):
     item_seq: str
     edi_codes: list[str] = Field(default_factory=list)
+    latest_edi_code: str | None = None
+    latest_pay_type_label: str | None = None
+    latest_max_price: int | None = None
+    latest_spec: str | None = None
+    latest_unit: str | None = None
+    latest_apply_date: date | None = None
+    subst_possible_label: str | None = None
+    has_price_change: bool = False
+    code_transitions: list[DrugCodeTransitionItem] = Field(default_factory=list)
     total: int
     items: list[DrugPriceHistoryItem]
 

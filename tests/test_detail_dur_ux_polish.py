@@ -111,27 +111,46 @@ def test_aspirin_protect_dur_enrichment_hero_summary_and_alternatives_filter(
 
 
 def test_price_history_legacy_chain_and_easy_guide_dedup(client: TestClient) -> None:
-    # 아스피린프로텍트정100밀리그람(200108429): 대체조제 한글 라벨, 구 코드(W20280121) 전환 연결, e약은요 중복 어구 제거 확인
+    from yak.utils import clean_dur_text
+
+    assert (
+        clean_dur_text('"배제될 수 없음.동물실험에서 생식독성 나타남."')
+        == "배제될 수 없음. 동물실험에서 생식독성 나타남."
+    )
+    assert (
+        clean_dur_text("methotrexate (1週에 15mg 이상 투여시)")
+        == "methotrexate (1주에 15mg 이상 투여시)"
+    )
+
+    # 1) 아스피린프로텍트정(200108429) 병용금기 remark('1주에 15mg 이상 투여시') 노출 확인
+    r_dur = client.get("/api/v1/drugs/200108429/dur")
+    assert r_dur.status_code == 200
+    combos = r_dur.json()["data"]["combos"]
+    mtx_combo = next(
+        (c for c in combos if "메토트렉세이트" in (c["target_ingr_kor_name"] or "")),
+        None,
+    )
+    assert mtx_combo is not None
+    assert mtx_combo["remark"] and "1주에 15mg 이상" in mtx_combo["remark"]
+
+    # 2) 약가 이력: 0원/삭제 구 코드(W20280121)는 시계열 표(items)에서 분리되어 code_transitions로 요약됨
     r_ph = client.get("/api/v1/drugs/200108429/price-history")
     assert r_ph.status_code == 200
     ph = r_ph.json()["data"]
-    assert ph["total"] >= 2
-    current_row = ph["items"][0]
-    assert current_row["edi_code"] == "641100270"
-    assert current_row["subst_possible_label"] == "가능 · 생동 대조약"
-    assert current_row["prev_edi_code"] == "W20280121"
-    assert current_row["is_legacy_code"] is False
-
-    legacy_rows = [i for i in ph["items"] if i["edi_code"] == "W20280121"]
-    assert len(legacy_rows) == 1
-    assert legacy_rows[0]["is_legacy_code"] is True
-    assert legacy_rows[0]["next_edi_code"] == "641100270"
-
-    # 모든 행에서 자기 자신을 가리키는 더미 prev/next 코드가 제거되었는지 확인
+    assert ph["total"] == 1
+    assert ph["edi_codes"] == ["641100270"]
+    assert ph["latest_edi_code"] == "641100270"
+    assert ph["latest_max_price"] == 77
+    assert ph["subst_possible_label"] == "가능 · 생동 대조약"
+    assert any(
+        t["from_edi_code"] == "W20280121" and t["to_edi_code"] == "641100270"
+        for t in ph["code_transitions"]
+    )
     for row in ph["items"]:
         assert row["prev_edi_code"] != row["edi_code"]
         assert row["next_edi_code"] != row["edi_code"]
 
+    # 3) e약은요 연속 중복 구절 제거 확인
     r_eg = client.get("/api/v1/drugs/200108429/easy-guide")
     assert r_eg.status_code == 200
     side_txt = r_eg.json()["data"]["side_effect_text"] or ""

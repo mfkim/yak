@@ -861,6 +861,7 @@ ORDER BY
     c.base_ingr_code,
     c.target_ingr_code,
     (COALESCE(c.prohibit_content, '') !~ '\s[가-힣]$') DESC,
+    (NULLIF(BTRIM(COALESCE(c.remark, '')), '') IS NOT NULL) DESC,
     c.notice_date DESC NULLS LAST,
     LENGTH(COALESCE(c.prohibit_content, '')) DESC,
     c.combo_key ASC;
@@ -1562,7 +1563,7 @@ SELECT DISTINCT
        m.item_image       AS target_item_image,
        c.base_ingr_code, c.base_ingr_kor_name,
        c.target_ingr_code, c.target_ingr_kor_name, c.target_ingr_eng_name,
-       c.target_class, c.prohibit_content, c.notice_date,
+       c.target_class, c.prohibit_content, c.remark, c.notice_date,
        m.route            AS target_route,
        m.form_name        AS target_form_name,
        m.rank_score       AS target_rank_score
