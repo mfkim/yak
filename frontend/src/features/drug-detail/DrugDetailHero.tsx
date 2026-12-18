@@ -264,7 +264,7 @@ export function DrugDetailHero({
                     size="lg"
                     formName={detail.form_name}
                     route={detail.route}
-                    className="h-[4.25rem] w-[7.5rem] transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-20 sm:w-36"
+                    className="transition-shadow group-hover:ring-2 group-hover:ring-brand-300"
                   />
                   <span className="no-print absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/35 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                     <Maximize2 className="h-3.5 w-3.5 text-white" />
@@ -277,8 +277,7 @@ export function DrugDetailHero({
                   size="lg"
                   formName={detail.form_name}
                   route={detail.route}
-                  className="h-[4.25rem] w-[7.5rem] sm:h-20 sm:w-36"
-                />
+                  />
               )}
             </div>
 

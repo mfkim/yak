@@ -22,13 +22,15 @@ export interface DrugThumbProps {
   className?: string;
 }
 
-// 식약처 낱알식별 표준 비율(~1.82:1)에 맞춘 통일 프레임
+// 실측 식약처 낱알식별 비율(1.83:1)에 맞춘 차분한 스케일
 const SIZE_MAP = {
-  xs: "h-9 w-16 rounded-lg",
-  sm: "h-11 w-20 rounded-xl",
-  md: "h-12 w-[5.25rem] rounded-xl sm:h-14 sm:w-[6.5rem]",
-  lg: "h-20 w-36 rounded-2xl",
+  xs: "h-8 w-[3.625rem] rounded-lg",
+  sm: "h-10 w-[4.5rem] rounded-xl",
+  md: "h-[3.25rem] w-24 rounded-xl",
+  lg: "h-[4.75rem] w-[8.75rem] rounded-2xl",
 } as const;
+
+const COVER_RATIO_TOLERANCE = 1.12;
 
 type DosageVisualKind =
   | "injection"
@@ -126,6 +128,7 @@ export function DrugThumb({
   className,
 }: DrugThumbProps) {
   const proxiedSrc = toMfdsImageProxyUrl(src);
+  const containerRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<number | null>(null);
   const [status, setStatus] = useState<{
     target: string | null;
@@ -133,10 +136,11 @@ export function DrugThumb({
     resting: boolean;
     failed: boolean;
   }>({ target: null, retry: 0, resting: false, failed: false });
-  const [dimState, setDimState] = useState<{
+  const [fitState, setFitState] = useState<{
     target: string | null;
-    ratio: number | null;
-  }>({ target: null, ratio: null });
+    imgRatio: number | null;
+    boxRatio: number | null;
+  }>({ target: null, imgRatio: null, boxRatio: null });
 
   useEffect(() => {
     return () => {
@@ -152,10 +156,18 @@ export function DrugThumb({
   const failed = isSame ? status.failed : false;
   const showImage = Boolean(proxiedSrc && !failed && !resting);
 
-  const aspectRatio = dimState.target === proxiedSrc ? dimState.ratio : null;
+  const ratioDiff =
+    fitState.target === proxiedSrc && fitState.imgRatio && fitState.boxRatio
+      ? Math.max(
+          fitState.imgRatio / fitState.boxRatio,
+          fitState.boxRatio / fitState.imgRatio,
+        )
+      : null;
+
+  // 비율 오차 ±12% 이내일 때만 object-cover (과확대·잘림 차단), 그 외에는 object-contain
   const useCover =
     fit === "cover" ||
-    (fit === "auto" && (aspectRatio === null || aspectRatio >= 1.32));
+    (fit === "auto" && ratioDiff !== null && ratioDiff <= COVER_RATIO_TOLERANCE);
 
   const effectiveSrc =
     proxiedSrc && retry > 0
@@ -184,10 +196,11 @@ export function DrugThumb({
 
   return (
     <div
+      ref={containerRef}
       className={cn(
         "relative flex shrink-0 items-center justify-center overflow-hidden border",
         showImage
-          ? "yak-thumb-photo"
+          ? "yak-thumb-photo shadow-[inset_0_0_0_1px_rgba(15,23,42,0.05)]"
           : "border-line bg-slate-100/80 text-slate-400 dark:bg-slate-800/55 dark:text-slate-500",
         SIZE_MAP[size],
         className,
@@ -203,9 +216,15 @@ export function DrugThumb({
           onLoad={(e) => {
             const img = e.currentTarget;
             if (img.naturalHeight > 0) {
-              setDimState({
+              const box = containerRef.current;
+              const boxRatio =
+                box && box.clientHeight > 0
+                  ? box.clientWidth / box.clientHeight
+                  : 1.83;
+              setFitState({
                 target: proxiedSrc,
-                ratio: img.naturalWidth / img.naturalHeight,
+                imgRatio: img.naturalWidth / img.naturalHeight,
+                boxRatio,
               });
             }
           }}
@@ -215,7 +234,7 @@ export function DrugThumb({
             useCover
               ? "object-cover"
               : fit === "contain"
-                ? "object-contain p-1"
+                ? "object-contain p-1.5"
                 : "object-contain p-0.5",
           )}
         />

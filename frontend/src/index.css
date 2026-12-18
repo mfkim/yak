@@ -340,13 +340,12 @@
   }
 }
 
-/* 의약품 썸네일 전용 캔버스 (다크모드 bg-white 강제 남색 변환으로부터 사진 배경 격리) */
+/* 의약품 썸네일 전용 캔버스 (식약처 사진 배경 톤 매칭 및 다크모드 격리) */
 .yak-thumb-photo {
-  background-color: #eef2f7;
+  background-color: #f6f7f9;
   border-color: var(--color-line);
 }
-
 .dark .yak-thumb-photo {
-  background-color: #dde5f0;
+  background-color: #e9eef5;
   border-color: var(--color-line);
 }
