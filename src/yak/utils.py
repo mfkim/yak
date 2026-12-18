@@ -327,3 +327,59 @@ def clean_dur_text(val: Any) -> str | None:
     for pat, repl in _DUR_TRUNCATED_TAILS:
         s = pat.sub(repl, s)
     return s
+
+
+def _split_top_level_commas(line: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    depth = 0
+    for ch in line:
+        if ch in "([":
+            depth += 1
+        elif ch in ")]" and depth > 0:
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append("".join(buf).strip())
+            buf.clear()
+        else:
+            buf.append(ch)
+    tail = "".join(buf).strip()
+    if tail:
+        parts.append(tail)
+    return parts
+
+
+def clean_easy_guide_text(val: Any) -> str | None:
+    """식약처 e약은요 원문의 연속 중복 나열 구절(예: 식욕부진..구토 2회 반복)을 정제."""
+    s = clean_str(val)
+    if not s:
+        return None
+    out_lines: list[str] = []
+    for raw_line in s.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if "," not in line:
+            out_lines.append(line)
+            continue
+        tokens = _split_top_level_commas(line)
+        deduped: list[str] = []
+        i = 0
+        n = len(tokens)
+        while i < n:
+            matched_w = 0
+            max_w = min(8, (n - i) // 2)
+            for w in range(max_w, 0, -1):
+                left = [re.sub(r"\s+", "", t) for t in tokens[i : i + w]]
+                right = [re.sub(r"\s+", "", t) for t in tokens[i + w : i + 2 * w]]
+                if left == right and any(left):
+                    matched_w = w
+                    break
+            if matched_w > 0:
+                deduped.extend(tokens[i : i + matched_w])
+                i += matched_w * 2
+            else:
+                deduped.append(tokens[i])
+                i += 1
+        out_lines.append(", ".join(deduped))
+    return "\n".join(out_lines) if out_lines else None

@@ -108,3 +108,35 @@ def test_aspirin_protect_dur_enrichment_hero_summary_and_alternatives_filter(
         "보령" in (i["alt_item_name"] + " " + (i["alt_entp_name"] or ""))
         for i in q_body["data"]
     )
+
+
+def test_price_history_legacy_chain_and_easy_guide_dedup(client: TestClient) -> None:
+    # 아스피린프로텍트정100밀리그람(200108429): 대체조제 한글 라벨, 구 코드(W20280121) 전환 연결, e약은요 중복 어구 제거 확인
+    r_ph = client.get("/api/v1/drugs/200108429/price-history")
+    assert r_ph.status_code == 200
+    ph = r_ph.json()["data"]
+    assert ph["total"] >= 2
+    current_row = ph["items"][0]
+    assert current_row["edi_code"] == "641100270"
+    assert current_row["subst_possible_label"] == "가능 · 생동 대조약"
+    assert current_row["prev_edi_code"] == "W20280121"
+    assert current_row["is_legacy_code"] is False
+
+    legacy_rows = [i for i in ph["items"] if i["edi_code"] == "W20280121"]
+    assert len(legacy_rows) == 1
+    assert legacy_rows[0]["is_legacy_code"] is True
+    assert legacy_rows[0]["next_edi_code"] == "641100270"
+
+    # 모든 행에서 자기 자신을 가리키는 더미 prev/next 코드가 제거되었는지 확인
+    for row in ph["items"]:
+        assert row["prev_edi_code"] != row["edi_code"]
+        assert row["next_edi_code"] != row["edi_code"]
+
+    r_eg = client.get("/api/v1/drugs/200108429/easy-guide")
+    assert r_eg.status_code == 200
+    side_txt = r_eg.json()["data"]["side_effect_text"] or ""
+    assert (
+        "식욕부진, 가슴쓰림, 위통, 구역, 구토, 식욕부진, 가슴쓰림, 위통, 구역, 구토"
+        not in side_txt
+    )
+    assert "식욕부진, 가슴쓰림, 위통, 구역, 구토" in side_txt

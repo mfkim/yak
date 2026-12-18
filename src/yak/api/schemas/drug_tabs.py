@@ -99,6 +99,8 @@ class DrugPriceHistoryItem(BaseModel):
     unit: str | None = None
     etc_otc: str | None = None
     subst_possible_type: str | None = None
+    subst_possible_label: str | None = None
+    is_legacy_code: bool = False
     prev_edi_code: str | None = None
     next_edi_code: str | None = None
     hira_item_name: str | None = None

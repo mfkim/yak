@@ -75,6 +75,23 @@ _MONOGRAPH_SECTION_SPECS: tuple[tuple[str, str, str], ...] = (
 )
 
 
+_SUBST_POSSIBLE_LABELS: dict[str, str] = {
+    "생동성시험": "가능 · 생동성 인정",
+    "비교용출시험": "가능 · 비교용출 인정",
+    "생동대조": "가능 · 생동 대조약",
+    "생동+대조(생동)": "가능 · 생동 대조약",
+    "동등대조": "가능 · 동등성 대조약",
+    "동등+대조(동등)": "가능 · 동등성 대조약",
+}
+
+
+def _format_subst_label(raw: str | None) -> str | None:
+    if not raw or not raw.strip():
+        return None
+    s = raw.strip()
+    return _SUBST_POSSIBLE_LABELS.get(s, s)
+
+
 def _pay_label(raw: str | None) -> str:
     return raw.strip() if raw and raw.strip() else "비급여"
 
@@ -211,15 +228,36 @@ def get_drug_price_history(
         conn, item_seq=item_seq, edi_code=edi_code
     )
 
+    forward_code_map: dict[str, str] = {}
+    for r in rows_asc:
+        c_edi = str(r.get("edi_code") or "").strip()
+        p_edi = str(r.get("prev_edi_code") or "").strip()
+        if c_edi and p_edi and p_edi != c_edi:
+            forward_code_map[p_edi] = c_edi
+
     prev_price_by_edi: dict[str, int] = {}
     enriched: list[DrugPriceHistoryItem] = []
     for r in rows_asc:
-        code_key = str(r.get("edi_code") or "")
-        cur_price = r.get("max_price")
+        row_data = dict(r)
+        code_key = str(row_data.get("edi_code") or "").strip()
+        prev_edi = str(row_data.get("prev_edi_code") or "").strip() or None
+        next_edi = str(row_data.get("next_edi_code") or "").strip() or None
+        if prev_edi == code_key:
+            prev_edi = None
+        if next_edi == code_key:
+            next_edi = None
+        if not next_edi and code_key in forward_code_map:
+            next_edi = forward_code_map[code_key]
+        row_data["prev_edi_code"] = prev_edi
+        row_data["next_edi_code"] = next_edi
+
+        cur_price = row_data.get("max_price")
         price_change: int | None = None
         price_change_pct: float | None = None
         if isinstance(cur_price, int) and cur_price > 0:
             prev_price = prev_price_by_edi.get(code_key)
+            if prev_price is None and prev_edi:
+                prev_price = prev_price_by_edi.get(prev_edi)
             if prev_price is not None and prev_price > 0:
                 price_change = cur_price - prev_price
                 price_change_pct = round((price_change / prev_price) * 100.0, 1)
@@ -227,8 +265,11 @@ def get_drug_price_history(
 
         enriched.append(
             DrugPriceHistoryItem(
-                **r,
-                pay_type_label=_pay_label(r.get("pay_type")),
+                **row_data,
+                pay_type_label=_pay_label(row_data.get("pay_type")),
+                subst_possible_label=_format_subst_label(
+                    row_data.get("subst_possible_type")
+                ),
                 price_change=price_change,
                 price_change_pct=price_change_pct,
             )

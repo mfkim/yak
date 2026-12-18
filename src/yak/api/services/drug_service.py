@@ -30,7 +30,7 @@ from yak.api.schemas.drug import (
     MaterialItem,
     ParsedIngredientItem,
 )
-from yak.utils import normalize_mfds_doc_url
+from yak.utils import clean_easy_guide_text, normalize_mfds_doc_url
 
 _INGR_SPLIT_RE = re.compile(r"[|;/]+")
 
@@ -591,6 +591,16 @@ def get_drug_easy_guide(
         cache.set_json(key, {"item": None}, ttl=settings.ttl_detail)
         return None, False
 
+    for fld in (
+        "efficacy_text",
+        "usage_text",
+        "warning_text",
+        "precaution_text",
+        "interaction_text",
+        "side_effect_text",
+        "storage_text",
+    ):
+        row[fld] = clean_easy_guide_text(row.get(fld))
     model = DrugEasyGuideResponse.model_validate(row)
     cache.set_json(
         key, {"item": model.model_dump(mode="json")}, ttl=settings.ttl_detail

@@ -21,6 +21,7 @@ import { Card } from "@/components/ui/Card";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatDate, formatPrice } from "@/lib/format";
+import { parseSubstPossibleType } from "@/lib/hira";
 
 interface SpecialRecallTabProps {
   detail: DrugDetail;
@@ -133,7 +134,7 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
     {
       label: "대체조제 가능 구분",
       active: Boolean(f.subst_possible_type),
-      value: f.subst_possible_type ?? "해당 없음",
+      value: parseSubstPossibleType(f.subst_possible_type)?.label ?? "해당 없음",
       tone: "blue",
     },
     {
