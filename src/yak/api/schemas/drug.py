@@ -189,13 +189,6 @@ class DrugTabCounts(BaseModel):
     admin_disposition_count: int = 0
 
 
-class DrugImageAsset(BaseModel):
-    url: str
-    source: Literal["ident", "permit", "guide"]
-    label: str
-    caption: str | None = None
-
-
 class DrugDetailResponse(BaseModel):
     item_seq: str
     item_name: str
@@ -247,7 +240,6 @@ class DrugDetailResponse(BaseModel):
     atc_name: str | None = None
     item_image: str | None = None
     big_image_url: str | None = None
-    image_gallery: list[DrugImageAsset] = Field(default_factory=list)
     has_pill_ident: bool = False
     has_easy_guide: bool = False
     has_pn_doc: bool = False

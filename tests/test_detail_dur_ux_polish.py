@@ -161,18 +161,10 @@ def test_price_history_legacy_chain_and_easy_guide_dedup(client: TestClient) -> 
     assert "식욕부진, 가슴쓰림, 위통, 구역, 구토" in side_txt
 
 
-def test_image_gallery_and_std_form_fallback(client: TestClient) -> None:
-    # 1) 낱알식별 이미지와 허가목록(big_image_url)이 서로 다른 품목(201507425 젠스트린트로키)에서 다중 갤러리 반환 확인
-    r_multi = client.get("/api/v1/drugs/201507425")
-    if r_multi.status_code == 200:
-        gallery = r_multi.json()["data"]["image_gallery"]
-        urls = [g["url"] for g in gallery]
-        assert len(urls) >= 2
-        assert len(urls) == len(set(urls))
-        sources = {g["source"] for g in gallery}
-        assert "ident" in sources and "permit" in sources
-
-    # 2) 검색 API 응답에 제형(form_name)·투여경로(route)가 포함되어 비정제 썸네일 타일 분기가 가능한지 확인
+def test_search_exposes_route_and_form_name_with_single_image_contract(
+    client: TestClient,
+) -> None:
+    # 1) 검색 응답에 제형(form_name)·투여경로(route)가 포함되어 모노톤 아이콘 폴백이 동작하는지 확인
     r_inj = client.get("/api/v1/drugs", params={"q": "생리식염주사액", "size": 5})
     assert r_inj.status_code == 200
     inj_items = r_inj.json()["data"]
@@ -181,3 +173,10 @@ def test_image_gallery_and_std_form_fallback(client: TestClient) -> None:
         (i.get("route") == "주사") or ("주사" in (i.get("form_name") or ""))
         for i in inj_items
     )
+
+    # 2) 상세 응답은 단일 대표 이미지 계약(item_image/big_image_url) 유지 (다중 갤러리 필드 제거 확인)
+    r_detail = client.get("/api/v1/drugs/200108429")
+    assert r_detail.status_code == 200
+    detail = r_detail.json()["data"]
+    assert detail["item_image"]
+    assert "image_gallery" not in detail
