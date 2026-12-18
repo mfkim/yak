@@ -173,10 +173,11 @@ def get_drug_price_history(
     sql = (
         "SELECT edi_code, apply_start_date, pay_type, max_price, spec, unit, "
         "       etc_otc, subst_possible_type, prev_edi_code, next_edi_code, "
-        "       hira_item_name, sell_expect_date, low_price_ess_type, low_price_ess_add_price "
+        "       hira_item_name, sell_expect_date, low_price_ess_type, low_price_ess_add_price, "
+        "       COALESCE(is_legacy_code, FALSE) AS is_legacy_code "
         "FROM gold.v_drug_price_history "
         f"{where_sql} "
-        "ORDER BY apply_start_date ASC NULLS LAST, edi_code ASC NULLS LAST"
+        "ORDER BY apply_start_date ASC NULLS LAST, is_legacy_code DESC, edi_code ASC NULLS LAST"
     )
     rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
     return rows, edi_codes

@@ -1417,27 +1417,69 @@ SELECT item_seq, kd_barcode, rep_kd_barcode, edi_code, std_name,
        apply_start_date, apply_end_date
 FROM gold.mv_drug_code_packages;
 
--- [3-7] gold.v_drug_price_history : 보험코드별 약가 · 급여 · 변경전후 코드 이력
+-- [3-7] gold.v_drug_price_history : 보험코드별 약가 · 급여 · 변경전후 코드 이력 (인덱스 푸시다운 + 구 코드 체인 연결)
 CREATE VIEW gold.v_drug_price_history AS
-WITH item_edi_map AS (
-    SELECT DISTINCT item_seq, edi_code
+WITH direct_edi_map AS NOT MATERIALIZED (
+    SELECT item_seq, BTRIM(edi_code) AS edi_code
     FROM src.hira_std_code_master
     WHERE NOT is_deleted
       AND item_seq IS NOT NULL
       AND NULLIF(BTRIM(edi_code), '') IS NOT NULL
+    UNION
+    SELECT item_seq, BTRIM(revised_edi_code) AS edi_code
+    FROM src.hira_std_code_master
+    WHERE NOT is_deleted
+      AND item_seq IS NOT NULL
+      AND NULLIF(BTRIM(revised_edi_code), '') IS NOT NULL
     UNION
     SELECT m0.item_seq, BTRIM(ed.tok) AS edi_code
     FROM src.mfds_drugs m0
     CROSS JOIN LATERAL regexp_split_to_table(COALESCE(m0.edi_code_raw, ''), '[,;/\s]+') AS ed(tok)
     WHERE NOT m0.is_deleted
       AND BTRIM(ed.tok) ~ '^\d{9}$'
+),
+expanded_edi_map AS NOT MATERIALIZED (
+    SELECT d.item_seq,
+           x.edi_code,
+           BOOL_AND(x.is_legacy_code) AS is_legacy_code
+    FROM direct_edi_map d
+    CROSS JOIN LATERAL (
+        SELECT d.edi_code AS edi_code, FALSE AS is_legacy_code
+        UNION ALL
+        SELECT BTRIM(hp.prev_edi_code) AS edi_code, TRUE AS is_legacy_code
+        FROM src.hira_dgamt hp
+        WHERE hp.edi_code = d.edi_code
+          AND NOT hp.is_deleted
+          AND NULLIF(BTRIM(hp.prev_edi_code), '') IS NOT NULL
+          AND BTRIM(hp.prev_edi_code) <> hp.edi_code
+    ) x
+    GROUP BY d.item_seq, x.edi_code
 )
-SELECT k.item_seq, h.edi_code, h.apply_start_date, h.pay_type, h.max_price,
-       h.spec, h.unit, h.etc_otc, h.subst_possible_type,
-       h.prev_edi_code, h.next_edi_code,
+SELECT k.item_seq,
+       h.edi_code,
+       h.apply_start_date,
+       h.pay_type,
+       h.max_price,
+       h.spec,
+       h.unit,
+       h.etc_otc,
+       h.subst_possible_type,
+       CASE
+           WHEN NULLIF(BTRIM(h.prev_edi_code), '') IS NOT NULL
+            AND BTRIM(h.prev_edi_code) <> h.edi_code
+               THEN BTRIM(h.prev_edi_code)
+       END AS prev_edi_code,
+       CASE
+           WHEN NULLIF(BTRIM(h.next_edi_code), '') IS NOT NULL
+            AND BTRIM(h.next_edi_code) <> h.edi_code
+               THEN BTRIM(h.next_edi_code)
+       END AS next_edi_code,
        h.item_name AS hira_item_name,
-       h.sell_expect_date, h.low_price_ess_type, h.low_price_ess_add_price
-FROM item_edi_map k
+       h.sell_expect_date,
+       h.low_price_ess_type,
+       h.low_price_ess_add_price,
+       k.is_legacy_code
+FROM expanded_edi_map k
 JOIN src.hira_dgamt h ON k.edi_code = h.edi_code AND NOT h.is_deleted;
 
 -- [3-8] gold.v_drug_dur_details : 품목 단위 DUR 7종 상세 규칙 + 성분 DUR 정량 기준 결합 뷰

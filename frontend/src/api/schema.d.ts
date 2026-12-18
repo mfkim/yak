@@ -1878,6 +1878,13 @@ export interface components {
             etc_otc?: string | null;
             /** Subst Possible Type */
             subst_possible_type?: string | null;
+            /** Subst Possible Label */
+            subst_possible_label?: string | null;
+            /**
+             * Is Legacy Code
+             * @default false
+             */
+            is_legacy_code: boolean;
             /** Prev Edi Code */
             prev_edi_code?: string | null;
             /** Next Edi Code */
