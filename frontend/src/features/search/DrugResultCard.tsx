@@ -104,7 +104,8 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
             src={drug.item_image}
             alt={drug.item_name}
             size="md"
-            className="h-14 w-16 sm:h-16 sm:w-24"
+            formName={drug.form_name}
+            route={drug.route}
           />
         </Link>
       </div>

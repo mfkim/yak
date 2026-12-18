@@ -479,6 +479,8 @@ export function DurTab({ itemSeq }: DurTabProps) {
                         src={item.target_item_image}
                         alt={item.target_item_name}
                         size="xs"
+                        formName={item.target_form_name}
+                        route={item.target_route}
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">

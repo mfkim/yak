@@ -20,6 +20,7 @@ from yak.api.schemas.drug import (
     DrugDetailResponse,
     DrugEasyGuideResponse,
     DrugIdentResponse,
+    DrugImageAsset,
     DrugIngredientsResponse,
     DrugSafetyBrief,
     DrugSearchFacets,
@@ -91,6 +92,8 @@ def _to_search_item(row: dict[str, Any]) -> DrugSearchItem:
         hira_spec=row.get("hira_spec"),
         hira_unit=row.get("hira_unit"),
         class_name=row.get("class_name"),
+        route=row.get("route"),
+        form_name=row.get("form_name"),
         atc_code=row.get("atc_code"),
         atc_lvl4=row.get("atc_lvl4"),
         item_image=row.get("item_image"),
@@ -506,6 +509,9 @@ def get_drug_detail(
         atc_name=row.get("atc_name"),
         item_image=row.get("item_image"),
         big_image_url=row.get("big_image_url"),
+        image_gallery=[
+            DrugImageAsset.model_validate(a) for a in (row.get("image_gallery") or [])
+        ],
         has_pill_ident=bool(row.get("has_pill_ident")),
         has_easy_guide=bool(row.get("has_easy_guide")),
         has_pn_doc=bool(row.get("has_pn_doc")),
