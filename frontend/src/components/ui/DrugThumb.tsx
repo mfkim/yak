@@ -22,7 +22,7 @@ export interface DrugThumbProps {
   className?: string;
 }
 
-// 실측 식약처 낱알식별 비율(1.83:1)에 맞춘 차분한 스케일
+// 실측 식약처 낱알식별 비율(1.83:1)에 맞춘 단일 스케일 (호출처 크기 오버라이드 충돌 방지)
 const SIZE_MAP = {
   xs: "h-8 w-[3.625rem] rounded-lg",
   sm: "h-10 w-[4.5rem] rounded-xl",
@@ -31,6 +31,9 @@ const SIZE_MAP = {
 } as const;
 
 const COVER_RATIO_TOLERANCE = 1.12;
+
+// 404 등 영구 실패 URL은 세션 내 재요청·재깜빡임 방지
+const failedImageUrls = new Set<string>();
 
 type DosageVisualKind =
   | "injection"
@@ -129,108 +132,130 @@ export function DrugThumb({
 }: DrugThumbProps) {
   const proxiedSrc = toMfdsImageProxyUrl(src);
   const containerRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<number | null>(null);
-  const [status, setStatus] = useState<{
-    target: string | null;
-    retry: number;
-    resting: boolean;
-    failed: boolean;
-  }>({ target: null, retry: 0, resting: false, failed: false });
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  const [failedTarget, setFailedTarget] = useState<string | null>(null);
   const [fitState, setFitState] = useState<{
     target: string | null;
     imgRatio: number | null;
     boxRatio: number | null;
   }>({ target: null, imgRatio: null, boxRatio: null });
 
-  useEffect(() => {
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
+  const isFailed = Boolean(
+    proxiedSrc &&
+      (failedImageUrls.has(proxiedSrc) || failedTarget === proxiedSrc),
+  );
+  const isLoaded = Boolean(
+    proxiedSrc && !isFailed && fitState.target === proxiedSrc,
+  );
+  const shouldRenderImg = Boolean(proxiedSrc && !isFailed);
 
-  const isSame = status.target === proxiedSrc;
-  const retry = isSame ? status.retry : 0;
-  const resting = isSame ? status.resting : false;
-  const failed = isSame ? status.failed : false;
-  const showImage = Boolean(proxiedSrc && !failed && !resting);
+  function handleLoad(img: HTMLImageElement) {
+    if (!proxiedSrc || img.naturalWidth <= 0 || img.naturalHeight <= 0) {
+      return;
+    }
+    const box = containerRef.current;
+    const boxRatio =
+      box && box.clientHeight > 0 ? box.clientWidth / box.clientHeight : 1.83;
+    setFitState((prev) =>
+      prev.target === proxiedSrc
+        ? prev
+        : {
+            target: proxiedSrc,
+            imgRatio: img.naturalWidth / img.naturalHeight,
+            boxRatio,
+          },
+    );
+  }
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (
+      !shouldRenderImg ||
+      !proxiedSrc ||
+      !img ||
+      !img.complete ||
+      img.naturalWidth <= 0 ||
+      img.naturalHeight <= 0
+    ) {
+      return;
+    }
+    const frameId = window.requestAnimationFrame(() => {
+      const box = containerRef.current;
+      const boxRatio =
+        box && box.clientHeight > 0 ? box.clientWidth / box.clientHeight : 1.83;
+      setFitState((prev) =>
+        prev.target === proxiedSrc
+          ? prev
+          : {
+              target: proxiedSrc,
+              imgRatio: img.naturalWidth / img.naturalHeight,
+              boxRatio,
+            },
+      );
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, [shouldRenderImg, proxiedSrc]);
 
   const ratioDiff =
-    fitState.target === proxiedSrc && fitState.imgRatio && fitState.boxRatio
+    isLoaded && fitState.imgRatio && fitState.boxRatio
       ? Math.max(
           fitState.imgRatio / fitState.boxRatio,
           fitState.boxRatio / fitState.imgRatio,
         )
       : null;
 
-  // 비율 오차 ±12% 이내일 때만 object-cover (과확대·잘림 차단), 그 외에는 object-contain
   const useCover =
     fit === "cover" ||
     (fit === "auto" && ratioDiff !== null && ratioDiff <= COVER_RATIO_TOLERANCE);
 
-  const effectiveSrc =
-    proxiedSrc && retry > 0
-      ? `${proxiedSrc}${proxiedSrc.includes("?") ? "&" : "?"}_r=${retry}`
-      : (proxiedSrc ?? undefined);
-
   function handleError() {
     if (!proxiedSrc) return;
-    if (retry < 1) {
-      setStatus({ target: proxiedSrc, retry, resting: true, failed: false });
-      const delay = 700 + Math.floor(Math.random() * 500);
-      timerRef.current = window.setTimeout(() => {
-        setStatus({
-          target: proxiedSrc,
-          retry: retry + 1,
-          resting: false,
-          failed: false,
-        });
-      }, delay);
-    } else {
-      setStatus({ target: proxiedSrc, retry, resting: false, failed: true });
-    }
+    failedImageUrls.add(proxiedSrc);
+    setFailedTarget(proxiedSrc);
   }
 
   const visual = classifyDosageVisual(formName, route, alt);
+  const showPlaceholderLabel = size !== "xs" && (!proxiedSrc || isFailed);
 
   return (
     <div
       ref={containerRef}
       className={cn(
         "relative flex shrink-0 items-center justify-center overflow-hidden border",
-        showImage
+        isLoaded
           ? "yak-thumb-photo shadow-[inset_0_0_0_1px_rgba(15,23,42,0.05)]"
           : "border-line bg-slate-100/80 text-slate-400 dark:bg-slate-800/55 dark:text-slate-500",
         SIZE_MAP[size],
         className,
       )}
     >
-      {showImage ? (
+      {!isLoaded && (
+        <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center">
+          <DosageIcon
+            kind={visual.kind}
+            className={size === "xs" ? "h-3.5 w-3.5" : "h-4 w-4"}
+          />
+          {showPlaceholderLabel && (
+            <span className="text-[10px] font-medium leading-tight tracking-tight">
+              {visual.label}
+            </span>
+          )}
+        </div>
+      )}
+      {shouldRenderImg && (
         <img
-          src={effectiveSrc}
+          ref={imgRef}
+          src={proxiedSrc ?? undefined}
           alt={alt}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
-          onLoad={(e) => {
-            const img = e.currentTarget;
-            if (img.naturalHeight > 0) {
-              const box = containerRef.current;
-              const boxRatio =
-                box && box.clientHeight > 0
-                  ? box.clientWidth / box.clientHeight
-                  : 1.83;
-              setFitState({
-                target: proxiedSrc,
-                imgRatio: img.naturalWidth / img.naturalHeight,
-                boxRatio,
-              });
-            }
-          }}
+          onLoad={(e) => handleLoad(e.currentTarget)}
           onError={handleError}
           className={cn(
-            "h-full w-full",
+            "absolute inset-0 h-full w-full transition-opacity duration-150",
+            isLoaded ? "opacity-100" : "opacity-0",
             useCover
               ? "object-cover"
               : fit === "contain"
@@ -238,18 +263,6 @@ export function DrugThumb({
                 : "object-contain p-0.5",
           )}
         />
-      ) : (
-        <div className="flex flex-col items-center justify-center gap-0.5 px-1 text-center">
-          <DosageIcon
-            kind={visual.kind}
-            className={size === "xs" ? "h-3.5 w-3.5" : "h-4 w-4"}
-          />
-          {size !== "xs" && !resting && (
-            <span className="text-[10px] font-medium leading-tight tracking-tight">
-              {visual.label}
-            </span>
-          )}
-        </div>
       )}
     </div>
   );
