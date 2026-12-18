@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -10,6 +10,7 @@ import { DrugThumb } from "@/components/ui/DrugThumb";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { formatPrice } from "@/lib/format";
+import { toMfdsImageProxyUrl } from "@/lib/mfds";
 
 interface DrugImageDialogProps {
   detail: DrugDetail;
@@ -24,6 +25,10 @@ export function DrugImageDialog({
 }: DrugImageDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const proxiedUrl = toMfdsImageProxyUrl(imageUrl);
+  const imgFailed = Boolean(proxiedUrl && failedUrl === proxiedUrl);
+
   const identQuery = useQuery({
     queryKey: queryKeys.drugs.ident(detail.item_seq),
     queryFn: async () =>
@@ -55,8 +60,8 @@ export function DrugImageDialog({
       onClose();
       return;
     }
-
     if (event.key !== "Tab") return;
+
     const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
       'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
@@ -77,6 +82,7 @@ export function DrugImageDialog({
     detail.max_price && detail.max_price > 0
       ? formatPrice(detail.max_price)
       : detail.pay_type_label;
+
   const rows = [
     {
       label: "주성분",
@@ -86,7 +92,10 @@ export function DrugImageDialog({
         detail.main_ingr_eng,
     },
     { label: "제조·판매사", value: detail.entp_name },
-    { label: "보험코드 · 약가", value: [detail.edi_code, price].filter(Boolean).join(" · ") },
+    {
+      label: "보험코드 · 약가",
+      value: [detail.edi_code, price].filter(Boolean).join(" · "),
+    },
     {
       label: "ATC 분류",
       value: [detail.atc_code, detail.atc_name].filter(Boolean).join(" · "),
@@ -97,6 +106,7 @@ export function DrugImageDialog({
     },
     { label: "성상", value: detail.appearance },
   ].filter((row) => Boolean(row.value));
+
   const ident = identQuery.data;
   const identRows = ident
     ? [
@@ -108,22 +118,22 @@ export function DrugImageDialog({
             .join(" · "),
         },
         {
-          label: "색상 앞 · 뒤",
+          label: "색상 앞·뒤",
           value: [ident.color_front, ident.color_back]
             .filter(Boolean)
-            .join(" · "),
+            .join(" / "),
         },
         {
-          label: "각인 앞 · 뒤",
+          label: "각인 앞·뒤",
           value: [ident.print_front, ident.print_back]
             .filter(Boolean)
-            .join(" · "),
+            .join(" / "),
         },
         {
-          label: "분할선 앞 · 뒤",
+          label: "분할선 앞·뒤",
           value: [ident.line_front, ident.line_back]
             .filter(Boolean)
-            .join(" · "),
+            .join(" / "),
         },
         {
           label: "크기",
@@ -139,16 +149,20 @@ export function DrugImageDialog({
               ]
                 .filter(Boolean)
                 .join(" × ")} mm`
-            : "",
+            : null,
         },
         {
           label: "식별 마크",
           value: [ident.mark_front_desc, ident.mark_back_desc]
             .filter(Boolean)
-            .join(" · "),
+            .join(" / "),
         },
       ].filter((row) => Boolean(row.value))
     : [];
+
+  const showSeparateIdentThumb = Boolean(
+    ident?.image_url && ident.image_url !== imageUrl,
+  );
 
   return createPortal(
     <div
@@ -163,21 +177,36 @@ export function DrugImageDialog({
         aria-modal="true"
         aria-labelledby="drug-image-dialog-title"
         onKeyDown={handleKeyDown}
-        className="grid max-h-[90dvh] w-full max-w-5xl grid-cols-1 overflow-y-auto rounded-3xl bg-white text-slate-900 shadow-2xl lg:grid-cols-[minmax(0,1.15fr)_minmax(20rem,0.85fr)] lg:overflow-hidden"
+        className="grid max-h-[90dvh] w-full max-w-5xl grid-cols-1 overflow-y-auto rounded-3xl bg-white text-slate-900 shadow-2xl lg:grid-cols-[minmax(0,1.2fr)_minmax(22rem,0.9fr)] lg:overflow-hidden"
       >
-        <div className="flex h-[min(48vh,32rem)] items-center justify-center bg-slate-50 p-4 sm:p-8 lg:h-[min(78vh,48rem)]">
-          <DrugThumb
-            src={imageUrl}
-            alt={`${detail.item_name} 큰 이미지`}
-            size="lg"
-            fit="contain"
-            formName={detail.form_name}
-            route={detail.route}
-            className="h-full w-full rounded-none border-0 bg-transparent"
-          />
+        {/* 좌측 대형 이미지 뷰어 */}
+        <div className="flex min-h-[18rem] flex-col items-center justify-between bg-slate-100/80 p-5 sm:p-8 lg:min-h-[34rem] dark:bg-slate-950/60">
+          <div className="flex w-full flex-1 items-center justify-center">
+            {proxiedUrl && !imgFailed ? (
+              <img
+                src={proxiedUrl}
+                alt={detail.item_name}
+                referrerPolicy="no-referrer"
+                onError={() => setFailedUrl(proxiedUrl)}
+                className="max-h-[min(65vh,32rem)] w-full rounded-2xl object-contain shadow-sm"
+              />
+            ) : (
+              <DrugThumb
+                src={null}
+                alt={detail.item_name}
+                size="lg"
+                formName={detail.form_name}
+                route={detail.route}
+              />
+            )}
+          </div>
+          <p className="mt-4 text-center text-[11px] font-medium text-slate-400">
+            출처: 식품의약품안전처 의약품 낱알식별·허가정보
+          </p>
         </div>
 
-        <section className="min-w-0 p-5 sm:p-7 lg:max-h-[min(78vh,48rem)] lg:overflow-y-auto">
+        {/* 우측 품목·식별 정보 패널 */}
+        <section className="min-w-0 p-5 sm:p-7 lg:max-h-[min(84vh,48rem)] lg:overflow-y-auto">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0">
               <p className="text-xs font-semibold tracking-wide text-brand-700">
@@ -200,7 +229,7 @@ export function DrugImageDialog({
               type="button"
               onClick={onClose}
               aria-label="이미지 정보 닫기"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
             >
               <X className="h-4 w-4" />
             </button>
@@ -216,7 +245,9 @@ export function DrugImageDialog({
                 {detail.etc_otc_name}
               </Badge>
             )}
-            <Badge variant={detail.pay_type_label === "급여" ? "emerald" : "slate"}>
+            <Badge
+              variant={detail.pay_type_label === "급여" ? "emerald" : "slate"}
+            >
               {detail.pay_type_label}
             </Badge>
             <Badge variant={detail.is_active_permit ? "emerald" : "rose"}>
@@ -247,9 +278,7 @@ export function DrugImageDialog({
           </dl>
 
           <section className="mt-6">
-            <h3 className="text-sm font-bold text-slate-900">
-              낱알 식별 정보
-            </h3>
+            <h3 className="text-sm font-bold text-slate-900">낱알 식별 정보</h3>
             {identQuery.isError ? (
               <div className="mt-3">
                 <ErrorBanner
@@ -268,12 +297,13 @@ export function DrugImageDialog({
               </p>
             ) : (
               <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-                {ident.image_url && (
+                {showSeparateIdentThumb && (
                   <DrugThumb
                     src={ident.image_url}
                     alt={`${detail.item_name} 낱알 식별 이미지`}
-                    size="sm"
-                    className="h-20 w-24 rounded-xl"
+                    size="md"
+                    formName={detail.form_name}
+                    route={detail.route}
                   />
                 )}
                 {identRows.length > 0 && (
@@ -296,8 +326,8 @@ export function DrugImageDialog({
           </section>
 
           <p className="mt-5 text-xs leading-relaxed text-slate-500">
-            이미지는 품목 확인을 위한 참고 자료입니다. 실제 포장과 외관은 제조번호 및
-            공급 시점에 따라 다를 수 있습니다.
+            이미지는 품목 확인을 위한 참고 자료입니다. 실제 포장과 외관은
+            제조번호 및 공급 시점에 따라 다를 수 있습니다.
           </p>
         </section>
       </div>

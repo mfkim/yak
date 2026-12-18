@@ -231,13 +231,18 @@ def get_drug_price_history(
     )
 
     forward_code_map: dict[str, str] = {}
-    legacy_deleted_dates: dict[str, Any] = {}
     for r in rows_asc:
         c_edi = str(r.get("edi_code") or "").strip()
         p_edi = str(r.get("prev_edi_code") or "").strip()
         if c_edi and p_edi and p_edi != c_edi:
             forward_code_map[p_edi] = c_edi
-        if r.get("is_legacy_code") and not (r.get("max_price") or 0) > 0:
+
+    legacy_deleted_dates: dict[str, Any] = {}
+    for r in rows_asc:
+        c_edi = str(r.get("edi_code") or "").strip()
+        if (bool(r.get("is_legacy_code")) or c_edi in forward_code_map) and int(
+            r.get("max_price") or 0
+        ) <= 0:
             legacy_deleted_dates[c_edi] = r.get("apply_start_date")
 
     transitions: list[DrugCodeTransitionItem] = [
@@ -249,16 +254,18 @@ def get_drug_price_history(
         for old_c, new_c in sorted(forward_code_map.items())
     ]
 
-    # 상한가 정보가 전혀 없는(0원·삭제) 구 코드 행은 전환 요약으로 분리하여 약가 시계열 표 노이즈 제거
-    has_non_legacy = any(not bool(r.get("is_legacy_code")) for r in rows_asc)
+    # 상한가 정보가 전혀 없는(0원·삭제) 구 코드 또는 현행 코드로 전환 완료된 0원 행은 전환 요약으로 분리
+    def _is_superseded_zero_row(row: Any) -> bool:
+        c_edi = str(row.get("edi_code") or "").strip()
+        return (bool(row.get("is_legacy_code")) or c_edi in forward_code_map) and int(
+            row.get("max_price") or 0
+        ) <= 0
+
+    has_active_rows = any(not _is_superseded_zero_row(r) for r in rows_asc)
     filtered_rows = (
         rows_asc
-        if (clean_filter_edi is not None or not has_non_legacy)
-        else [
-            r
-            for r in rows_asc
-            if not (bool(r.get("is_legacy_code")) and int(r.get("max_price") or 0) <= 0)
-        ]
+        if (clean_filter_edi is not None or not has_active_rows)
+        else [r for r in rows_asc if not _is_superseded_zero_row(r)]
     )
 
     prev_price_by_edi: dict[str, int] = {}

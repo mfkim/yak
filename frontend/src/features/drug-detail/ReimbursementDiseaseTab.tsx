@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  ArrowRight,
   Barcode,
   Check,
   Copy,
@@ -118,6 +117,11 @@ function computePackagePriceInfo(pkg: PackageItem): {
 }
 
 function renderPriceChangeCell(row: PriceHistoryItem) {
+  const hasValidPrice =
+    typeof row.max_price === "number" && row.max_price > 0;
+  if (!hasValidPrice) {
+    return <span className="text-slate-400">-</span>;
+  }
   if (row.price_change === null || row.price_change === undefined) {
     return <span className="text-slate-400">기준 고시가</span>;
   }
@@ -366,15 +370,24 @@ export function ReimbursementDiseaseTab({
                   <p className="text-[11px] font-medium text-slate-400">
                     보험코드 (EDI)
                   </p>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-mono text-sm font-bold text-brand-700">
-                      {ph.latest_edi_code ?? "-"}
-                    </span>
-                    {ph.code_transitions && ph.code_transitions.length > 0 && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                        <span>구 {ph.code_transitions[0].from_edi_code}</span>
-                        <ArrowRight className="h-3 w-3" />
-                        <span>전환</span>
+                  <div className="mt-1 flex items-center">
+                    {ph.latest_edi_code ? (
+                      <button
+                        type="button"
+                        onClick={() => copyBarcode(ph.latest_edi_code!)}
+                        title="보험코드 복사"
+                        className="inline-flex items-center gap-1.5 rounded-md font-mono text-sm font-bold text-brand-700 transition hover:text-brand-800"
+                      >
+                        <span>{ph.latest_edi_code}</span>
+                        {copiedBarcode === ph.latest_edi_code ? (
+                          <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5 text-slate-400" />
+                        )}
+                      </button>
+                    ) : (
+                      <span className="font-mono text-sm font-bold text-slate-400">
+                        -
                       </span>
                     )}
                   </div>
@@ -489,6 +502,22 @@ export function ReimbursementDiseaseTab({
                     </table>
                   </div>
                 </>
+              )}
+              {ph.code_transitions && ph.code_transitions.length > 0 && (
+                <p className="text-[11px] leading-relaxed text-slate-400">
+                  이전 보험코드:{" "}
+                  {ph.code_transitions.map((t, idx) => (
+                    <span key={`${t.from_edi_code}-${t.to_edi_code}`}>
+                      {idx > 0 && " · "}
+                      <span className="font-mono text-slate-500">
+                        {t.from_edi_code}
+                      </span>
+                      {t.deleted_date
+                        ? ` (${formatDate(t.deleted_date)} 변경)`
+                        : " (코드 변경)"}
+                    </span>
+                  ))}
+                </p>
               )}
             </div>
           )}

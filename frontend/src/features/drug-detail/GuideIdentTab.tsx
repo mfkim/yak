@@ -471,7 +471,7 @@ export function GuideIdentTab({
                   src={ident.image_url}
                   alt="낱알 식별 이미지"
                   size="lg"
-                  className="h-28 w-52"
+                  className="h-24 w-44"
                 />
               </div>
 

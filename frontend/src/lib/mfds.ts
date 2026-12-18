@@ -44,3 +44,17 @@ export function toMfdsImageProxyUrl(
   }
   return trimmed;
 }
+
+const MFDS_PDF_PREFIX_RE =
+  /^https?:\/\/nedrug\.mfds\.go\.kr\/pbp\/cmn\/pdf\/(.+)$/i;
+
+export function toMfdsPdfProxyUrl(
+  rawUrl: string | null | undefined,
+  mode: "view" | "download" = "view",
+): string | null {
+  const normalized = normalizeMfdsDocUrl(rawUrl);
+  if (!normalized) return null;
+  const match = normalized.match(MFDS_PDF_PREFIX_RE);
+  if (!match) return normalized;
+  return `/mfds-pdf/${mode}/${match[1]}`;
+}

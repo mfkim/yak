@@ -180,3 +180,28 @@ def test_search_exposes_route_and_form_name_with_single_image_contract(
     detail = r_detail.json()["data"]
     assert detail["item_image"]
     assert "image_gallery" not in detail
+
+
+def test_price_history_excludes_superseded_zero_direct_edi(
+    client: TestClient,
+) -> None:
+    # direct_edi_map에 구 코드(648900250, 삭제·0원)가 함께 존재하더라도 현행(073400340)으로 전환된 0원 행은 표에서 분리
+    r_search = client.get("/api/v1/drugs", params={"q": "073400340", "size": 1})
+    assert r_search.status_code == 200
+    items = r_search.json()["data"]
+    if not items:
+        return
+    item_seq = items[0]["item_seq"]
+
+    r_ph = client.get(f"/api/v1/drugs/{item_seq}/price-history")
+    assert r_ph.status_code == 200
+    ph = r_ph.json()["data"]
+    assert ph["latest_edi_code"] == "073400340"
+    assert all(row["edi_code"] != "648900250" for row in ph["items"])
+    matched = [
+        t
+        for t in ph["code_transitions"]
+        if t["from_edi_code"] == "648900250" and t["to_edi_code"] == "073400340"
+    ]
+    assert len(matched) == 1
+    assert matched[0]["deleted_date"] is not None
