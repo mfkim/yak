@@ -18,6 +18,16 @@ export default defineConfig({
         target: "http://127.0.0.1:8080",
         changeOrigin: true,
       },
+      "/mfds-img": {
+        target: "https://nedrug.mfds.go.kr",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/mfds-img\//, "/pbp/cmn/"),
+        configure: (proxy) => {
+          proxy.on("proxyRes", (proxyRes) => {
+            delete proxyRes.headers["set-cookie"];
+          });
+        },
+      },
       "/healthz": {
         target: "http://127.0.0.1:8080",
         changeOrigin: true,

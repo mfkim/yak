@@ -1,18 +1,19 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertOctagon,
   AlertTriangle,
   ArrowLeft,
   Check,
-  Copy,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
-  FileText,
   GitCompareArrows,
+  Link2,
   Maximize2,
   Printer,
   ShieldAlert,
-  Sparkles,
+  Stethoscope,
 } from "lucide-react";
 import type { DrugDetail } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
@@ -37,6 +38,57 @@ export type DetailSectionKey =
   | "diseases"
   | "special";
 
+interface ConsignEntry {
+  company: string;
+  steps: string[];
+}
+
+function parseConsignManufacturers(
+  raw: string | null | undefined,
+): ConsignEntry[] {
+  if (!raw || !raw.trim()) {
+    return [];
+  }
+  const text = raw.trim();
+  const taggedMatches = Array.from(text.matchAll(/\[([^\]]+)\]\s*([^[]+)/g));
+
+  if (taggedMatches.length > 0) {
+    const byCompany = new Map<string, string[]>();
+    for (const m of taggedMatches) {
+      const step = m[1].trim();
+      const company = m[2].replace(/[\s,;/]+$/g, "").trim();
+      if (!company) continue;
+      const prev = byCompany.get(company) ?? [];
+      if (step && !prev.includes(step)) {
+        prev.push(step);
+      }
+      byCompany.set(company, prev);
+    }
+    const entries = Array.from(byCompany.entries()).map(([company, steps]) => ({
+      company,
+      steps,
+    }));
+    // 핵심 제조 공정('제조'·'전공정') 보유 제조원을 단순 포장 공정보다 먼저 표시
+    entries.sort((a, b) => {
+      const aCore = a.steps.some((s) => s.includes("제조") || s.includes("전공정"))
+        ? 1
+        : 0;
+      const bCore = b.steps.some((s) => s.includes("제조") || s.includes("전공정"))
+        ? 1
+        : 0;
+      return bCore - aCore;
+    });
+    return entries;
+  }
+
+  const parts = text
+    .split(/\s*[;/]\s*/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const unique = Array.from(new Set(parts));
+  return unique.map((company) => ({ company, steps: [] }));
+}
+
 interface DrugDetailHeroProps {
   detail: DrugDetail;
   onNavigateToSection: (section: DetailSectionKey) => void;
@@ -51,6 +103,7 @@ export function DrugDetailHero({
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [consignOpen, setConsignOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   const inCompare = useTrayStore((s) =>
@@ -70,6 +123,17 @@ export function DrugDetailHero({
     item_image: detail.item_image,
   };
 
+  const consignEntries = useMemo(
+    () => parseConsignManufacturers(detail.consign_manufacturer),
+    [detail.consign_manufacturer],
+  );
+  const primaryConsign = consignEntries[0];
+  const hasConsignDetail =
+    consignEntries.length > 1 ||
+    (primaryConsign !== undefined &&
+      (primaryConsign.steps.length > 0 ||
+        primaryConsign.company.length > 36));
+
   const mfdsDetailUrl = getMfdsItemDetailUrl(detail.item_seq);
   const fullImageUrl = detail.big_image_url || detail.item_image;
   const etcShort =
@@ -87,8 +151,9 @@ export function DrugDetailHero({
   }
 
   return (
-    <div className="space-y-3.5">
-      <div className="no-print flex items-center justify-between gap-3">
+    <div className="space-y-3">
+      {/* 상단 내비게이션 & 품목코드/허가일 */}
+      <div className="no-print flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={() => {
@@ -98,43 +163,45 @@ export function DrugDetailHero({
               navigate("/drugs");
             }
           }}
-          className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-200/60 hover:text-slate-900"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          검색결과로 돌아가기
+          검색결과
         </button>
 
-        <span className="font-mono text-xs text-slate-400">
+        <span className="font-mono text-[11px] text-slate-400">
           품목코드 {detail.item_seq}
+          {detail.permit_date ? ` · 허가 ${formatDate(detail.permit_date)}` : ""}
         </span>
       </div>
 
+      {/* 중대 안전 경고 배너 (활성 회수 / 최근 1년 공급부족이 있을 때만 노출) */}
       {detail.safety_brief.has_active_recall && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-rose-300 bg-rose-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-start gap-3">
-            <AlertOctagon className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <div className="flex items-start gap-2.5">
+            <AlertOctagon className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
             <div>
-              <p className="text-sm font-bold text-rose-900">
-                활성 회수 · 판매중지 명령이 등록된 품목입니다
+              <p className="text-xs font-bold text-rose-900 sm:text-sm">
+                활성 회수 · 판매중지 명령 품목
               </p>
               <p className="mt-0.5 text-xs text-rose-700">
-                회수 이력 {detail.safety_brief.recall_count}건
+                이력 {detail.safety_brief.recall_count}건
                 {detail.safety_brief.latest_recall_date
                   ? ` · 최근 명령일 ${formatDate(detail.safety_brief.latest_recall_date)}`
                   : ""}{" "}
-                — 제조번호(Lot)와 사용기한을 확인하세요.
+                — 제조번호(Lot)를 확인하세요.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={() => onNavigateToSection("special")}
-            className="no-print shrink-0 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-rose-700"
+            className="no-print shrink-0 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-rose-700"
           >
-            회수 내역 보기
+            회수 내역
           </button>
         </div>
       )}
@@ -142,35 +209,35 @@ export function DrugDetailHero({
       {detail.safety_brief.has_recent_supply_shortage && (
         <div
           role="status"
-          className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
             <div>
-              <p className="text-sm font-bold text-amber-900">
-                최근 1년 내 식약처 공급부족 보고가 접수된 품목입니다
+              <p className="text-xs font-bold text-amber-900 sm:text-sm">
+                최근 1년 내 식약처 공급부족 보고 품목
               </p>
               <p className="mt-0.5 text-xs text-amber-800">
                 최근 보고일{" "}
                 {formatDate(detail.safety_brief.latest_supply_shortage_date)} ·
-                누적 보고 {detail.safety_brief.supply_shortage_count}건
+                누적 {detail.safety_brief.supply_shortage_count}건
               </p>
             </div>
           </div>
-          <div className="no-print flex shrink-0 flex-wrap items-center gap-2">
+          <div className="no-print flex shrink-0 items-center gap-1.5">
             {onNavigateToAlternatives && (
               <button
                 type="button"
                 onClick={onNavigateToAlternatives}
-                className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100/60"
+                className="rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100/60"
               >
-                대체·묶음약 확인
+                대체·묶음약
               </button>
             )}
             <button
               type="button"
               onClick={() => onNavigateToSection("special")}
-              className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-700"
+              className="rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-amber-700"
             >
               보고 이력
             </button>
@@ -178,9 +245,10 @@ export function DrugDetailHero({
         </div>
       )}
 
-      <Card>
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-          <div className="flex min-w-0 items-start gap-3 sm:gap-4">
+      <Card className="p-4 sm:p-6">
+        {/* 상단 헤더: 이미지 + 핵심 배지/제품명/업체 + 우측 한 줄 아이콘 툴바 */}
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
             <div className="shrink-0">
               {fullImageUrl ? (
                 <button
@@ -194,10 +262,10 @@ export function DrugDetailHero({
                     src={detail.item_image ?? fullImageUrl}
                     alt={detail.item_name}
                     size="lg"
-                    className="h-20 w-20 transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-24 sm:w-36"
+                    className="h-20 w-24 transition-shadow group-hover:ring-2 group-hover:ring-brand-300 sm:h-24 sm:w-32"
                   />
-                  <span className="no-print absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/40 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                    <Maximize2 className="h-4 w-4 text-white" />
+                  <span className="no-print absolute inset-0 flex items-end justify-end rounded-2xl bg-gradient-to-t from-slate-950/35 to-transparent p-1.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                    <Maximize2 className="h-3.5 w-3.5 text-white" />
                   </span>
                 </button>
               ) : (
@@ -205,19 +273,16 @@ export function DrugDetailHero({
                   src={detail.item_image}
                   alt={detail.item_name}
                   size="lg"
-                  className="h-20 w-20 sm:h-24 sm:w-36"
+                  className="h-20 w-24 sm:h-24 sm:w-32"
                 />
               )}
             </div>
 
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
+              {/* 핵심 태그만 간결하게 노출 (정상 배지 및 중복 약가 생략, 실제 경고만 solid 강조) */}
               <div className="flex flex-wrap items-center gap-1.5">
                 {etcShort && (
-                  <Badge
-                    variant={etcShort === "전문" ? "blue" : "sky"}
-                    emphasis="solid"
-                    size="md"
-                  >
+                  <Badge variant={etcShort === "전문" ? "blue" : "sky"}>
                     {etcShort}
                   </Badge>
                 )}
@@ -225,69 +290,47 @@ export function DrugDetailHero({
                   variant={
                     detail.pay_type_label === "급여" ? "emerald" : "slate"
                   }
-                  size="md"
                 >
                   {detail.pay_type_label}
-                  {detail.max_price && detail.max_price > 0
-                    ? ` ${formatPrice(detail.max_price)}`
-                    : ""}
                 </Badge>
-                <Badge
-                  variant={detail.is_active_permit ? "emerald" : "rose"}
-                  emphasis={detail.is_active_permit ? "soft" : "solid"}
-                  dot={detail.is_active_permit}
-                  size="md"
-                >
-                  {detail.is_active_permit
-                    ? "정상"
-                    : (detail.cancel_status ?? "중지")}
-                </Badge>
+                {!detail.is_active_permit && (
+                  <Badge variant="rose" emphasis="solid">
+                    {detail.cancel_status ?? "유통중지"}
+                  </Badge>
+                )}
 
                 {detail.safety_brief.has_active_recall && (
-                  <Badge variant="rose" emphasis="solid" size="md">
+                  <Badge variant="rose" emphasis="solid">
                     회수중
                   </Badge>
                 )}
                 {detail.safety_brief.has_recent_supply_shortage && (
-                  <Badge variant="amber" emphasis="solid" size="md">
+                  <Badge variant="amber" emphasis="solid">
                     공급부족
                   </Badge>
                 )}
                 {detail.safety_brief.has_active_admin_disposition && (
-                  <Badge variant="rose" emphasis="solid" size="md">
+                  <Badge variant="rose" emphasis="solid">
                     행정처분
                   </Badge>
                 )}
                 {detail.special_flags.is_narcotic && (
-                  <Badge variant="rose" emphasis="solid" size="md">
+                  <Badge variant="rose" emphasis="solid">
                     {detail.special_flags.narcotic_kind ?? "마약류"}
                   </Badge>
                 )}
 
                 {detail.special_flags.is_comp_drug && (
-                  <Badge variant="violet" size="md">
-                    대조약
-                  </Badge>
+                  <Badge variant="violet">대조약</Badge>
                 )}
                 {detail.special_flags.is_bioeq && (
-                  <Badge variant="emerald" size="md">
-                    생동
-                  </Badge>
+                  <Badge variant="emerald">생동</Badge>
                 )}
                 {detail.special_flags.is_safety_otc && (
-                  <Badge variant="emerald" size="md">
-                    안전상비
-                  </Badge>
+                  <Badge variant="emerald">안전상비</Badge>
                 )}
                 {detail.special_flags.is_rare_drug && (
-                  <Badge variant="amber" size="md">
-                    희귀
-                  </Badge>
-                )}
-                {detail.special_flags.is_supply_report_target && (
-                  <Badge variant="sky" size="md">
-                    수급관리
-                  </Badge>
+                  <Badge variant="amber">희귀</Badge>
                 )}
                 {detail.tab_counts.bundle_count > 0 && (
                   <button
@@ -295,7 +338,7 @@ export function DrugDetailHero({
                     onClick={onNavigateToAlternatives}
                     className="inline-flex"
                   >
-                    <Badge variant="blue" size="md">
+                    <Badge variant="blue">
                       묶음 {detail.tab_counts.bundle_count}
                     </Badge>
                   </button>
@@ -306,43 +349,99 @@ export function DrugDetailHero({
                     onClick={() => onNavigateToSection("special")}
                     className="inline-flex"
                   >
-                    <Badge variant="amber" size="md">
+                    <Badge variant="amber">
                       서한 {detail.tab_counts.safety_letter_count}
                     </Badge>
                   </button>
                 )}
               </div>
 
-              <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
+              <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                 {detail.item_name}
               </h1>
 
               {detail.item_eng_name && (
-                <p className="mt-1 text-sm font-medium text-slate-500">
+                <p className="mt-0.5 truncate text-xs font-medium text-slate-400 sm:text-sm">
                   {detail.item_eng_name}
                 </p>
               )}
 
-              <p className="mt-2 text-xs text-slate-600">
+              {/* 제조·판매사 + 정규화된 한 줄 위탁제조 요약 */}
+              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                 <span className="font-bold text-slate-800">
                   {detail.entp_name ?? "업체 정보 없음"}
                 </span>
-                {detail.entp_eng_name ? ` (${detail.entp_eng_name})` : ""}
-              </p>
-              {detail.consign_manufacturer && (
-                <p
-                  title={detail.consign_manufacturer}
-                  className="mt-0.5 line-clamp-1 text-xs text-slate-400"
-                >
-                  위탁제조: {detail.consign_manufacturer}
-                </p>
+                {detail.entp_eng_name && (
+                  <span className="text-slate-400">
+                    ({detail.entp_eng_name})
+                  </span>
+                )}
+
+                {primaryConsign && (
+                  <span className="inline-flex flex-wrap items-center gap-1.5 text-slate-500">
+                    <span className="text-slate-300">·</span>
+                    <span>
+                      위탁제조{" "}
+                      <strong className="font-semibold text-slate-700">
+                        {primaryConsign.company.length > 34
+                          ? `${primaryConsign.company.slice(0, 34)}…`
+                          : primaryConsign.company}
+                      </strong>
+                      {consignEntries.length > 1
+                        ? ` 외 ${consignEntries.length - 1}곳`
+                        : ""}
+                    </span>
+                    {hasConsignDetail && (
+                      <button
+                        type="button"
+                        aria-expanded={consignOpen}
+                        onClick={() => setConsignOpen((prev) => !prev)}
+                        className="no-print inline-flex items-center gap-0.5 rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-200/80 hover:text-slate-900"
+                      >
+                        {consignOpen ? (
+                          <>
+                            접기
+                            <ChevronUp className="h-3 w-3" />
+                          </>
+                        ) : (
+                          <>
+                            공정
+                            <ChevronDown className="h-3 w-3" />
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </span>
+                )}
+              </div>
+
+              {consignOpen && consignEntries.length > 0 && (
+                <div className="mt-2 space-y-1 rounded-xl border border-line bg-slate-50/80 px-3 py-2 text-xs">
+                  {consignEntries.map((entry) => (
+                    <div
+                      key={entry.company}
+                      className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5"
+                    >
+                      <span className="font-semibold text-slate-800">
+                        {entry.company}
+                      </span>
+                      {entry.steps.length > 0 && (
+                        <span className="text-[11px] text-slate-500">
+                          {entry.steps.join(" · ")}
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>
 
-          <div className="no-print flex shrink-0 flex-wrap gap-2 lg:w-46 lg:flex-col">
+          {/* 우측 액션: 한 줄 컴팩트 툴바 (짧은 토글 2개 + 아이콘 버튼 3개) */}
+          <div className="no-print flex shrink-0 items-center gap-1.5 self-end sm:self-start">
             <button
               type="button"
+              title={inCompare ? "비교함에서 제거" : "비교함에 담기"}
               onClick={() => {
                 const res = toggleCompare(trayItem);
                 if (res === "limit") {
@@ -354,18 +453,19 @@ export function DrugDetailHero({
                 }
               }}
               className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
+                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition",
                 inCompare
                   ? "border-brand-300 bg-brand-50 text-brand-700"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                  : "border-line bg-white text-slate-700 hover:bg-slate-50",
               )}
             >
               <GitCompareArrows className="h-3.5 w-3.5" />
-              {inCompare ? "비교함에 담김" : "비교함에 담기"}
+              <span>{inCompare ? "비교됨" : "비교"}</span>
             </button>
 
             <button
               type="button"
+              title={inDur ? "DUR 점검함에서 제거" : "DUR 점검함에 담기"}
               onClick={() => {
                 const res = toggleDur(trayItem);
                 if (res === "limit") {
@@ -377,114 +477,121 @@ export function DrugDetailHero({
                 }
               }}
               className={cn(
-                "inline-flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition",
+                "inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition",
                 inDur
                   ? "border-amber-300 bg-amber-50 text-amber-800"
-                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                  : "border-line bg-white text-slate-700 hover:bg-slate-50",
               )}
             >
               <ShieldAlert className="h-3.5 w-3.5" />
-              {inDur ? "DUR 점검 담김" : "DUR 점검 담기"}
+              <span>{inDur ? "DUR됨" : "DUR"}</span>
             </button>
 
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="inline-flex h-8 items-center rounded-lg border border-line bg-slate-50/70 p-0.5">
               <button
                 type="button"
                 onClick={handleCopyLink}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                title={copied ? "링크 복사됨" : "현재 페이지 링크 복사"}
+                aria-label="현재 페이지 링크 복사"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-white hover:text-slate-900"
               >
                 {copied ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    복사됨
-                  </>
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
                 ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    링크 복사
-                  </>
+                  <Link2 className="h-3.5 w-3.5" />
                 )}
               </button>
+
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                title="인쇄"
+                aria-label="인쇄"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-white hover:text-slate-900"
               >
                 <Printer className="h-3.5 w-3.5" />
-                인쇄
               </button>
-            </div>
 
-            <a
-              href={mfdsDetailUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/50 hover:text-brand-700"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              식약처 상세정보
-              <ExternalLink className="h-3 w-3 opacity-60" />
-            </a>
+              <a
+                href={mfdsDetailUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="식약처 의약품안전나라 원문 보기"
+                aria-label="식약처 의약품안전나라 원문 보기"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-white hover:text-brand-700"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
           </div>
         </div>
 
         {notice && (
-          <p className="no-print mt-3 rounded-xl bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+          <p className="no-print mt-3 rounded-lg bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-800">
             {notice}
           </p>
         )}
 
-        <dl className="mt-5 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-4 text-xs sm:mt-6 sm:grid-cols-2 sm:gap-x-6 sm:gap-y-4 sm:pt-5 lg:grid-cols-3">
+        {/* 핵심 제원 3x2 그리드 (불필요한 이중 구분선을 없애고 성상까지 한눈에 배치) */}
+        <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3.5 border-t border-slate-100 pt-4 text-xs lg:grid-cols-3">
           <div>
-            <dt className="font-medium text-slate-400">대표 주성분</dt>
-            <dd className="mt-1 break-words font-semibold text-slate-800">
+            <dt className="text-[11px] font-medium text-slate-400">주성분</dt>
+            <dd className="mt-0.5 break-words font-semibold text-slate-800">
               {detail.hira_ingr_summary ??
                 detail.main_ingr_eng ??
                 detail.main_ingr_kor ??
                 "-"}
             </dd>
           </div>
+
           <div>
-            <dt className="font-medium text-slate-400">보험코드(EDI) · 상한가</dt>
-            <dd className="mt-1 break-words font-semibold text-slate-800">
+            <dt className="text-[11px] font-medium text-slate-400">
+              보험코드 · 상한가
+            </dt>
+            <dd className="mt-0.5 break-words font-semibold text-slate-800">
               <span className="font-mono">{detail.edi_code ?? "-"}</span>
               {detail.max_price && detail.max_price > 0
                 ? ` · ${formatPrice(detail.max_price)} / ${detail.hira_spec ?? "1"}${detail.hira_unit ?? ""}`
                 : ` · ${detail.pay_type_label}`}
             </dd>
           </div>
+
           <div>
-            <dt className="font-medium text-slate-400">허가일 · 최근 변경일</dt>
-            <dd className="mt-1 break-words font-semibold text-slate-800">
-              {formatDate(detail.permit_date)}
-              <span className="text-slate-400"> / </span>
-              {formatDate(detail.change_date)}
+            <dt className="text-[11px] font-medium text-slate-400">
+              제형 · 경로 · 보관
+            </dt>
+            <dd className="mt-0.5 break-words font-semibold text-slate-800">
+              {[detail.form_name, detail.route, detail.storage_method]
+                .filter(Boolean)
+                .join(" · ") || "-"}
             </dd>
           </div>
+
           <div>
-            <dt className="font-medium text-slate-400">식약처 분류 · 효능군</dt>
-            <dd className="mt-1 break-words font-semibold text-slate-800">
+            <dt className="text-[11px] font-medium text-slate-400">약효분류</dt>
+            <dd className="mt-0.5 break-words font-semibold text-slate-800">
               {detail.kfdc_class_no ? `[${detail.kfdc_class_no}] ` : ""}
               {detail.class_name ?? "-"}
             </dd>
           </div>
+
           <div>
-            <dt className="font-medium text-slate-400">ATC 분류</dt>
-            <dd className="mt-1 break-words font-semibold text-slate-800">
+            <dt className="text-[11px] font-medium text-slate-400">ATC 분류</dt>
+            <dd className="mt-0.5 break-words font-semibold text-slate-800">
               {detail.atc_code ? (
-                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                   <span className="font-mono text-brand-700">
                     {detail.atc_code}
                   </span>
                   {detail.atc_name && (
-                    <span className="text-slate-800">· {detail.atc_name}</span>
+                    <span className="text-slate-700">· {detail.atc_name}</span>
                   )}
                   {detail.atc_lvl4 && (
                     <Link
                       to={`/drugs?atc_lvl4=${encodeURIComponent(detail.atc_lvl4)}`}
-                      className="no-print inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700 transition hover:border-brand-300 hover:bg-brand-100"
+                      className="no-print text-[11px] font-semibold text-brand-600 hover:underline"
                     >
-                      동일 계열
+                      동일 계열 →
                     </Link>
                   )}
                 </span>
@@ -493,72 +600,45 @@ export function DrugDetailHero({
               )}
             </dd>
           </div>
+
           <div>
-            <dt className="font-medium text-slate-400">제형 · 투여경로 · 저장</dt>
-            <dd className="mt-1 break-words font-semibold text-slate-800">
-              {[detail.form_name, detail.route, detail.storage_method]
-                .filter(Boolean)
-                .join(" · ") || "-"}
+            <dt className="text-[11px] font-medium text-slate-400">
+              {detail.appearance ? "성상" : "허가 · 최근 변경일"}
+            </dt>
+            <dd
+              title={detail.appearance ?? undefined}
+              className="mt-0.5 line-clamp-2 break-words font-semibold text-slate-800"
+            >
+              {detail.appearance
+                ? detail.appearance
+                : `${formatDate(detail.permit_date)} / ${formatDate(detail.change_date)}`}
             </dd>
           </div>
         </dl>
 
-        {/* 성상 · 포장단위 및 핵심 효능 요약 (어떤 탭을 보더라도 약의 외형과 주 용도를 즉시 파악) */}
-        {(detail.appearance ||
-          detail.package_unit ||
-          detail.efficacy_summary) && (
-          <div className="mt-4 space-y-2 border-t border-slate-100 pt-3.5 text-xs">
-            {(detail.appearance || detail.package_unit) && (
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-slate-600">
-                {detail.appearance && (
-                  <p>
-                    <span className="mr-1.5 font-semibold text-slate-400">
-                      성상
-                    </span>
-                    <span className="font-medium text-slate-800">
-                      {detail.appearance}
-                    </span>
-                  </p>
-                )}
-                {detail.package_unit && (
-                  <p className="line-clamp-1">
-                    <span className="mr-1.5 font-semibold text-slate-400">
-                      포장단위
-                    </span>
-                    <span className="text-slate-600">
-                      {detail.package_unit}
-                    </span>
-                  </p>
-                )}
-              </div>
-            )}
-
-            {detail.efficacy_summary && (
-              <div className="flex flex-col gap-2 rounded-xl border border-brand-200/60 bg-brand-50/40 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="min-w-0 leading-relaxed text-slate-700">
-                  <span className="mr-2 inline-flex items-center gap-1 font-bold text-brand-700">
-                    <Sparkles className="h-3.5 w-3.5" />
-                    {detail.efficacy_source === "easy_guide"
-                      ? "핵심 효능 (e약은요)"
-                      : "허가 효능 요약"}
-                  </span>
-                  {detail.efficacy_summary}
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigateToSection(
-                      detail.efficacy_source === "easy_guide"
-                        ? "guide"
-                        : "permit",
-                    )
-                  }
-                  className="no-print shrink-0 self-end text-[11px] font-bold text-brand-700 hover:underline sm:self-center"
-                >
-                  원문 보기 →
-                </button>
-              </div>
-            )}
+        {/* 하단 주요 효능 요약 바 (반짝이 아이콘과 파란 테두리를 걷어낸 차분한 임상 콜아웃) */}
+        {detail.efficacy_summary && (
+          <div className="mt-4 flex items-start justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs">
+            <div className="flex min-w-0 items-start gap-2">
+              <Stethoscope className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-600" />
+              <p className="line-clamp-2 leading-relaxed text-slate-600">
+                <strong className="mr-1.5 font-bold text-slate-800">
+                  주요 효능
+                </strong>
+                {detail.efficacy_summary}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                onNavigateToSection(
+                  detail.efficacy_source === "easy_guide" ? "guide" : "permit",
+                )
+              }
+              className="no-print mt-0.5 shrink-0 text-[11px] font-semibold text-brand-600 hover:underline"
+            >
+              더보기 →
+            </button>
           </div>
         )}
       </Card>
