@@ -248,9 +248,6 @@ export function PermitTab({ detail }: PermitTabProps) {
                 const groupOpened = isOpen(groupKey, groupIdx, groupIdx < 2);
                 const itemCount =
                   group.sections.length + group.populations.length;
-                const groupHasTable = group.sections.some((s) =>
-                  Boolean(s.content_html?.includes("<table")),
-                );
                 const groupHasRenal = group.sections.some(
                   (s) => s.has_renal_info,
                 );
@@ -285,9 +282,6 @@ export function PermitTab({ detail }: PermitTabProps) {
                             {itemCount}개 문단
                           </span>
                         )}
-                        {showBadgesInHeader && groupHasTable && (
-                          <Badge variant="blue">표 포함</Badge>
-                        )}
                         {showBadgesInHeader && groupHasRenal && (
                           <Badge variant="amber">신장애</Badge>
                         )}
@@ -305,13 +299,9 @@ export function PermitTab({ detail }: PermitTabProps) {
                     {groupOpened && (
                       <div className="divide-y divide-slate-100 border-t border-slate-100">
                         {group.sections.map((sec, sectionIdx) => {
-                          const secHasTable = Boolean(
-                            sec.content_html?.includes("<table"),
-                          );
                           const showInlineBadges =
                             group.sections.length > 1 &&
-                            (secHasTable ||
-                              sec.has_renal_info ||
+                            (sec.has_renal_info ||
                               sec.has_hepatic_info);
 
                           return (
@@ -321,9 +311,6 @@ export function PermitTab({ detail }: PermitTabProps) {
                             >
                               {showInlineBadges && (
                                 <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
-                                  {secHasTable && (
-                                    <Badge variant="blue">표 포함</Badge>
-                                  )}
                                   {sec.has_renal_info && (
                                     <Badge variant="amber">신장애</Badge>
                                   )}
