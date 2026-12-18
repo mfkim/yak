@@ -324,27 +324,20 @@ export function DrugDetailHero({
                 )}
 
                 {detail.special_flags.is_comp_drug && (
-                  <Badge variant="violet">대조약</Badge>
+                  <span title="생물학적동등성 시험 기준 대조약">
+                    <Badge variant="violet">대조약</Badge>
+                  </span>
                 )}
                 {detail.special_flags.is_bioeq && (
-                  <Badge variant="emerald">생동</Badge>
+                  <span title="생물학적동등성 인정 품목">
+                    <Badge variant="emerald">생동</Badge>
+                  </span>
                 )}
                 {detail.special_flags.is_safety_otc && (
                   <Badge variant="emerald">안전상비</Badge>
                 )}
                 {detail.special_flags.is_rare_drug && (
                   <Badge variant="amber">희귀</Badge>
-                )}
-                {detail.tab_counts.bundle_count > 0 && (
-                  <button
-                    type="button"
-                    onClick={onNavigateToAlternatives}
-                    className="inline-flex"
-                  >
-                    <Badge variant="blue">
-                      묶음 {detail.tab_counts.bundle_count}
-                    </Badge>
-                  </button>
                 )}
                 {detail.tab_counts.safety_letter_count > 0 && (
                   <button
@@ -414,6 +407,26 @@ export function DrugDetailHero({
                         )}
                       </button>
                     )}
+                  </span>
+                )}
+
+                {detail.tab_counts.bundle_count > 0 && (
+                  <span className="no-print inline-flex items-center gap-1.5">
+                    <span className="text-slate-300">·</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        window.dispatchEvent(
+                          new CustomEvent("yak:open-alt-tab", {
+                            detail: "bundle",
+                          }),
+                        );
+                        onNavigateToAlternatives?.();
+                      }}
+                      className="font-semibold text-brand-600 transition hover:underline"
+                    >
+                      동일제조 {detail.tab_counts.bundle_count}품목 ↓
+                    </button>
                   </span>
                 )}
               </div>

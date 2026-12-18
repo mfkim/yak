@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -32,9 +32,9 @@ type AltSort = NonNullable<DrugAlternativesQuery["sort"]>;
 
 const ALT_TYPE_LABEL: Record<string, string> = {
   SAME_INGR_EXACT: "동일성분·함량",
-  SAME_INGR_BASE: "동일 주성분",
-  SAME_INGR_ATC7: "동일 ATC 5단계",
-  SAME_EFFICACY_ATC4: "동일 약효군(ATC4)",
+  SAME_INGR_BASE: "동일성분 (함량·제형 상이)",
+  SAME_INGR_ATC7: "동일성분 (ATC5)",
+  SAME_EFFICACY_ATC4: "동일 약효군",
 };
 
 interface AlternativesSectionProps {
@@ -58,6 +58,22 @@ export function AlternativesSection({
   const [sort, setSort] = useState<AltSort>("default");
   const [filterQ, setFilterQ] = useState("");
   const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    function handleOpenTab(event: Event) {
+      const next = (event as CustomEvent<ViewTab>).detail;
+      if (
+        next === "same_ingredient" ||
+        next === "same_efficacy" ||
+        next === "bundle"
+      ) {
+        setTab(next);
+        setPage(1);
+      }
+    }
+    window.addEventListener("yak:open-alt-tab", handleOpenTab);
+    return () => window.removeEventListener("yak:open-alt-tab", handleOpenTab);
+  }, []);
   const debouncedQ = useDebounce(filterQ.trim(), 220);
 
   const altGroup = tab === "same_efficacy" ? "same_efficacy" : "same_ingredient";
@@ -113,13 +129,8 @@ export function AlternativesSection({
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
-            대체가능 · 동일제조 묶음 의약품
+            대체 · 동일제조 의약품
           </h2>
-          {counts && (
-            <Badge variant="blue" emphasis="solid">
-              {formatNumber(counts.total)}
-            </Badge>
-          )}
           {sourcePayTypeLabel && (
             <Badge variant="slate">
               기준:{" "}
@@ -374,11 +385,14 @@ export function AlternativesSection({
             )}
           >
             {items.map((alt) => {
+              const isComparableStrength = alt.alt_type === "SAME_INGR_EXACT";
               const isCheaper =
+                isComparableStrength &&
                 alt.price_diff !== null &&
                 alt.price_diff !== undefined &&
                 alt.price_diff < 0;
               const isPricier =
+                isComparableStrength &&
                 alt.price_diff !== null &&
                 alt.price_diff !== undefined &&
                 alt.price_diff > 0;
@@ -456,31 +470,40 @@ export function AlternativesSection({
                       <p className="text-sm font-extrabold text-slate-900">
                         {formatPrice(alt.alt_max_price)}
                       </p>
-                      {alt.price_diff !== null &&
-                        alt.price_diff !== undefined && (
-                          <p
-                            className={cn(
-                              "mt-0.5 inline-flex items-center gap-1 text-xs font-semibold",
-                              isCheaper
-                                ? "text-emerald-700"
-                                : isPricier
-                                  ? "text-rose-600"
-                                  : "text-slate-400",
-                            )}
-                          >
-                            {isCheaper && (
-                              <TrendingDown className="h-3.5 w-3.5" />
-                            )}
-                            {isPricier && (
-                              <TrendingUp className="h-3.5 w-3.5" />
-                            )}
-                            {formatSignedPrice(alt.price_diff)}
-                            {alt.price_diff_pct !== null &&
-                            alt.price_diff_pct !== undefined
-                              ? ` (${alt.price_diff_pct > 0 ? "+" : ""}${alt.price_diff_pct}%)`
-                              : ""}
-                          </p>
-                        )}
+                      {isComparableStrength &&
+                      alt.price_diff !== null &&
+                      alt.price_diff !== undefined ? (
+                        <p
+                          className={cn(
+                            "mt-0.5 inline-flex items-center gap-1 text-xs font-semibold",
+                            isCheaper
+                              ? "text-emerald-700"
+                              : isPricier
+                                ? "text-rose-600"
+                                : "text-slate-400",
+                          )}
+                        >
+                          {isCheaper && (
+                            <TrendingDown className="h-3.5 w-3.5" />
+                          )}
+                          {isPricier && (
+                            <TrendingUp className="h-3.5 w-3.5" />
+                          )}
+                          {formatSignedPrice(alt.price_diff)}
+                          {alt.price_diff_pct !== null &&
+                          alt.price_diff_pct !== undefined
+                            ? ` (${alt.price_diff_pct > 0 ? "+" : ""}${alt.price_diff_pct}%)`
+                            : ""}
+                        </p>
+                      ) : !isComparableStrength &&
+                        alt.alt_max_price &&
+                        alt.alt_max_price > 0 ? (
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {alt.alt_type === "SAME_EFFICACY_ATC4"
+                            ? "타 성분 단가"
+                            : "함량·제형 상이"}
+                        </p>
+                      ) : null}
                     </div>
 
                     <Link
