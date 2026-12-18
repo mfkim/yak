@@ -1,9 +1,12 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon,
   AlertTriangle,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ClipboardCheck,
   FileDown,
   Gavel,
@@ -25,6 +28,7 @@ interface SpecialRecallTabProps {
 
 export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
   const f = detail.special_flags;
+  const [showAllPatents, setShowAllPatents] = useState(false);
   const itemSeq = detail.item_seq;
 
   const shortagesQuery = useQuery({
@@ -92,6 +96,8 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
   const adminDispItems = adminDispQuery.data?.items ?? [];
   const safetyLetterItems = safetyLettersQuery.data?.items ?? [];
   const patentItems = patentsQuery.data?.items ?? [];
+  const activePatentCount = patentsQuery.data?.active_count ?? 0;
+  const visiblePatents = showAllPatents ? patentItems : patentItems.slice(0, 6);
   const revalItems = revalsQuery.data?.items ?? [];
 
   const rows: ReadonlyArray<{
@@ -526,7 +532,14 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
           <Award className="h-4 w-4 text-brand-600" />
           식약처 등재특허 · 존속기간 현황
           {patentItems.length > 0 && (
-            <Badge variant="blue">{patentItems.length}건</Badge>
+            <>
+              <Badge variant="blue">{patentItems.length}건</Badge>
+              {activePatentCount > 0 && (
+                <Badge variant="emerald" dot>
+                  존속 {activePatentCount}건
+                </Badge>
+              )}
+            </>
           )}
         </h3>
         <div className="mt-4">
@@ -543,7 +556,7 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
             </p>
           ) : (
             <div className="space-y-2.5">
-              {patentItems.map((pt) => (
+              {visiblePatents.map((pt) => (
                 <article
                   key={pt.record_key}
                   className="rounded-xl border border-line bg-surface-card p-3.5 text-xs"
@@ -590,6 +603,26 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
                   )}
                 </article>
               ))}
+              {patentItems.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllPatents((prev) => !prev)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+                >
+                  {showAllPatents ? (
+                    <>
+                      특허 목록 접기
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </>
+                  ) : (
+                    <>
+                      특허 {patentItems.length - 6}건 더보기 (전체{" "}
+                      {patentItems.length}건)
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </>
+                  )}
+                </button>
+              )}
             </div>
           )}
         </div>

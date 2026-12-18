@@ -15,6 +15,7 @@ from yak.api.schemas.dur import (
     DrugDurResponse,
     DrugDurRuleItem,
 )
+from yak.utils import clean_dur_text
 
 
 def _pay_label(raw: str | None) -> str:
@@ -42,6 +43,10 @@ def get_drug_dur(
     rule_rows = dur_repo.get_drug_dur_details(conn, item_seq)
     combo_rows = dur_repo.get_drug_dur_combos(conn, item_seq)
 
+    for r in rule_rows:
+        r["prohibit_content"] = clean_dur_text(r.get("prohibit_content"))
+    for c in combo_rows:
+        c["prohibit_content"] = clean_dur_text(c.get("prohibit_content"))
     rules = [DrugDurRuleItem.model_validate(r) for r in rule_rows]
     combos = [DrugDurComboSummaryItem.model_validate(r) for r in combo_rows]
     counts_by_type = dict(Counter(r.dur_type for r in rules))
@@ -116,7 +121,7 @@ def get_drug_dur_combo_drugs(
             target_ingr_kor_name=r.get("target_ingr_kor_name"),
             target_ingr_eng_name=r.get("target_ingr_eng_name"),
             target_class=r.get("target_class"),
-            prohibit_content=r.get("prohibit_content"),
+            prohibit_content=clean_dur_text(r.get("prohibit_content")),
             notice_date=r.get("notice_date"),
         )
         for r in rows
@@ -208,7 +213,7 @@ def check_multi_drug_dur(
                 base_ingr_kor_name=r.get("base_ingr_kor_name"),
                 target_ingr_code=str(r["target_ingr_code"]),
                 target_ingr_kor_name=r.get("target_ingr_kor_name"),
-                prohibit_content=r.get("prohibit_content"),
+                prohibit_content=clean_dur_text(r.get("prohibit_content")),
                 notice_date=r.get("notice_date"),
             )
         )
@@ -241,7 +246,7 @@ def check_multi_drug_dur(
                     max_qty=r.get("max_qty"),
                     max_dosage_term=r.get("max_dosage_term"),
                     age_base=r.get("age_base"),
-                    prohibit_content=r.get("prohibit_content"),
+                    prohibit_content=clean_dur_text(r.get("prohibit_content")),
                     remark=r.get("remark"),
                 )
             )

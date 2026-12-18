@@ -819,7 +819,7 @@ combo_required_partners AS (
       )
     GROUP BY c.combo_key, c.base_ingr_code, c.target_ingr_code
 )
-SELECT DISTINCT
+SELECT DISTINCT ON (d.item_seq, c.base_ingr_code, c.target_ingr_code)
     d.item_seq,
     d.item_name,
     c.combo_key,
@@ -855,10 +855,18 @@ WHERE c.combo_key IS NOT NULL
               OR cp.required_partners <@ ds.dur_ingr_codes
           )
       )
-  );
+  )
+ORDER BY
+    d.item_seq,
+    c.base_ingr_code,
+    c.target_ingr_code,
+    (COALESCE(c.prohibit_content, '') !~ '\s[가-힣]$') DESC,
+    c.notice_date DESC NULLS LAST,
+    LENGTH(COALESCE(c.prohibit_content, '')) DESC,
+    c.combo_key ASC;
 
 CREATE UNIQUE INDEX idx_gold_mv_drug_dur_combo_pk
-    ON gold.mv_drug_dur_combo (item_seq, combo_key, base_ingr_code, target_ingr_code);
+    ON gold.mv_drug_dur_combo (item_seq, base_ingr_code, target_ingr_code);
 CREATE INDEX idx_gold_mv_drug_dur_combo_item
     ON gold.mv_drug_dur_combo (item_seq, notice_date DESC NULLS LAST);
 CREATE INDEX idx_gold_mv_drug_dur_combo_base
@@ -920,7 +928,7 @@ ingr_agg AS (
 ),
 combo_agg AS (
     SELECT item_seq,
-           COUNT(DISTINCT target_ingr_code)::INTEGER AS dur_combo_count
+           COUNT(*)::INTEGER AS dur_combo_count
     FROM gold.mv_drug_dur_combo
     GROUP BY item_seq
 ),
@@ -960,13 +968,17 @@ bundle_agg AS (
     GROUP BY bp.item_seq
 ),
 patent_union AS (
-    SELECT item_seq, COALESCE(patent_no_norm, patent_key) AS p_id
+    SELECT item_seq, COALESCE(patent_no_norm, BTRIM(patent_no)) AS p_id
     FROM src.mfds_drug_patents
-    WHERE NOT is_deleted AND item_seq IS NOT NULL
+    WHERE NOT is_deleted
+      AND item_seq IS NOT NULL
+      AND NULLIF(BTRIM(patent_no), '') IS NOT NULL
     UNION
-    SELECT item_seq, COALESCE(patent_no_norm, dom_patent_key) AS p_id
+    SELECT item_seq, COALESCE(patent_no_norm, BTRIM(patent_no)) AS p_id
     FROM src.mfds_drug_domestic_patents
-    WHERE NOT is_deleted AND item_seq IS NOT NULL
+    WHERE NOT is_deleted
+      AND item_seq IS NOT NULL
+      AND NULLIF(BTRIM(patent_no), '') IS NOT NULL
 ),
 patent_agg AS (
     SELECT item_seq, COUNT(DISTINCT p_id)::INTEGER AS patent_count
@@ -1844,21 +1856,41 @@ SELECT a.cluster_trust_seq,
 FROM all_members a
 LEFT JOIN gold.mv_drug_master m ON m.item_seq = a.member_item_seq;
 
--- [3-20] gold.v_drug_patents : 품목별 등재특허 · 국내 특허현황 통합 서빙 뷰
+-- [3-20] gold.v_drug_patents : 품목별 등재특허 · 국내 특허현황 통합 서빙 뷰 (특허번호 기준 정규화 병합)
 CREATE VIEW gold.v_drug_patents AS
-WITH dp_agg AS (
+WITH p_dedup AS (
     SELECT item_seq,
-           patent_no_norm,
-           MIN(patent_reg_date) AS patent_reg_date,
-           MAX(patent_no)       AS dp_patent_no,
-           MAX(patentee)        AS dp_patentee,
-           MAX(ingr_kor_name)   AS ingr_kor_name
+           COALESCE(patent_no_norm, BTRIM(patent_no)) AS p_norm,
+           MIN(patent_key)                            AS patent_key,
+           MAX(BTRIM(patent_no))                      AS patent_no,
+           MAX(page_category)                         AS page_category,
+           STRING_AGG(DISTINCT patent_type, ' · ' ORDER BY patent_type)
+               FILTER (WHERE NULLIF(BTRIM(patent_type), '') IS NOT NULL) AS patent_type,
+           MAX(invention_title)                       AS invention_title,
+           MAX(patentee)                              AS patentee,
+           MAX(patent_status)                         AS patent_status,
+           MAX(patent_end_date)                       AS patent_end_date,
+           MAX(pms_end_date)                          AS pms_end_date
+    FROM src.mfds_drug_patents
+    WHERE NOT is_deleted
+      AND item_seq IS NOT NULL
+      AND NULLIF(BTRIM(patent_no), '') IS NOT NULL
+    GROUP BY item_seq, COALESCE(patent_no_norm, BTRIM(patent_no))
+),
+dp_agg AS (
+    SELECT item_seq,
+           COALESCE(patent_no_norm, BTRIM(patent_no)) AS p_norm,
+           MIN(patent_reg_date)                       AS patent_reg_date,
+           MAX(BTRIM(patent_no))                      AS dp_patent_no,
+           MAX(patentee)                              AS dp_patentee,
+           MAX(ingr_kor_name)                         AS ingr_kor_name
     FROM src.mfds_drug_domestic_patents
     WHERE NOT is_deleted
-      AND patent_no_norm IS NOT NULL
-    GROUP BY item_seq, patent_no_norm
+      AND item_seq IS NOT NULL
+      AND NULLIF(BTRIM(patent_no), '') IS NOT NULL
+    GROUP BY item_seq, COALESCE(patent_no_norm, BTRIM(patent_no))
 )
-SELECT p.patent_key                        AS record_key,
+SELECT p.patent_key                           AS record_key,
        p.item_seq,
        COALESCE(p.patent_no, dp.dp_patent_no) AS patent_no,
        p.page_category,
@@ -1874,33 +1906,31 @@ SELECT p.patent_key                        AS record_key,
            OR (p.patent_end_date IS NULL AND p.patent_status = '등록'),
            FALSE
        )                                      AS is_active_patent
-FROM src.mfds_drug_patents p
+FROM p_dedup p
 LEFT JOIN dp_agg dp
   ON dp.item_seq = p.item_seq
- AND dp.patent_no_norm = p.patent_no_norm
-WHERE NOT p.is_deleted
+ AND dp.p_norm = p.p_norm
 
 UNION ALL
 
-SELECT md5(dp.item_seq || ':' || dp.patent_no_norm) AS record_key,
+SELECT md5(dp.item_seq || ':' || dp.p_norm) AS record_key,
        dp.item_seq,
-       dp.dp_patent_no                              AS patent_no,
-       '국내특허현황'::VARCHAR(40)                  AS page_category,
-       NULL::VARCHAR(40)                            AS patent_type,
-       dp.ingr_kor_name                             AS invention_title,
-       dp.dp_patentee                               AS patentee,
-       '등록'::VARCHAR(40)                          AS patent_status,
+       dp.dp_patent_no                      AS patent_no,
+       '국내특허현황'::VARCHAR(40)          AS page_category,
+       NULL::VARCHAR(40)                    AS patent_type,
+       dp.ingr_kor_name                     AS invention_title,
+       dp.dp_patentee                       AS patentee,
+       '등록'::VARCHAR(40)                  AS patent_status,
        dp.patent_reg_date,
-       NULL::DATE                                   AS patent_end_date,
-       NULL::DATE                                   AS pms_end_date,
-       TRUE                                         AS is_active_patent
+       NULL::DATE                           AS patent_end_date,
+       NULL::DATE                           AS pms_end_date,
+       TRUE                                 AS is_active_patent
 FROM dp_agg dp
 WHERE NOT EXISTS (
     SELECT 1
-    FROM src.mfds_drug_patents p
-    WHERE NOT p.is_deleted
-      AND p.item_seq = dp.item_seq
-      AND p.patent_no_norm = dp.patent_no_norm
+    FROM p_dedup p
+    WHERE p.item_seq = dp.item_seq
+      AND p.p_norm = dp.p_norm
 );
 
 -- [3-21] gold.v_drug_revaluations : 품목별 식약처 의약품 재평가 이력 서빙 뷰

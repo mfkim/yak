@@ -86,17 +86,22 @@ export function DrugDetailPage() {
     detail.tab_counts.dur_rule_count + detail.tab_counts.dur_combo_count;
   const pkgCount =
     detail.tab_counts.barcode_count || detail.tab_counts.edi_count;
-  const specialTotal =
+  const regAlertCount =
     detail.tab_counts.recall_count +
     detail.tab_counts.supply_shortage_count +
     detail.tab_counts.admin_disposition_count +
-    detail.tab_counts.safety_letter_count +
-    detail.tab_counts.patent_count;
+    detail.tab_counts.safety_letter_count;
+  const specialBadge: string | number | undefined =
+    regAlertCount > 0
+      ? regAlertCount
+      : detail.tab_counts.patent_count > 0
+        ? `특허 ${detail.tab_counts.patent_count}`
+        : undefined;
 
   const sections: ReadonlyArray<{
     key: DetailSectionKey;
     label: string;
-    badge?: number;
+    badge?: number | string;
     alert?: boolean;
   }> = [
     { key: "permit", label: "허가사항" },
@@ -125,7 +130,7 @@ export function DrugDetailPage() {
     {
       key: "special",
       label: "규제·특허·수급",
-      badge: specialTotal || undefined,
+      badge: specialBadge,
       alert:
         detail.safety_brief.has_active_recall ||
         detail.safety_brief.has_recent_supply_shortage ||

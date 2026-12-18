@@ -178,12 +178,12 @@ export function DurTab({ itemSeq }: DurTabProps) {
       {/* 2. 병용금기 상대 성분 요약 */}
       <Card>
         <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-          병용금기 상대 성분
+          병용금기 성분 조합
           <Badge
             variant={dur.total_combos > 0 ? "rose" : "slate"}
             emphasis={dur.total_combos > 0 ? "solid" : "soft"}
           >
-            {dur.total_combos}종
+            {dur.total_combos}건
           </Badge>
         </h3>
         <p className="mt-1 text-xs text-slate-500">
@@ -218,10 +218,20 @@ export function DurTab({ itemSeq }: DurTabProps) {
                     )}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant="rose" emphasis="solid">
                           병용금기
                         </Badge>
+                        {c.base_ingr_kor_name && (
+                          <>
+                            <span className="text-xs font-bold text-slate-600">
+                              {c.base_ingr_kor_name}
+                            </span>
+                            <span className="text-xs font-extrabold text-rose-500">
+                              ✕
+                            </span>
+                          </>
+                        )}
                         <span className="text-sm font-bold text-slate-900">
                           {c.target_ingr_kor_name ?? c.target_ingr_code}
                         </span>
@@ -306,7 +316,7 @@ export function DurTab({ itemSeq }: DurTabProps) {
               <div className="divide-y divide-slate-100 rounded-xl border border-line">
                 {comboDrugsQuery.data?.data.map((item) => (
                   <Link
-                    key={`${item.target_item_seq}-${item.target_ingr_code}`}
+                    key={item.target_item_seq}
                     to={`/drugs/${item.target_item_seq}`}
                     className="flex items-center gap-3 p-3 transition hover:bg-slate-50"
                   >
@@ -320,22 +330,30 @@ export function DurTab({ itemSeq }: DurTabProps) {
                         {item.target_item_name}
                       </p>
                       <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                        {item.target_entp_name ?? "-"} · 금지성분{" "}
+                        {item.target_entp_name ?? "-"} · 금기조합{" "}
                         <strong className="text-rose-700">
+                          {item.base_ingr_kor_name
+                            ? `${item.base_ingr_kor_name} ✕ `
+                            : ""}
                           {item.target_ingr_kor_name ?? item.target_ingr_code}
                         </strong>
                       </p>
                     </div>
                     <div className="hidden shrink-0 text-right text-xs sm:block">
-                      <Badge
-                        variant={
-                          item.target_pay_type_label === "급여"
-                            ? "emerald"
-                            : "slate"
-                        }
-                      >
-                        {item.target_pay_type_label}
-                      </Badge>
+                      <div className="flex items-center justify-end gap-1">
+                        {item.target_item_name.includes("수출용") && (
+                          <Badge variant="amber">수출용</Badge>
+                        )}
+                        <Badge
+                          variant={
+                            item.target_pay_type_label === "급여"
+                              ? "emerald"
+                              : "slate"
+                          }
+                        >
+                          {item.target_pay_type_label}
+                        </Badge>
+                      </div>
                       {item.target_max_price && item.target_max_price > 0 && (
                         <p className="mt-0.5 font-semibold text-slate-700">
                           {formatPrice(item.target_max_price)}
