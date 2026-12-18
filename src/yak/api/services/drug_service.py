@@ -41,6 +41,19 @@ def _pay_type_label(raw: str | None) -> str:
     return raw.strip()
 
 
+def _summarize_efficacy(raw: str | None, max_len: int = 220) -> str | None:
+    if not raw:
+        return None
+    s = re.sub(r"\s+", " ", raw).strip()
+    s = re.sub(r"^(?:\[?효능\s*[·ㆍ]?\s*효과\]?\s*:?\s*)", "", s).strip()
+    if not s:
+        return None
+    if len(s) <= max_len:
+        return s
+    cut = s[:max_len].rsplit(" ", 1)[0]
+    return (cut if len(cut) >= max_len // 2 else s[:max_len]).rstrip(".,;· ") + "…"
+
+
 def _build_main_ingr_summary(row: dict[str, Any]) -> str | None:
     """검색·비교 카드에 표시할 대표 주성분 요약."""
     hira = (row.get("hira_ingr_summary") or "").strip()
@@ -462,6 +475,8 @@ def get_drug_detail(
         cancel_date=row.get("cancel_date"),
         change_date=row.get("change_date"),
         appearance=row.get("appearance"),
+        efficacy_summary=_summarize_efficacy(row.get("efficacy_raw")),
+        efficacy_source=row.get("efficacy_source"),
         total_content=row.get("total_content"),
         package_unit=row.get("package_unit"),
         storage_method=row.get("storage_method"),

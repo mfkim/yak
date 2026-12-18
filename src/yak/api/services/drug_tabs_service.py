@@ -253,7 +253,8 @@ def get_drug_alternatives(
     item_seq: str,
     group: str,
     sort: str,
-    page: int,
+    q: str | None = None,
+    page: int = 1,
     size: int,
 ) -> tuple[list[DrugAlternativeItem], DrugAlternativeCounts, PaginationMeta, bool]:
     key = cache.build_key(
@@ -262,6 +263,7 @@ def get_drug_alternatives(
             "item_seq": item_seq,
             "group": group,
             "sort": sort,
+            "q": q.strip() if q else None,
             "page": page,
             "size": size,
         },
@@ -284,6 +286,7 @@ def get_drug_alternatives(
         source_item_seq=item_seq,
         group=group,
         sort=sort,
+        q=q,
         page=page,
         size=size,
     )

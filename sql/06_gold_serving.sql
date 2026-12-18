@@ -1520,7 +1520,10 @@ SELECT DISTINCT
        m.item_image       AS target_item_image,
        c.base_ingr_code, c.base_ingr_kor_name,
        c.target_ingr_code, c.target_ingr_kor_name, c.target_ingr_eng_name,
-       c.target_class, c.prohibit_content, c.notice_date
+       c.target_class, c.prohibit_content, c.notice_date,
+       m.route            AS target_route,
+       m.form_name        AS target_form_name,
+       m.rank_score       AS target_rank_score
 FROM gold.mv_drug_dur_combo c
 JOIN gold.mv_dur_ingr_drugs d
   ON d.dur_ingr_code = c.target_ingr_code

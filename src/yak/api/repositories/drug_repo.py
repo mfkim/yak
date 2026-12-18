@@ -599,6 +599,60 @@ def drug_exists(conn: Connection, item_seq: str) -> bool:
     return row is not None
 
 
+def _fetch_efficacy_brief(
+    conn: Connection, item_seq: str
+) -> tuple[str | None, str | None]:
+    eg = conn.execute(
+        text(
+            "SELECT efficacy_text FROM gold.v_drug_easy_guide "
+            "WHERE item_seq = :seq AND NULLIF(BTRIM(efficacy_text), '') IS NOT NULL "
+            "LIMIT 1"
+        ),
+        {"seq": item_seq},
+    ).scalar_one_or_none()
+    if eg:
+        return str(eg), "easy_guide"
+
+    ee_rows = (
+        conn.execute(
+            text(
+                """
+                SELECT section_title, content
+                FROM gold.v_drug_sections
+                WHERE item_seq = :seq AND doc_type = 'EE'
+                ORDER BY (section_group = 'SUMMARY') DESC, section_seq ASC NULLS LAST
+                LIMIT 3
+                """
+            ),
+            {"seq": item_seq},
+        )
+        .mappings()
+        .all()
+    )
+    if not ee_rows:
+        return None, None
+
+    generic_titles = {
+        "효능효과",
+        "효능·효과",
+        "효능ㆍ효과",
+        "효능및효과",
+        "주효능효과",
+        "주효능·효과",
+    }
+    parts: list[str] = []
+    for r in ee_rows:
+        st = str(r.get("section_title") or "").strip()
+        sc = str(r.get("content") or "").strip()
+        st_compact = st.replace(" ", "")
+        if st and st_compact not in generic_titles and not sc.startswith(st):
+            parts.append(f"{st}: {sc}" if sc else st)
+        elif sc:
+            parts.append(sc)
+    joined = " ".join(parts).strip()
+    return (joined, "permit_ee") if joined else (None, None)
+
+
 def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
     row = (
         conn.execute(
@@ -620,6 +674,9 @@ def get_drug_detail(conn: Connection, item_seq: str) -> dict[str, Any] | None:
     flags = _fetch_package_flags(conn, [item_seq]).get(item_seq, {})
     rec["is_safety_otc"] = flags.get("is_safety_otc", False)
     rec["is_special_drug"] = flags.get("is_special_drug", False)
+    eff_raw, eff_src = _fetch_efficacy_brief(conn, item_seq)
+    rec["efficacy_raw"] = eff_raw
+    rec["efficacy_source"] = eff_src
     return rec
 
 

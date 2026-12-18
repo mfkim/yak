@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight, Factory, TrendingDown, TrendingUp } from "lucide-react";
+import {
+  Factory,
+  GitCompareArrows,
+  Search,
+  TrendingDown,
+  TrendingUp,
+} from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { DrugAlternativesQuery } from "@/api/types";
@@ -9,10 +15,17 @@ import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
-import { formatDate, formatNumber, formatPrice, formatSignedPrice } from "@/lib/format";
+import {
+  formatDate,
+  formatNumber,
+  formatPrice,
+  formatSignedPrice,
+} from "@/lib/format";
 
 type ViewTab = "same_ingredient" | "same_efficacy" | "bundle";
 type AltSort = NonNullable<DrugAlternativesQuery["sort"]>;
@@ -27,20 +40,31 @@ const ALT_TYPE_LABEL: Record<string, string> = {
 interface AlternativesSectionProps {
   itemSeq: string;
   bundleCount?: number;
+  sourcePayTypeLabel?: string;
+  sourceMaxPrice?: number | null;
+  sourceSpec?: string | null;
+  sourceUnit?: string | null;
 }
 
 export function AlternativesSection({
   itemSeq,
   bundleCount = 0,
+  sourcePayTypeLabel,
+  sourceMaxPrice,
+  sourceSpec,
+  sourceUnit,
 }: AlternativesSectionProps) {
   const [tab, setTab] = useState<ViewTab>("same_ingredient");
   const [sort, setSort] = useState<AltSort>("default");
+  const [filterQ, setFilterQ] = useState("");
   const [page, setPage] = useState(1);
+  const debouncedQ = useDebounce(filterQ.trim(), 220);
 
   const altGroup = tab === "same_efficacy" ? "same_efficacy" : "same_ingredient";
   const params: DrugAlternativesQuery = {
     group: altGroup,
     sort,
+    q: debouncedQ || undefined,
     page,
     size: 10,
   };
@@ -71,42 +95,77 @@ export function AlternativesSection({
   const counts = altQuery.data?.counts;
   const items = altQuery.data?.data ?? [];
   const pagination = altQuery.data?.pagination;
-  const bundleItems = bundleQuery.data?.items ?? [];
+
+  const rawBundleItems = bundleQuery.data?.items ?? [];
+  const bundleItems = debouncedQ
+    ? rawBundleItems.filter((b) => {
+        const needle = debouncedQ.toLowerCase();
+        return (
+          (b.member_item_name ?? "").toLowerCase().includes(needle) ||
+          (b.member_entp_name ?? "").toLowerCase().includes(needle) ||
+          (b.member_edi_code ?? "").toLowerCase().includes(needle)
+        );
+      })
+    : rawBundleItems;
 
   return (
     <section id="drug-alternatives-section" className="mt-10 scroll-mt-32">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900">
             대체가능 · 동일제조 묶음 의약품
           </h2>
           {counts && (
-            <Badge variant="blue" className="font-bold">
+            <Badge variant="blue" emphasis="solid">
               {formatNumber(counts.total)}
+            </Badge>
+          )}
+          {sourcePayTypeLabel && (
+            <Badge variant="slate">
+              기준:{" "}
+              {sourceMaxPrice && sourceMaxPrice > 0
+                ? `${sourcePayTypeLabel} ${formatPrice(sourceMaxPrice)} / ${sourceSpec ?? "1"}${sourceUnit ?? ""}`
+                : sourcePayTypeLabel}
             </Badge>
           )}
         </div>
 
-        {tab !== "bundle" && (
-          <select
-            aria-label="대체약 정렬 기준"
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value as AltSort);
-              setPage(1);
-            }}
-            className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
-          >
-            <option value="default">추천순 (동일성분·대조약·생동 우선)</option>
-            <option value="price_asc">약가 낮은순 (절감액 최대)</option>
-            <option value="price_desc">약가 높은순</option>
-            <option value="bioeq_first">대조약·생동성 우선</option>
-            <option value="name_asc">제품명 가나다순</option>
-          </select>
-        )}
+        <div className="no-print flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <ImeInput
+              type="search"
+              value={filterQ}
+              onValueChange={(val) => {
+                setFilterQ(val);
+                setPage(1);
+              }}
+              placeholder="품목명 · 제약사 · EDI 필터"
+              className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none"
+            />
+          </div>
+
+          {tab !== "bundle" && (
+            <select
+              aria-label="대체약 정렬 기준"
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value as AltSort);
+                setPage(1);
+              }}
+              className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
+            >
+              <option value="default">추천순 (동일성분·대조약·생동 우선)</option>
+              <option value="price_asc">약가 낮은순 (절감액 최대)</option>
+              <option value="price_desc">약가 높은순</option>
+              <option value="bioeq_first">대조약·생동성 우선</option>
+              <option value="name_asc">제품명 가나다순</option>
+            </select>
+          )}
+        </div>
       </div>
 
-      <div className="mt-4 flex items-center gap-5 overflow-x-auto border-b border-line">
+      <div className="no-scrollbar mt-4 flex items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-line">
         {(
           [
             {
@@ -138,7 +197,7 @@ export function AlternativesSection({
                 setPage(1);
               }}
               className={cn(
-                "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-2.5 text-sm font-semibold transition",
+                "relative -mb-px inline-flex shrink-0 items-center gap-2 border-b-2 pb-2.5 text-sm font-bold transition",
                 active
                   ? "border-brand-600 text-brand-700"
                   : "border-transparent text-slate-500 hover:text-slate-800",
@@ -149,8 +208,8 @@ export function AlternativesSection({
                 className={cn(
                   "rounded-full px-2 py-0.5 text-xs font-bold",
                   active
-                    ? "bg-brand-50 text-brand-700"
-                    : "bg-slate-100 text-slate-500",
+                    ? "bg-brand-600 text-white"
+                    : "bg-slate-200/80 text-slate-600",
                 )}
               >
                 {t.count !== undefined ? formatNumber(t.count) : "…"}
@@ -175,7 +234,11 @@ export function AlternativesSection({
             </div>
           ) : bundleItems.length === 0 ? (
             <EmptyState
-              title="등록된 위수탁 묶음(동일 제조소) 정보가 없습니다"
+              title={
+                debouncedQ
+                  ? "검색어와 일치하는 위수탁 묶음 품목이 없습니다"
+                  : "등록된 위수탁 묶음(동일 제조소) 정보가 없습니다"
+              }
               description="식약처 묶음의약품정보서비스에 등재된 공동생동·위수탁 품목이 있을 때 표시됩니다."
             />
           ) : (
@@ -185,15 +248,14 @@ export function AlternativesSection({
                   <Factory className="h-4 w-4 shrink-0 text-brand-600" />
                   <span>
                     실제 제조소: <strong>{bundleQuery.data.manuf_name}</strong>{" "}
-                    (총 {bundleItems.length}개 묶음 품목)
+                    (총 {rawBundleItems.length}개 묶음 품목)
                   </span>
                 </div>
               )}
               <div className="space-y-2.5">
                 {bundleItems.map((b) => (
-                  <Link
+                  <article
                     key={`${b.member_role}-${b.member_item_seq}`}
-                    to={`/drugs/${b.member_item_seq}`}
                     className={cn(
                       "group flex flex-col gap-3 rounded-2xl border bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4",
                       b.is_self
@@ -201,7 +263,10 @@ export function AlternativesSection({
                         : "border-line",
                     )}
                   >
-                    <div className="flex min-w-0 flex-1 items-center gap-3">
+                    <Link
+                      to={`/drugs/${b.member_item_seq}`}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
                       <DrugThumb
                         src={b.member_item_image}
                         alt={b.member_item_name ?? b.member_item_seq}
@@ -218,7 +283,11 @@ export function AlternativesSection({
                               ? "수탁(제조원 대표)"
                               : "위탁 품목"}
                           </Badge>
-                          {b.is_self && <Badge variant="blue">현재 품목</Badge>}
+                          {b.is_self && (
+                            <Badge variant="blue" emphasis="solid">
+                              현재 품목
+                            </Badge>
+                          )}
                           <span className="truncate text-sm font-bold text-slate-900 group-hover:text-brand-700">
                             {b.member_item_name ?? b.member_item_seq}
                           </span>
@@ -234,12 +303,13 @@ export function AlternativesSection({
                             : ""}
                         </p>
                       </div>
-                    </div>
+                    </Link>
+
                     <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                       <p className="text-sm font-extrabold text-slate-900">
                         {formatPrice(b.member_max_price)}
                       </p>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <Badge
                           variant={
                             b.member_pay_type_label === "급여"
@@ -250,15 +320,26 @@ export function AlternativesSection({
                           {b.member_pay_type_label}
                         </Badge>
                         <Badge
-                          variant={b.member_is_active_permit ? "emerald" : "rose"}
+                          variant={
+                            b.member_is_active_permit ? "emerald" : "rose"
+                          }
                         >
                           {b.member_is_active_permit
                             ? "정상"
                             : (b.member_cancel_status ?? "중지")}
                         </Badge>
+                        {!b.is_self && (
+                          <Link
+                            to={`/compare?items=${encodeURIComponent(`${itemSeq},${b.member_item_seq}`)}`}
+                            className="no-print inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                          >
+                            <GitCompareArrows className="h-3 w-3" />
+                            1:1 비교
+                          </Link>
+                        )}
                       </div>
                     </div>
-                  </Link>
+                  </article>
                 ))}
               </div>
             </div>
@@ -277,11 +358,13 @@ export function AlternativesSection({
         ) : items.length === 0 ? (
           <EmptyState
             title={
-              tab === "same_ingredient"
-                ? "동일성분 대체 의약품이 없습니다"
-                : "동일약효군(ATC) 대체 의약품이 없습니다"
+              debouncedQ
+                ? "검색 필터와 일치하는 대체 의약품이 없습니다"
+                : tab === "same_ingredient"
+                  ? "동일성분 대체 의약품이 없습니다"
+                  : "동일약효군(ATC) 대체 의약품이 없습니다"
             }
-            description="다른 탭을 선택하거나 전체 검색에서 성분명으로 조회해 보세요."
+            description="다른 탭을 선택하거나 필터 검색어를 지우고 다시 확인해 보세요."
           />
         ) : (
           <div
@@ -301,12 +384,14 @@ export function AlternativesSection({
                 alt.price_diff > 0;
 
               return (
-                <Link
+                <article
                   key={`${alt.alt_type}-${alt.alt_item_seq}`}
-                  to={`/drugs/${alt.alt_item_seq}`}
                   className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <Link
+                    to={`/drugs/${alt.alt_item_seq}`}
+                    className="flex min-w-0 flex-1 items-center gap-3"
+                  >
                     <DrugThumb
                       src={alt.alt_item_image}
                       alt={alt.alt_item_name}
@@ -330,7 +415,9 @@ export function AlternativesSection({
                           {ALT_TYPE_LABEL[alt.alt_type] ?? alt.alt_type}
                         </Badge>
                         {alt.alt_is_same_bundle && (
-                          <Badge variant="blue" emphasis="solid">동일제조</Badge>
+                          <Badge variant="blue" emphasis="solid">
+                            동일제조
+                          </Badge>
                         )}
                         {alt.alt_etc_otc_name && (
                           <Badge
@@ -358,49 +445,60 @@ export function AlternativesSection({
                           <Badge variant="violet">대조약</Badge>
                         )}
                         {alt.alt_is_bioeq && (
-                          <Badge variant="emerald">생동성</Badge>
+                          <Badge variant="emerald">생동</Badge>
                         )}
                       </div>
                     </div>
-                  </div>
+                  </Link>
 
                   <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-2.5 sm:flex-col sm:items-end sm:border-t-0 sm:pt-0">
                     <div className="text-left sm:text-right">
                       <p className="text-sm font-extrabold text-slate-900">
                         {formatPrice(alt.alt_max_price)}
                       </p>
-                      {alt.price_diff !== null && alt.price_diff !== undefined && (
-                        <p
-                          className={cn(
-                            "mt-0.5 inline-flex items-center gap-1 text-xs font-semibold",
-                            isCheaper
-                              ? "text-emerald-700"
-                              : isPricier
-                                ? "text-rose-600"
-                                : "text-slate-400",
-                          )}
-                        >
-                          {isCheaper && <TrendingDown className="h-3.5 w-3.5" />}
-                          {isPricier && <TrendingUp className="h-3.5 w-3.5" />}
-                          {formatSignedPrice(alt.price_diff)}
-                          {alt.price_diff_pct !== null &&
-                          alt.price_diff_pct !== undefined
-                            ? ` (${alt.price_diff_pct > 0 ? "+" : ""}${alt.price_diff_pct}%)`
-                            : ""}
-                        </p>
-                      )}
+                      {alt.price_diff !== null &&
+                        alt.price_diff !== undefined && (
+                          <p
+                            className={cn(
+                              "mt-0.5 inline-flex items-center gap-1 text-xs font-semibold",
+                              isCheaper
+                                ? "text-emerald-700"
+                                : isPricier
+                                  ? "text-rose-600"
+                                  : "text-slate-400",
+                            )}
+                          >
+                            {isCheaper && (
+                              <TrendingDown className="h-3.5 w-3.5" />
+                            )}
+                            {isPricier && (
+                              <TrendingUp className="h-3.5 w-3.5" />
+                            )}
+                            {formatSignedPrice(alt.price_diff)}
+                            {alt.price_diff_pct !== null &&
+                            alt.price_diff_pct !== undefined
+                              ? ` (${alt.price_diff_pct > 0 ? "+" : ""}${alt.price_diff_pct}%)`
+                              : ""}
+                          </p>
+                        )}
                     </div>
 
-                    {alt.monthly_saving_1x && alt.monthly_saving_1x > 0 ? (
-                      <div className="rounded-lg bg-emerald-50 px-2.5 py-1 text-right text-[11px] font-semibold text-emerald-800">
-                        30일 최대 {formatNumber(alt.monthly_saving_1x)}원 절감
-                        <span className="text-emerald-600"> (1일 1회)</span>
-                      </div>
-                    ) : (
-                      <ArrowRight className="hidden h-4 w-4 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-brand-600 sm:block" />
-                    )}
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {alt.monthly_saving_1x && alt.monthly_saving_1x > 0 ? (
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                          30일 {formatNumber(alt.monthly_saving_1x)}원 절감
+                        </span>
+                      ) : null}
+                      <Link
+                        to={`/compare?items=${encodeURIComponent(`${itemSeq},${alt.alt_item_seq}`)}`}
+                        className="no-print inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-[11px] font-bold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                      >
+                        <GitCompareArrows className="h-3 w-3" />
+                        1:1 비교
+                      </Link>
+                    </div>
                   </div>
-                </Link>
+                </article>
               );
             })}
           </div>

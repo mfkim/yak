@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { Check, Search, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
@@ -16,11 +16,23 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber, formatPrice } from "@/lib/format";
 
+const DUR_DOMAIN_SPECS = [
+  { key: "combo", label: "병용금기", critical: true },
+  { key: "pregnancy", label: "임부금기", critical: true },
+  { key: "age", label: "연령금기", critical: true },
+  { key: "elderly", label: "노인주의", critical: false },
+  { key: "dosage", label: "용량주의", critical: false },
+  { key: "duration", label: "투여기간", critical: false },
+  { key: "efficacy_dup", label: "효능군중복", critical: false },
+  { key: "split", label: "분할주의", critical: false },
+] as const;
+
 interface DurTabProps {
   itemSeq: string;
 }
 
 export function DurTab({ itemSeq }: DurTabProps) {
+  const [selectedRuleType, setSelectedRuleType] = useState<string | null>(null);
   const [selectedTargetIngr, setSelectedTargetIngr] = useState<string | null>(
     null,
   );
@@ -76,29 +88,127 @@ export function DurTab({ itemSeq }: DurTabProps) {
   }
 
   const dur = durQuery.data;
+  const countsByType = dur.rule_counts_by_type ?? {};
+  const visibleRules = selectedRuleType
+    ? dur.rules.filter((r) => r.dur_type === selectedRuleType)
+    : dur.rules;
+
+  const selectedComboMeta = selectedTargetIngr
+    ? dur.combos.find((c) => c.target_ingr_code === selectedTargetIngr)
+    : undefined;
+  const selectedTargetLabel =
+    selectedComboMeta?.target_ingr_kor_name ?? selectedTargetIngr;
 
   return (
     <div className="space-y-5">
-      {/* 1. 품목 + 성분 정량 기준 DUR 7종 상세 규칙 */}
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-            <ShieldAlert className="h-4 w-4 text-amber-600" />
-            DUR 안전성 규칙
-            <Badge variant={dur.total_rules > 0 ? "amber" : "slate"}>
-              {dur.total_rules}건
-            </Badge>
-          </h3>
+      {/* 0. 8대 DUR 항목 한눈에 보기 (금기·주의 vs 해당 없음 즉시 판별) */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-bold text-slate-500">
+            8대 DUR 항목 점검 요약
+          </p>
           <Link
             to="/dur"
-            className="text-xs font-semibold text-brand-600 hover:underline"
+            className="text-xs font-bold text-brand-600 hover:underline"
           >
             다제 처방 통합 점검 도구 →
           </Link>
         </div>
 
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
+          {DUR_DOMAIN_SPECS.map((spec) => {
+            const count =
+              spec.key === "combo"
+                ? dur.total_combos
+                : (countsByType[spec.key] ?? 0);
+            const active = count > 0;
+            const isSelectedFilter =
+              spec.key !== "combo" && selectedRuleType === spec.key;
+
+            return (
+              <button
+                key={spec.key}
+                type="button"
+                disabled={!active}
+                onClick={() => {
+                  if (!active) return;
+                  if (spec.key === "combo") {
+                    document
+                      .getElementById("dur-combo-section")
+                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  } else {
+                    setSelectedRuleType((prev) =>
+                      prev === spec.key ? null : spec.key,
+                    );
+                  }
+                }}
+                className={cn(
+                  "flex flex-col justify-between rounded-xl border px-3 py-2.5 text-left transition",
+                  !active &&
+                    "cursor-default border-slate-200/70 bg-slate-50/50 opacity-75",
+                  active &&
+                    spec.critical &&
+                    "border-rose-300 bg-rose-50/50 hover:bg-rose-50",
+                  active &&
+                    !spec.critical &&
+                    "border-amber-300 bg-amber-50/50 hover:bg-amber-50",
+                  isSelectedFilter && "ring-2 ring-brand-500",
+                )}
+              >
+                <span className="text-[11px] font-bold text-slate-700">
+                  {spec.label}
+                </span>
+                <div className="mt-1.5">
+                  {active ? (
+                    <Badge
+                      variant={spec.critical ? "rose" : "amber"}
+                      emphasis={spec.critical ? "solid" : "soft"}
+                    >
+                      {spec.critical ? "금기" : "주의"} {count}
+                    </Badge>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
+                      <Check className="h-3 w-3 text-emerald-500" />
+                      해당 없음
+                    </span>
+                  )}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* 1. 품목 + 성분 정량 기준 DUR 7종 상세 규칙 */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <ShieldAlert className="h-4 w-4 text-amber-600" />
+              DUR 안전성 규칙
+              <Badge variant={dur.total_rules > 0 ? "amber" : "slate"}>
+                {dur.total_rules}건
+              </Badge>
+            </h3>
+            {selectedRuleType && (
+              <button
+                type="button"
+                onClick={() => setSelectedRuleType(null)}
+                className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2.5 py-0.5 text-[11px] font-bold text-brand-700"
+              >
+                필터:{" "}
+                {
+                  DUR_DOMAIN_SPECS.find((s) => s.key === selectedRuleType)
+                    ?.label
+                }
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+        </div>
+
         <div className="mt-4">
-          {dur.rules.length === 0 ? (
+          {visibleRules.length === 0 ? (
             <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50/70 px-4 py-3.5 text-sm font-medium text-emerald-800">
               <ShieldCheck className="h-5 w-5 text-emerald-600" />
               등록된 개별 DUR 주의·금기 규칙(임부·연령·노인·용량·투여기간·분할·효능중복)이
@@ -106,7 +216,7 @@ export function DurTab({ itemSeq }: DurTabProps) {
             </div>
           ) : (
             <div className="space-y-2.5">
-              {dur.rules.map((r) => {
+              {visibleRules.map((r) => {
                 const isCritical =
                   r.dur_type === "pregnancy" || r.dur_type === "age";
                 return (
@@ -143,9 +253,15 @@ export function DurTab({ itemSeq }: DurTabProps) {
                             최대 {r.max_dosage_term}
                           </Badge>
                         )}
-                        <span className="font-bold text-slate-900">
-                          {r.ingr_name ?? "-"}
-                        </span>
+                        {r.dur_type === "split" && r.form_name && (
+                          <Badge variant="sky">{r.form_name}</Badge>
+                        )}
+                        {r.ingr_name &&
+                          !(r.dur_type === "split" && r.form_name === r.ingr_name) && (
+                            <span className="font-bold text-slate-900">
+                              {r.ingr_name}
+                            </span>
+                          )}
                         {r.effect_group_name && (
                           <Badge variant="violet">{r.effect_group_name}</Badge>
                         )}
@@ -175,20 +291,36 @@ export function DurTab({ itemSeq }: DurTabProps) {
         </div>
       </Card>
 
-      {/* 2. 병용금기 상대 성분 요약 */}
-      <Card>
-        <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-          병용금기 성분 조합
-          <Badge
-            variant={dur.total_combos > 0 ? "rose" : "slate"}
-            emphasis={dur.total_combos > 0 ? "solid" : "soft"}
-          >
-            {dur.total_combos}건
-          </Badge>
-        </h3>
-        <p className="mt-1 text-xs text-slate-500">
-          성분 행을 클릭하면 아래 국내 병용금기 해당 의약품 목록이 필터링됩니다.
-        </p>
+      {/* 2. 병용금기 성분 조합 */}
+      <Card id="dur-combo-section" className="scroll-mt-32">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              병용금기 성분 조합
+              <Badge
+                variant={dur.total_combos > 0 ? "rose" : "slate"}
+                emphasis={dur.total_combos > 0 ? "solid" : "soft"}
+              >
+                {dur.total_combos}건
+              </Badge>
+            </h3>
+            <p className="mt-1 text-xs text-slate-500">
+              성분 조합을 클릭하면 아래 국내 유통 병용금기 의약품 목록이 필터링됩니다.
+            </p>
+          </div>
+          {selectedTargetIngr && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTargetIngr(null);
+                setComboPage(1);
+              }}
+              className="text-xs font-bold text-brand-600 hover:underline"
+            >
+              전체 성분 보기
+            </button>
+          )}
+        </div>
 
         <div className="mt-4">
           {dur.combos.length === 0 ? (
@@ -279,9 +411,9 @@ export function DurTab({ itemSeq }: DurTabProps) {
                     setSelectedTargetIngr(null);
                     setComboPage(1);
                   }}
-                  className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-700"
+                  className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-rose-300 bg-rose-50 px-2.5 py-0.5 text-xs font-bold text-rose-700"
                 >
-                  성분 필터: {selectedTargetIngr}
+                  성분 필터: {selectedTargetLabel}
                   <X className="h-3 w-3" />
                 </button>
               )}
@@ -314,54 +446,70 @@ export function DurTab({ itemSeq }: DurTabProps) {
               <EmptyState title="조건에 맞는 병용금기 국내 품목이 없습니다" />
             ) : (
               <div className="divide-y divide-slate-100 rounded-xl border border-line">
-                {comboDrugsQuery.data?.data.map((item) => (
-                  <Link
-                    key={item.target_item_seq}
-                    to={`/drugs/${item.target_item_seq}`}
-                    className="flex items-center gap-3 p-3 transition hover:bg-slate-50"
-                  >
-                    <DrugThumb
-                      src={item.target_item_image}
-                      alt={item.target_item_name}
-                      size="xs"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-bold text-slate-900 sm:text-sm">
-                        {item.target_item_name}
-                      </p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-500">
-                        {item.target_entp_name ?? "-"} · 금기조합{" "}
-                        <strong className="text-rose-700">
-                          {item.base_ingr_kor_name
-                            ? `${item.base_ingr_kor_name} ✕ `
-                            : ""}
-                          {item.target_ingr_kor_name ?? item.target_ingr_code}
-                        </strong>
-                      </p>
-                    </div>
-                    <div className="hidden shrink-0 text-right text-xs sm:block">
-                      <div className="flex items-center justify-end gap-1">
-                        {item.target_item_name.includes("수출용") && (
-                          <Badge variant="amber">수출용</Badge>
-                        )}
-                        <Badge
-                          variant={
-                            item.target_pay_type_label === "급여"
-                              ? "emerald"
-                              : "slate"
-                          }
-                        >
-                          {item.target_pay_type_label}
-                        </Badge>
-                      </div>
-                      {item.target_max_price && item.target_max_price > 0 && (
-                        <p className="mt-0.5 font-semibold text-slate-700">
-                          {formatPrice(item.target_max_price)}
+                {comboDrugsQuery.data?.data.map((item) => {
+                  const isExport = item.target_item_name.includes("수출용");
+                  return (
+                    <Link
+                      key={item.target_item_seq}
+                      to={`/drugs/${item.target_item_seq}`}
+                      className="flex items-center gap-3 p-3 transition hover:bg-slate-50"
+                    >
+                      <DrugThumb
+                        src={item.target_item_image}
+                        alt={item.target_item_name}
+                        size="xs"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {item.target_route && (
+                            <Badge
+                              variant={
+                                item.target_route === "주사"
+                                  ? "violet"
+                                  : item.target_route === "외용"
+                                    ? "sky"
+                                    : "blue"
+                              }
+                            >
+                              {item.target_route}
+                            </Badge>
+                          )}
+                          <p className="truncate text-xs font-bold text-slate-900 sm:text-sm">
+                            {item.target_item_name}
+                          </p>
+                        </div>
+                        <p className="mt-0.5 truncate text-[11px] text-slate-500">
+                          {item.target_entp_name ?? "-"} · 금기조합{" "}
+                          <strong className="text-rose-700">
+                            {item.base_ingr_kor_name
+                              ? `${item.base_ingr_kor_name} ✕ `
+                              : ""}
+                            {item.target_ingr_kor_name ?? item.target_ingr_code}
+                          </strong>
                         </p>
-                      )}
-                    </div>
-                  </Link>
-                ))}
+                      </div>
+                      <div className="shrink-0 text-right text-xs">
+                        <div className="flex flex-wrap items-center justify-end gap-1">
+                          {isExport && <Badge variant="amber">수출용</Badge>}
+                          <Badge
+                            variant={
+                              item.target_pay_type_label === "급여"
+                                ? "emerald"
+                                : "slate"
+                            }
+                          >
+                            {item.target_pay_type_label}
+                          </Badge>
+                        </div>
+                        {item.target_max_price && item.target_max_price > 0 ? (
+                          <p className="mt-0.5 font-bold text-slate-800">
+                            {formatPrice(item.target_max_price)}
+                          </p>
+                        ) : null}
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             )}
           </div>

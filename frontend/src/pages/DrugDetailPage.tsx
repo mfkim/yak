@@ -189,7 +189,7 @@ export function DrugDetailPage() {
         <div
           role="tablist"
           aria-label="상세 정보 탭"
-          className="flex gap-0.5 overflow-x-auto"
+          className="no-scrollbar flex gap-0.5 overflow-x-auto overflow-y-hidden"
         >
           {sections.map((section, index) => {
             const selected = activeSection === section.key;
@@ -274,6 +274,10 @@ export function DrugDetailPage() {
         key={detail.item_seq}
         itemSeq={detail.item_seq}
         bundleCount={detail.tab_counts.bundle_count}
+        sourcePayTypeLabel={detail.pay_type_label}
+        sourceMaxPrice={detail.max_price}
+        sourceSpec={detail.hira_spec}
+        sourceUnit={detail.hira_unit}
       />
     </div>
   );

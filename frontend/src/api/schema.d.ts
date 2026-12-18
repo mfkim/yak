@@ -1298,6 +1298,10 @@ export interface components {
             change_date?: string | null;
             /** Appearance */
             appearance?: string | null;
+            /** Efficacy Summary */
+            efficacy_summary?: string | null;
+            /** Efficacy Source */
+            efficacy_source?: ("easy_guide" | "permit_ee") | null;
             /** Total Content */
             total_content?: string | null;
             /** Package Unit */
@@ -1460,6 +1464,10 @@ export interface components {
             target_max_price?: number | null;
             /** Target Item Image */
             target_item_image?: string | null;
+            /** Target Route */
+            target_route?: string | null;
+            /** Target Form Name */
+            target_form_name?: string | null;
             /** Base Ingr Code */
             base_ingr_code: string;
             /** Base Ingr Kor Name */
@@ -2603,6 +2611,8 @@ export interface components {
             type_name?: string | null;
             /** Ingr Name */
             ingr_name?: string | null;
+            /** Form Name */
+            form_name?: string | null;
             /** Preg Grade */
             preg_grade?: string | null;
             /** Max Qty */
@@ -3570,6 +3580,8 @@ export interface operations {
                 group?: "same_ingredient" | "same_efficacy" | "all";
                 /** @description 정렬 기준 */
                 sort?: "default" | "price_asc" | "price_desc" | "bioeq_first" | "name_asc";
+                /** @description 대체약 품목명·제약사·보험코드 검색 */
+                q?: string | null;
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 50) */
