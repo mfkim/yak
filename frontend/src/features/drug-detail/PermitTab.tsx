@@ -23,6 +23,93 @@ const DOC_LABELS: Record<DocFilter, string> = {
   PN: "전문가 정보",
 };
 
+interface ChangeHistoryGroup {
+  dateKey: string;
+  dateLabel: string;
+  items: string[];
+}
+
+const CHANGE_ITEM_ORDER: Array<[RegExp, number]> = [
+  [/^효능/, 0],
+  [/^용법/, 1],
+  [/^사용상/, 2],
+];
+
+function getChangeItemPriority(label: string): number {
+  for (const [pattern, priority] of CHANGE_ITEM_ORDER) {
+    if (pattern.test(label)) return priority;
+  }
+  return 3;
+}
+
+function normalizeChangeDate(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 8) {
+    return `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+  }
+  return raw.replace(/\./g, "-");
+}
+
+function parseChangeHistoryGroups(raw: string | null | undefined): ChangeHistoryGroup[] {
+  const entries = (raw ?? "")
+    .split(/[\n/]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  if (entries.length === 0) return [];
+
+  const grouped = new Map<string, string[]>();
+  const undated: string[] = [];
+
+  for (const entry of entries) {
+    let dateKey: string | null = null;
+    let label = entry;
+
+    const trailing = entry.match(/^(.+?)\s*[,·|]\s*(\d{4}[-.]\d{2}[-.]\d{2}|\d{8})$/);
+    const paren = entry.match(/^(.+?)\s*\((\d{4}[-.]\d{2}[-.]\d{2}|\d{8})\)$/);
+    const leading = entry.match(/^(\d{4}[-.]\d{2}[-.]\d{2}|\d{8})\s*[,·:\-\s]\s*(.+)$/);
+
+    if (trailing) {
+      label = trailing[1].trim();
+      dateKey = normalizeChangeDate(trailing[2]);
+    } else if (paren) {
+      label = paren[1].trim();
+      dateKey = normalizeChangeDate(paren[2]);
+    } else if (leading) {
+      dateKey = normalizeChangeDate(leading[1]);
+      label = leading[2].trim();
+    }
+
+    if (!label) continue;
+
+    if (dateKey) {
+      const list = grouped.get(dateKey) ?? [];
+      if (!list.includes(label)) list.push(label);
+      grouped.set(dateKey, list);
+    } else if (!undated.includes(label)) {
+      undated.push(label);
+    }
+  }
+
+  const groups: ChangeHistoryGroup[] = Array.from(grouped.entries())
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([dateKey, items]) => ({
+      dateKey,
+      dateLabel: formatDate(dateKey),
+      items: [...items].sort((a, b) => getChangeItemPriority(a) - getChangeItemPriority(b)),
+    }));
+
+  if (undated.length > 0) {
+    groups.push({
+      dateKey: "undated",
+      dateLabel: "일자 미기재",
+      items: undated,
+    });
+  }
+
+  return groups;
+}
+
 interface PermitTabProps {
   detail: DrugDetail;
 }
@@ -35,6 +122,7 @@ export function PermitTab({ detail }: PermitTabProps) {
     "default",
   );
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
+  const [historyExpanded, setHistoryExpanded] = useState(false);
 
   const sectionsQuery = useQuery({
     queryKey: queryKeys.drugs.sections(
@@ -93,10 +181,12 @@ export function PermitTab({ detail }: PermitTabProps) {
     (item): item is { label: string; url: string } => item.url !== null,
   );
 
-  const changeEntries = (detail.change_history ?? "")
-    .split("/")
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const changeGroups = parseChangeHistoryGroups(detail.change_history);
+  const DEFAULT_HISTORY_LIMIT = 5;
+  const visibleChangeGroups = historyExpanded
+    ? changeGroups
+    : changeGroups.slice(0, DEFAULT_HISTORY_LIMIT);
+  const hiddenHistoryCount = Math.max(0, changeGroups.length - DEFAULT_HISTORY_LIMIT);
 
   const groupedSections = Array.from(
     items.reduce((groups, section) => {
@@ -399,13 +489,13 @@ export function PermitTab({ detail }: PermitTabProps) {
         </dl>
       </Card>
 
-      {changeEntries.length > 0 && (
+      {changeGroups.length > 0 && (
         <Card>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
               <History className="h-4 w-4 text-brand-600" />
               식약처 허가 변경 요약
-              <Badge variant="slate">{changeEntries.length}건</Badge>
+              <Badge variant="slate">{changeGroups.length}회</Badge>
             </h3>
             {detail.change_date && (
               <span className="font-mono text-xs text-slate-400">
@@ -413,16 +503,64 @@ export function PermitTab({ detail }: PermitTabProps) {
               </span>
             )}
           </div>
-          <ol className="mt-4 divide-y divide-slate-100 rounded-xl border border-line">
-            {changeEntries.slice(0, 20).map((entry, idx) => (
+          <ol className="mt-1 divide-y divide-slate-100">
+            {visibleChangeGroups.map((group, idx) => (
               <li
-                key={`${idx}-${entry}`}
-                className="px-4 py-2.5 text-xs leading-relaxed text-slate-700"
+                key={group.dateKey}
+                className="flex flex-col gap-2 py-3 sm:flex-row sm:items-baseline sm:gap-5"
               >
-                {entry}
+                <div className="flex w-28 shrink-0 items-center gap-2">
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 shrink-0 rounded-full",
+                      idx === 0 ? "bg-brand-600" : "bg-slate-300",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      "font-mono text-xs",
+                      idx === 0
+                        ? "font-bold text-slate-900"
+                        : "font-medium text-slate-500",
+                    )}
+                  >
+                    {group.dateLabel}
+                  </span>
+                </div>
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                  {group.items.map((item) => (
+                    <span
+                      key={`${group.dateKey}-${item}`}
+                      className="inline-flex items-center rounded-lg border border-line bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                    >
+                      {item}
+                    </span>
+                  ))}
+                </div>
               </li>
             ))}
           </ol>
+          {hiddenHistoryCount > 0 && (
+            <div className="mt-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={() => setHistoryExpanded((prev) => !prev)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand-600 hover:underline"
+              >
+                {historyExpanded ? (
+                  <>
+                    변경 이력 접기
+                    <ChevronUp className="h-3.5 w-3.5" />
+                  </>
+                ) : (
+                  <>
+                    이전 변경 이력 {hiddenHistoryCount}회 더 보기
+                    <ChevronDown className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
+            </div>
+          )}
         </Card>
       )}
     </div>
