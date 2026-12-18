@@ -58,7 +58,19 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
       : drug.etc_otc_name === "일반의약품"
         ? "일반"
         : drug.etc_otc_name;
-  const durTotal = drug.dur_rule_count + drug.dur_combo_count;
+
+  const hasBadges =
+    drug.has_active_recall ||
+    drug.has_recent_supply_shortage ||
+    drug.has_active_admin_disposition ||
+    drug.is_narcotic ||
+    drug.has_dur_pregnancy ||
+    (drug.safety_letter_count ?? 0) > 0 ||
+    drug.is_comp_drug ||
+    drug.is_bioeq ||
+    drug.is_safety_otc ||
+    drug.is_rare_drug ||
+    (drug.bundle_count ?? 0) > 0;
 
   return (
     <article
@@ -100,10 +112,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {etcShort && (
-            <Badge
-              variant={etcShort === "전문" ? "blue" : "sky"}
-              emphasis="solid"
-            >
+            <Badge variant={etcShort === "전문" ? "blue" : "sky"}>
               {etcShort}
             </Badge>
           )}
@@ -114,7 +123,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
             {drug.item_name}
           </Link>
           {drug.entp_name && (
-            <span className="text-xs font-medium text-slate-500">
+            <span className="text-xs font-medium text-slate-400">
               {drug.entp_name}
             </span>
           )}
@@ -125,18 +134,18 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
           )}
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
           {drug.main_ingr_summary && (
-            <span className="max-w-md truncate font-semibold text-slate-800">
+            <span className="max-w-md truncate font-medium text-slate-700">
               {drug.main_ingr_summary}
             </span>
           )}
           {drug.edi_code && (
-            <span className="font-mono text-slate-500">EDI {drug.edi_code}</span>
+            <span className="font-mono text-slate-400">EDI {drug.edi_code}</span>
           )}
           <span
             className={cn(
-              "font-bold",
+              "font-semibold",
               drug.pay_type_label === "급여"
                 ? "text-emerald-700"
                 : "text-slate-500",
@@ -149,67 +158,61 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
           </span>
         </div>
 
-        <div className="mt-2 flex flex-wrap items-center gap-1">
-          {drug.has_active_recall && (
-            <Badge variant="rose" emphasis="solid">
-              회수중
-            </Badge>
-          )}
-          {drug.has_recent_supply_shortage && (
-            <Badge variant="amber" emphasis="solid">
-              공급부족
-            </Badge>
-          )}
-          {drug.has_active_admin_disposition && (
-            <Badge variant="rose" emphasis="solid">
-              행정처분
-            </Badge>
-          )}
-          {drug.is_narcotic && (
-            <Badge variant="rose" emphasis="solid">
-              마약류
-            </Badge>
-          )}
+        {hasBadges && (
+          <div className="mt-2 flex flex-wrap items-center gap-1">
+            {drug.has_active_recall && (
+              <Badge variant="rose" emphasis="solid">
+                회수중
+              </Badge>
+            )}
+            {drug.has_recent_supply_shortage && (
+              <Badge variant="amber" emphasis="solid">
+                공급부족
+              </Badge>
+            )}
+            {drug.has_active_admin_disposition && (
+              <Badge variant="rose" emphasis="solid">
+                행정처분
+              </Badge>
+            )}
+            {drug.is_narcotic && (
+              <Badge variant="rose" emphasis="solid">
+                마약류
+              </Badge>
+            )}
 
-          {drug.has_dur_pregnancy && <Badge variant="rose">임부금기</Badge>}
-          {(drug.safety_letter_count ?? 0) > 0 && (
-            <Badge variant="amber">서한 {drug.safety_letter_count}</Badge>
-          )}
-          {drug.is_comp_drug && <Badge variant="violet">대조약</Badge>}
-          {drug.is_bioeq && <Badge variant="emerald">생동</Badge>}
-          {drug.is_safety_otc && <Badge variant="emerald">안전상비</Badge>}
-          {drug.is_rare_drug && <Badge variant="amber">희귀</Badge>}
-          {drug.is_supply_report_target && (
-            <Badge variant="sky">수급관리</Badge>
-          )}
-          {(drug.bundle_count ?? 0) > 0 && (
-            <Badge variant="blue">묶음 {drug.bundle_count}</Badge>
-          )}
-          {durTotal > 0 && <Badge variant="slate">DUR {durTotal}</Badge>}
-          {(drug.patent_count ?? 0) > 0 && (
-            <Badge variant="slate">특허 {drug.patent_count}</Badge>
-          )}
-          {drug.has_monograph && <Badge variant="sky">FDA</Badge>}
-          {drug.has_easy_guide && <Badge variant="slate">e약은요</Badge>}
-        </div>
+            {drug.has_dur_pregnancy && <Badge variant="rose">임부금기</Badge>}
+            {(drug.safety_letter_count ?? 0) > 0 && (
+              <Badge variant="amber">서한 {drug.safety_letter_count}</Badge>
+            )}
+            {drug.is_comp_drug && <Badge variant="violet">대조약</Badge>}
+            {drug.is_bioeq && <Badge variant="emerald">생동</Badge>}
+            {drug.is_safety_otc && <Badge variant="emerald">안전상비</Badge>}
+            {drug.is_rare_drug && <Badge variant="amber">희귀</Badge>}
+            {(drug.bundle_count ?? 0) > 0 && (
+              <Badge variant="blue">묶음 {drug.bundle_count}</Badge>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="flex shrink-0 flex-col items-center gap-1 self-center sm:items-stretch">
+      <div className="flex shrink-0 items-center gap-1 self-center">
         <button
           type="button"
           onClick={handleCompareToggle}
           aria-pressed={inCompare}
+          title={inCompare ? "비교함에서 제거" : "비교함에 담기"}
           aria-label={inCompare ? "비교함에서 제거" : "비교함에 담기"}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition sm:w-auto sm:px-2.5",
             inCompare
               ? "border-brand-300 bg-brand-50 text-brand-700"
-              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
+              : "border-line bg-white text-slate-600 hover:bg-slate-50",
           )}
         >
           <GitCompareArrows className="h-3.5 w-3.5" />
           <span className="sr-only sm:not-sr-only">
-            {inCompare ? "비교 담김" : "비교"}
+            {inCompare ? "비교됨" : "비교"}
           </span>
         </button>
 
@@ -217,17 +220,18 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
           type="button"
           onClick={handleDurToggle}
           aria-pressed={inDur}
+          title={inDur ? "DUR 점검함에서 제거" : "DUR 점검함에 담기"}
           aria-label={inDur ? "DUR 점검함에서 제거" : "DUR 점검함에 담기"}
           className={cn(
-            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition sm:h-auto sm:w-auto sm:justify-start sm:px-2.5 sm:py-1.5",
+            "inline-flex h-8 w-8 items-center justify-center gap-1 rounded-lg border text-xs font-semibold transition sm:w-auto sm:px-2.5",
             inDur
               ? "border-amber-300 bg-amber-50 text-amber-800"
-              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50",
+              : "border-line bg-white text-slate-600 hover:bg-slate-50",
           )}
         >
           <ShieldAlert className="h-3.5 w-3.5" />
           <span className="sr-only sm:not-sr-only">
-            {inDur ? "DUR 담김" : "DUR"}
+            {inDur ? "DUR됨" : "DUR"}
           </span>
         </button>
       </div>
