@@ -69,8 +69,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
     drug.is_comp_drug ||
     drug.is_bioeq ||
     drug.is_safety_otc ||
-    drug.is_rare_drug ||
-    (drug.bundle_count ?? 0) > 0;
+    drug.is_rare_drug;
 
   return (
     <article
@@ -186,13 +185,18 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
             {(drug.safety_letter_count ?? 0) > 0 && (
               <Badge variant="amber">서한 {drug.safety_letter_count}</Badge>
             )}
-            {drug.is_comp_drug && <Badge variant="violet">대조약</Badge>}
-            {drug.is_bioeq && <Badge variant="emerald">생동</Badge>}
+            {drug.is_comp_drug && (
+              <span title="생물학적동등성 시험 기준 대조약">
+                <Badge variant="violet">대조약</Badge>
+              </span>
+            )}
+            {drug.is_bioeq && (
+              <span title="생물학적동등성 인정 품목">
+                <Badge variant="emerald">생동</Badge>
+              </span>
+            )}
             {drug.is_safety_otc && <Badge variant="emerald">안전상비</Badge>}
             {drug.is_rare_drug && <Badge variant="amber">희귀</Badge>}
-            {(drug.bundle_count ?? 0) > 0 && (
-              <Badge variant="blue">묶음 {drug.bundle_count}</Badge>
-            )}
           </div>
         )}
       </div>
