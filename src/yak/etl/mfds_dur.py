@@ -10,7 +10,7 @@ from yak.db import UpsertStats, soft_delete_missing, upsert_records
 from yak.etl.runner import TransformFn, run_datagokr_full
 from yak.http import create_http_client, fetch_datagokr_pages
 from yak.ops import WapViolationError, etl_run
-from yak.utils import clean_str, parse_date, sha256_key
+from yak.utils import clean_dur_text, clean_str, parse_date, sha256_key
 
 _DUR_ITEM_BASE = "https://apis.data.go.kr/1471000/DURPrdlstInfoService03"
 URL_DUR_COMBO = (
@@ -27,7 +27,7 @@ def _make_basic_dur_transform(table_name: str) -> TransformFn:
         ingr_code = clean_str(raw.get("INGR_CODE"))
         ingr_name = clean_str(raw.get("INGR_NAME"))
         mix_type = clean_str(raw.get("MIX_TYPE"))
-        prohibit_content = clean_str(raw.get("PROHBT_CONTENT"))
+        prohibit_content = clean_dur_text(raw.get("PROHBT_CONTENT"))
         remark = clean_str(raw.get("REMARK"))
         notice_date = parse_date(raw.get("NOTIFICATION_DATE"))
         change_date = parse_date(raw.get("CHANGE_DATE"))
@@ -81,7 +81,7 @@ def transform_dur_efficacy_dup(raw: dict[str, Any]) -> dict[str, Any] | None:
     ingr_name = clean_str(raw.get("INGR_NAME"))
     effect_group_name = clean_str(raw.get("EFFECT_NAME"))
     series_name = clean_str(raw.get("SERS_NAME"))
-    prohibit_content = clean_str(raw.get("PROHBT_CONTENT"))
+    prohibit_content = clean_dur_text(raw.get("PROHBT_CONTENT"))
     remark = clean_str(raw.get("REMARK"))
     notice_date = parse_date(raw.get("NOTIFICATION_DATE"))
 
@@ -138,7 +138,7 @@ def transform_dur_split(raw: dict[str, Any]) -> dict[str, Any] | None:
     form_code_name = clean_str(raw.get("FORM_CODE_NAME"))
     mix_type = clean_str(raw.get("MIX"))
     main_ingr = clean_str(raw.get("MAIN_INGR"))
-    prohibit_content = clean_str(raw.get("PROHBT_CONTENT"))
+    prohibit_content = clean_dur_text(raw.get("PROHBT_CONTENT"))
     remark = clean_str(raw.get("REMARK"))
     change_date = parse_date(raw.get("CHANGE_DATE"))
 
@@ -184,7 +184,7 @@ def transform_dur_combo(raw: dict[str, Any]) -> dict[str, Any] | None:
     mixture_mix_type = clean_str(raw.get("MIXTURE_MIX_TYPE"))
     mixture_mix_ingr = clean_str(raw.get("MIXTURE_MIX"))
     mixture_origin_raw = clean_str(raw.get("MIXTURE_ORI"))
-    prohibit_content = clean_str(raw.get("PROHBT_CONTENT"))
+    prohibit_content = clean_dur_text(raw.get("PROHBT_CONTENT"))
     remark = clean_str(raw.get("REMARK"))
     status_name = clean_str(raw.get("DEL_YN"))
     notice_date = parse_date(raw.get("NOTIFICATION_DATE"))
@@ -328,7 +328,7 @@ def transform_dur_ingr_rule(
     age_base = clean_str(raw.get("AGE_BASE"))
     effect_code = clean_str(raw.get("EFFECT_CODE"))
     series_name = clean_str(raw.get("SERS_NAME"))
-    prohibit_content = clean_str(raw.get("PROHBT_CONTENT"))
+    prohibit_content = clean_dur_text(raw.get("PROHBT_CONTENT"))
     remark = clean_str(raw.get("REMARK"))
     status_name = clean_str(raw.get("DEL_YN"))
     notice_date = parse_date(raw.get("NOTIFICATION_DATE"))

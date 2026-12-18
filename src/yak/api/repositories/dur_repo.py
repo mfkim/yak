@@ -62,7 +62,7 @@ def get_drug_dur_combo_drugs(
     page: int,
     size: int,
 ) -> tuple[list[dict[str, Any]], int]:
-    """병용금기 상대 성분의 실제 국내 의약품 조회 (source_item_seq 필수 + LIMIT 가드)."""
+    """병용금기 상대 성분의 실제 국내 의약품 조회 (target_item_seq 기준 중복 제거 + 수출용 후순위 정렬)."""
     clauses = ["source_item_seq = :seq"]
     params: dict[str, Any] = {"seq": source_item_seq}
 
@@ -82,7 +82,10 @@ def get_drug_dur_combo_drugs(
     where_sql = "WHERE " + " AND ".join(clauses)
     total = int(
         conn.execute(
-            text(f"SELECT COUNT(*) FROM gold.v_drug_dur_combo_drugs {where_sql}"),
+            text(
+                f"SELECT COUNT(DISTINCT target_item_seq) "
+                f"FROM gold.v_drug_dur_combo_drugs {where_sql}"
+            ),
             params,
         ).scalar_one()
     )
@@ -91,17 +94,31 @@ def get_drug_dur_combo_drugs(
 
     params["limit"] = size
     params["offset"] = (page - 1) * size
-    sql = (
-        "SELECT target_item_seq, target_item_name, target_entp_name, target_etc_otc_name, "
-        "       target_edi_code, target_pay_type, target_max_price, target_item_image, "
-        "       base_ingr_code, base_ingr_kor_name, target_ingr_code, "
-        "       target_ingr_kor_name, target_ingr_eng_name, target_class, "
-        "       prohibit_content, notice_date "
-        "FROM gold.v_drug_dur_combo_drugs "
-        f"{where_sql} "
-        "ORDER BY notice_date DESC NULLS LAST, target_item_name ASC, target_item_seq ASC "
-        "LIMIT :limit OFFSET :offset"
-    )
+    sql = rf"""
+        WITH dedup_targets AS (
+            SELECT DISTINCT ON (target_item_seq)
+                   target_item_seq, target_item_name, target_entp_name, target_etc_otc_name,
+                   target_edi_code, target_pay_type, target_max_price, target_item_image,
+                   base_ingr_code, base_ingr_kor_name, target_ingr_code,
+                   target_ingr_kor_name, target_ingr_eng_name, target_class,
+                   prohibit_content, notice_date
+            FROM gold.v_drug_dur_combo_drugs
+            {where_sql}
+            ORDER BY target_item_seq,
+                     (COALESCE(prohibit_content, '') !~ '\s[가-힣]$') DESC,
+                     notice_date DESC NULLS LAST,
+                     LENGTH(COALESCE(prohibit_content, '')) DESC,
+                     target_ingr_code ASC
+        )
+        SELECT *
+        FROM dedup_targets
+        ORDER BY (COALESCE(target_item_name, '') LIKE '%수출용%') ASC,
+                 (target_pay_type = '급여') DESC NULLS LAST,
+                 notice_date DESC NULLS LAST,
+                 target_item_name ASC,
+                 target_item_seq ASC
+        LIMIT :limit OFFSET :offset
+    """
     rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
     return rows, total
 

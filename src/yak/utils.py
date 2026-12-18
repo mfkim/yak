@@ -297,3 +297,33 @@ def compute_row_hash(payload: dict[str, Any]) -> str:
         default=_json_default,
     )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+_DUR_GLUED_HEADER_RE = re.compile(
+    r"(안전성(?:\s*및\s*유효성)?\s*미확립)(?=[A-Za-z0-9(\[])"
+    r"|(안전성(?:\s*및\s*유효성)?\s*미확립)(?!\s)"
+    r"(?!(?:임|됨|된|으로|에|하|시|이|며|고)(?:\s|[.,)]|$))(?=[가-힣]{2})"
+)
+_DUR_TRUNCATED_TAILS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"발생\s*가$"), "발생 가능"),
+    (
+        re.compile(
+            r"(나타날|증가할|감소할|초래할|유발할|일으킬|미칠|악화될|저하될)\s*수\s*있$"
+        ),
+        r"\1 수 있음",
+    ),
+    (re.compile(r"(위험이|가능성이|우려가|보고가|사례가)\s*있$"), r"\1 있음"),
+    (re.compile(r"병용\s*금$"), "병용 금기"),
+    (re.compile(r"투여\s*금$"), "투여 금기"),
+)
+
+
+def clean_dur_text(val: Any) -> str | None:
+    """식약처 DUR 원문의 줄바꿈 누락(안전성 미확립HMG-CoA) 및 바이트 절단 어미(발생 가)를 보정."""
+    s = clean_str(val)
+    if not s:
+        return None
+    s = _DUR_GLUED_HEADER_RE.sub(lambda m: f"{m.group(1) or m.group(2)} · ", s)
+    for pat, repl in _DUR_TRUNCATED_TAILS:
+        s = pat.sub(repl, s)
+    return s

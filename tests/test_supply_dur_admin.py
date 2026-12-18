@@ -121,3 +121,33 @@ def test_dur_ingr_quantitative_enrichment_and_supply_target_flag(
     sflags = r_det.json()["data"]["special_flags"]
     assert sflags["is_supply_report_target"] is True
     assert isinstance(sflags["supply_report_year"], int)
+
+
+def test_dur_text_cleaning_and_combo_dedup_consistency(client: TestClient) -> None:
+    from yak.utils import clean_dur_text
+
+    assert (
+        clean_dur_text("횡문근융해증, 근무력증, 동통 발생 가")
+        == "횡문근융해증, 근무력증, 동통 발생 가능"
+    )
+    assert clean_dur_text("안전성 미확립HMG-CoA 환원효소저해제는") == (
+        "안전성 미확립 · HMG-CoA 환원효소저해제는"
+    )
+    assert clean_dur_text("임부에 대한 안전성 미확립.") == "임부에 대한 안전성 미확립."
+
+    # 프라바페닉스캡슐(202300635): 탭 카운트와 실제 DUR/특허 응답 건수 1:1 일치 및 상대 의약품 중복 0건 검증
+    r_det = client.get("/api/v1/drugs/202300635")
+    if r_det.status_code == 200:
+        tc = r_det.json()["data"]["tab_counts"]
+        r_dur = client.get("/api/v1/drugs/202300635/dur").json()["data"]
+        assert tc["dur_rule_count"] == r_dur["total_rules"]
+        assert tc["dur_combo_count"] == r_dur["total_combos"]
+        pairs = [(c["base_ingr_code"], c["target_ingr_code"]) for c in r_dur["combos"]]
+        assert len(pairs) == len(set(pairs))
+
+        r_cd = client.get("/api/v1/drugs/202300635/dur/combo-drugs").json()
+        target_seqs = [d["target_item_seq"] for d in r_cd["data"]]
+        assert len(target_seqs) == len(set(target_seqs))
+
+        r_pat = client.get("/api/v1/drugs/202300635/patents").json()["data"]
+        assert tc["patent_count"] == r_pat["total"]
