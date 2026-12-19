@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { Info, RotateCcw, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Info, Network, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type { DrugSearchQuery } from "@/api/types";
@@ -309,7 +309,7 @@ export function SearchPage() {
       {mode === "smart" && q.trim() && (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/70 px-4 py-2.5 text-xs text-brand-800">
           <span className="inline-flex items-center gap-1.5 font-medium">
-            <Sparkles className="h-3.5 w-3.5 text-brand-600" />
+            <Network className="h-3.5 w-3.5 text-brand-600" />
             <strong>&ldquo;{q.trim()}&rdquo;</strong> 연관 검색 적용 중 — 효능군·ATC 분류·연관 상병까지 확장 조회했습니다.
           </span>
           <button
@@ -450,7 +450,7 @@ export function SearchPage() {
                     size="sm"
                     onClick={() => updateParams({ mode: "smart" })}
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-brand-600" />
+                    <Network className="h-3.5 w-3.5 text-brand-600" />
                     연관 검색으로 확장
                   </Button>
                 )}

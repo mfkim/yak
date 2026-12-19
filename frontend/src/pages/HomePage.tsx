@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
@@ -7,7 +8,6 @@ import {
   Pill,
   Search,
   ShieldAlert,
-  Sparkles,
 } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -36,7 +36,26 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
+const SMART_SUGGESTED_QUERIES = [
+  "고지혈증",
+  "고혈압",
+  "당뇨",
+  "위식도역류",
+  "알레르기비염",
+  "편두통",
+] as const;
+
 export function HomePage() {
+  const [heroSmartMode, setHeroSmartMode] = useState(false);
+
+  useEffect(() => {
+    function handleSmartMode(event: Event) {
+      setHeroSmartMode(Boolean((event as CustomEvent<boolean>).detail));
+    }
+    window.addEventListener("yak:hero-smart-mode", handleSmartMode);
+    return () =>
+      window.removeEventListener("yak:hero-smart-mode", handleSmartMode);
+  }, []);
   const metaQuery = useQuery({
     queryKey: queryKeys.metaFilters(),
     staleTime: 5 * 60_000,
@@ -67,12 +86,13 @@ export function HomePage() {
   });
 
   const suggested = metaQuery.data?.suggested_queries ?? [
-    "타이레놀",
     "리피토",
-    "이부프로펜",
+    "로수젯",
+    "케이캡",
+    "노바스크",
+    "메트포르민",
     "아스피린",
-    "게보린",
-    "나프록센",
+    "타이레놀",
   ];
 
   const recallList = recallsQuery.data?.data ?? [];
@@ -112,24 +132,21 @@ export function HomePage() {
 
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
             <span className="mr-1 text-xs font-semibold text-slate-500">
-              예시 검색어
+              {heroSmartMode ? "연관 검색 예시" : "예시 검색어"}
             </span>
-            {suggested.map((kw) => (
+            {(heroSmartMode ? SMART_SUGGESTED_QUERIES : suggested).map((kw) => (
               <Link
                 key={kw}
-                to={`/drugs?q=${encodeURIComponent(kw)}`}
+                to={
+                  heroSmartMode
+                    ? `/drugs?q=${encodeURIComponent(kw)}&mode=smart`
+                    : `/drugs?q=${encodeURIComponent(kw)}`
+                }
                 className="rounded-full bg-brand-50/90 px-3 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-100"
               >
                 {kw}
               </Link>
             ))}
-            <Link
-              to="/drugs?q=%EA%B3%A0%EC%A7%80%ED%98%88%EC%A6%9D&mode=smart"
-              className="inline-flex items-center gap-1 rounded-full border border-brand-200/80 bg-white px-3 py-1 text-xs font-medium text-brand-700 transition hover:bg-brand-50"
-            >
-              <Sparkles className="h-3 w-3" />
-              고지혈증 연관 검색
-            </Link>
           </div>
         </div>
 

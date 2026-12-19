@@ -6,13 +6,13 @@ from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
 SUGGESTED_QUERIES = [
-    "타이레놀",
     "리피토",
-    "이부프로펜",
-    "아스피린",
-    "게보린",
-    "나프록센",
+    "로수젯",
+    "케이캡",
+    "노바스크",
     "메트포르민",
+    "아스피린",
+    "타이레놀",
 ]
 
 

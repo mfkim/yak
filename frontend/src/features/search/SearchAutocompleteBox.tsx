@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Search, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Network, Search, X } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
@@ -134,25 +134,31 @@ export function SearchAutocompleteBox({
           role="switch"
           aria-checked={smartMode}
           aria-label="연관 검색"
-          onClick={() => setSmartMode((prev) => !prev)}
+          onClick={() => {
+            const next = !smartMode;
+            setSmartMode(next);
+            if (isHero) {
+              window.dispatchEvent(
+                new CustomEvent("yak:hero-smart-mode", { detail: next }),
+              );
+            }
+          }}
           title="질환명과 효능군까지 검색 범위를 넓힙니다"
           className={cn(
             "flex shrink-0 items-center gap-1.5 rounded-full transition",
             isHero ? "px-3 py-1.5" : "px-2 py-1",
             smartMode
               ? "bg-brand-50 text-brand-700"
-              : "bg-slate-100/80 text-slate-600 hover:bg-slate-200/70",
+              : "text-slate-600 hover:bg-slate-100/80",
           )}
         >
-          <span
+          <Network
             className={cn(
-              "flex items-center justify-center rounded-full text-white transition",
-              isHero ? "h-6 w-6" : "h-5 w-5",
-              smartMode ? "bg-brand-600" : "bg-slate-400",
+              "shrink-0 transition-colors",
+              isHero ? "h-4 w-4" : "h-3.5 w-3.5",
+              smartMode ? "text-brand-600" : "text-slate-400",
             )}
-          >
-            <Sparkles className={isHero ? "h-3.5 w-3.5" : "h-3 w-3"} />
-          </span>
+          />
           <span
             className={cn(
               "font-semibold whitespace-nowrap",
