@@ -6,6 +6,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from yak.api.schemas.common import PaginationMeta, ResponseMeta
+from yak.api.schemas.dispense import DrugDispenseSignal
 
 
 class DrugSearchFacets(BaseModel):
@@ -111,6 +112,53 @@ class DrugByCodeResponse(BaseModel):
     code: str
     matched_by: Literal["barcode", "edi", "item_seq"]
     items: list[DrugByCodeMatch]
+
+
+class DrugResolveCodesRequest(BaseModel):
+    raw_text: str | None = Field(
+        None,
+        max_length=4000,
+        description="여러 줄·공백·쉼표로 구분된 보험코드(EDI)·표준바코드(KD)·GS1-128·품목기준코드",
+    )
+    codes: list[str] = Field(
+        default_factory=list,
+        max_length=100,
+        description="개별 코드 토큰 배열 (raw_text와 병행 또는 단독 전달 가능)",
+    )
+
+
+class ResolvedCodeDrugItem(BaseModel):
+    input_token: str = Field(..., description="입력·스캔한 원본 코드 토큰")
+    normalized_code: str = Field(..., description="정규화된 매칭 코드")
+    matched_by: Literal["barcode", "edi", "item_seq", "legacy_edi"]
+    legacy_from_edi: str | None = Field(
+        None, description="구 보험코드 전환 매칭 시 입력된 구 코드"
+    )
+    matched_pack_summary: str | None = Field(
+        None, description="바코드 매칭 포장 단위 요약 (예: '30정 PTP')"
+    )
+    item_seq: str
+    item_name: str
+    entp_name: str | None = None
+    etc_otc_name: str | None = None
+    is_active_permit: bool
+    cancel_status: str | None = None
+    edi_code: str | None = None
+    pay_type_label: str
+    max_price: int | None = None
+    item_image: str | None = None
+    route: str | None = None
+    form_name: str | None = None
+    dispense_signal: DrugDispenseSignal
+
+
+class DrugResolveCodesResponse(BaseModel):
+    total_input_tokens: int
+    resolved_unique_count: int
+    duplicate_skipped_count: int = 0
+    inactive_permit_count: int = 0
+    resolved: list[ResolvedCodeDrugItem]
+    unresolved: list[str]
 
 
 class DrugCompareRequest(BaseModel):
@@ -247,6 +295,7 @@ class DrugDetailResponse(BaseModel):
     ud_doc_url: str | None = None
     nb_doc_url: str | None = None
     insert_file_url: str | None = None
+    dispense_signal: DrugDispenseSignal
     special_flags: DrugSpecialFlags
     safety_brief: DrugSafetyBrief
     tab_counts: DrugTabCounts
@@ -289,6 +338,7 @@ class DrugCompareItem(BaseModel):
     is_supply_report_target: bool = False
     admin_disposition_count: int = 0
     has_active_admin_disposition: bool = False
+    dispense_signal: DrugDispenseSignal
     special_flags: DrugSpecialFlags
     safety_brief: DrugSafetyBrief
 

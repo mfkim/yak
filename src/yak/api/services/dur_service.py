@@ -24,6 +24,7 @@ from yak.api.schemas.dur import (
     DurCheckSameIngrAlert,
     DurCheckSummary,
 )
+from yak.api.services.dispense_logic import evaluate_dispense_signal
 from yak.utils import clean_dur_text
 
 _INGR_CODE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*")
@@ -68,7 +69,12 @@ def _enrich_dur_rule_fields(raw: dict[str, Any]) -> dict[str, Any]:
     if dtype == "split":
         is_bare_form = bool(content and _BARE_FORM_TOKEN_RE.match(content))
         is_short_stub = bool(content and len(content.strip()) <= 12)
-        if not content or is_bare_form or is_short_stub:
+        if content and "분할가능" in content:
+            content = (
+                "분할 복용 가능 (분쇄·저작 주의) — 분할선을 따라 분할 복용은 가능하나 "
+                "으깨거나 씹어서 복용하지 않도록 주의"
+            )
+        elif not content or is_bare_form or is_short_stub:
             if not form_name and is_bare_form:
                 r["form_name"] = content
                 form_name = content
@@ -310,13 +316,28 @@ def check_multi_drug_dur(
     if not drug_map:
         raise DrugNotFoundError(", ".join(deduped))
 
-    drugs = [
-        DurCheckDrugBrief.model_validate(drug_map[seq])
-        for seq in deduped
-        if seq in drug_map
-    ]
     missing = [seq for seq in deduped if seq not in drug_map]
-    valid_seqs = [d.item_seq for d in drugs]
+    valid_seqs = [seq for seq in deduped if seq in drug_map]
+    raw_rule_rows = dur_repo.get_dur_rules_for_items(conn, valid_seqs)
+    raw_splits_by_seq: dict[str, list[dict[str, Any]]] = {}
+    for rr in raw_rule_rows:
+        if rr.get("dur_type") == "split":
+            raw_splits_by_seq.setdefault(str(rr["item_seq"]), []).append(rr)
+
+    drugs: list[DurCheckDrugBrief] = []
+    for seq in valid_seqs:
+        d_raw = dict(drug_map[seq])
+        d_raw["dispense_signal"] = evaluate_dispense_signal(
+            item_name=d_raw.get("item_name"),
+            route=d_raw.get("route"),
+            form_name=d_raw.get("form_name"),
+            appearance=d_raw.get("appearance"),
+            line_front=d_raw.get("line_front"),
+            line_back=d_raw.get("line_back"),
+            has_dur_split=bool(d_raw.get("has_dur_split")),
+            dur_split_rows=raw_splits_by_seq.get(seq),
+        )
+        drugs.append(DurCheckDrugBrief.model_validate(d_raw))
 
     combo_rows = dur_repo.get_combo_pairs_between_items(conn, valid_seqs)
     seen_pairs: set[tuple[str, str, str, str]] = set()
@@ -355,10 +376,7 @@ def check_multi_drug_dur(
             )
         )
 
-    rule_rows = [
-        _enrich_dur_rule_fields(raw)
-        for raw in dur_repo.get_dur_rules_for_items(conn, valid_seqs)
-    ]
+    rule_rows = [_enrich_dur_rule_fields(raw) for raw in raw_rule_rows]
     eff_groups: dict[str, dict[str, object]] = {}
     individual_alerts: list[DurCheckIndividualAlert] = []
     for r in rule_rows:
@@ -426,6 +444,14 @@ def check_multi_drug_dur(
             efficacy_dup_count=len(efficacy_dup_alerts),
             same_ingr_count=len(same_ingr_alerts),
             individual_alert_count=len(individual_alerts),
+            crush_prohibit_count=sum(
+                1 for d in drugs if d.dispense_signal.crush_status == "prohibit"
+            ),
+            split_caution_count=sum(
+                1
+                for d in drugs
+                if d.dispense_signal.split_status in {"prohibit", "caution"}
+            ),
             has_critical_alert=has_critical,
         ),
         drugs=drugs,

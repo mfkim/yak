@@ -884,3 +884,221 @@ def get_drug_ingredients(
         "parsed": parsed,
         "materials": materials,
     }
+
+
+def fetch_dispense_inputs(
+    conn: Connection, item_seqs: list[str]
+) -> tuple[dict[str, dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    """분할·분쇄 판정에 필요한 마스터(분할선·제형·경로·성상) 및 DUR 분할주의 원문을 일괄 조회."""
+    if not item_seqs:
+        return {}, {}
+    master_rows = (
+        conn.execute(
+            text(
+                """
+                SELECT item_seq, item_name, route, form_name, appearance,
+                       line_front, line_back, COALESCE(has_dur_split, FALSE) AS has_dur_split
+                FROM gold.v_drug_master
+                WHERE item_seq = ANY(:seqs)
+                """
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
+    master_map = {str(r["item_seq"]): dict(r) for r in master_rows}
+
+    split_rows = (
+        conn.execute(
+            text(
+                """
+                SELECT item_seq, form_name, prohibit_content, remark
+                FROM gold.v_drug_dur_details
+                WHERE item_seq = ANY(:seqs) AND dur_type = 'split'
+                ORDER BY item_seq ASC, notice_date DESC NULLS LAST
+                """
+            ),
+            {"seqs": item_seqs},
+        )
+        .mappings()
+        .all()
+    )
+    split_map: dict[str, list[dict[str, Any]]] = {}
+    for r in split_rows:
+        split_map.setdefault(str(r["item_seq"]), []).append(dict(r))
+    return master_map, split_map
+
+
+def resolve_codes_batch_raw(
+    conn: Connection, *, candidates: list[str]
+) -> dict[str, Any]:
+    """표준바코드(KD) · 보험코드(EDI) · 품목기준코드 · 구 보험코드(전환) 고속 일괄 조회."""
+    if not candidates:
+        return {
+            "pkg_by_barcode": {},
+            "pkg_by_edi": {},
+            "master_by_edi": {},
+            "master_by_seq": {},
+            "legacy_to_edi": {},
+            "drugs_by_seq": {},
+        }
+
+    pkg_rows = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT item_seq, kd_barcode, rep_kd_barcode, edi_code,
+                       pack_total_qty, pack_form, hira_unit
+                FROM gold.v_drug_code_packages
+                WHERE kd_barcode = ANY(:cands)
+                   OR rep_kd_barcode = ANY(:cands)
+                   OR edi_code = ANY(:cands)
+                ORDER BY (kd_barcode = rep_kd_barcode) DESC NULLS LAST,
+                         apply_start_date DESC NULLS LAST
+                """
+            ),
+            {"cands": candidates},
+        )
+        .mappings()
+        .all()
+    ]
+
+    pkg_by_barcode: dict[str, dict[str, Any]] = {}
+    pkg_by_edi: dict[str, list[dict[str, Any]]] = {}
+    discovered_seqs: set[str] = set()
+
+    for pr in pkg_rows:
+        seq = str(pr["item_seq"])
+        discovered_seqs.add(seq)
+        kd = (pr.get("kd_barcode") or "").strip()
+        rep_kd = (pr.get("rep_kd_barcode") or "").strip()
+        edi = (pr.get("edi_code") or "").strip().upper()
+        if kd and kd not in pkg_by_barcode:
+            pkg_by_barcode[kd] = pr
+        if rep_kd and rep_kd not in pkg_by_barcode:
+            pkg_by_barcode[rep_kd] = pr
+        if edi:
+            pkg_by_edi.setdefault(edi, []).append(pr)
+
+    direct_masters = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                SELECT item_seq, edi_code, is_active_permit, rank_score
+                FROM gold.v_drug_master
+                WHERE edi_code = ANY(:cands) OR item_seq = ANY(:cands)
+                ORDER BY is_active_permit DESC, rank_score DESC, item_seq ASC
+                """
+            ),
+            {"cands": candidates},
+        )
+        .mappings()
+        .all()
+    ]
+
+    master_by_edi: dict[str, str] = {}
+    master_by_seq: dict[str, str] = {}
+    for mr in direct_masters:
+        seq = str(mr["item_seq"])
+        discovered_seqs.add(seq)
+        master_by_seq[seq] = seq
+        edi = (mr.get("edi_code") or "").strip().upper()
+        if edi and edi not in master_by_edi:
+            master_by_edi[edi] = seq
+
+    matched_so_far = (
+        set(pkg_by_barcode.keys())
+        | set(pkg_by_edi.keys())
+        | set(master_by_edi.keys())
+        | set(master_by_seq.keys())
+    )
+    leftover = [
+        c
+        for c in candidates
+        if c not in matched_so_far and 7 <= len(c) <= 12 and c.isalnum()
+    ]
+
+    legacy_to_edi: dict[str, str] = {}
+    if leftover:
+        leg_rows = (
+            conn.execute(
+                text(
+                    """
+                SELECT BTRIM(prev_edi_code) AS old_edi, edi_code AS new_edi
+                FROM gold.v_hira_dgamt_latest
+                WHERE NULLIF(BTRIM(prev_edi_code), '') IS NOT NULL
+                  AND UPPER(BTRIM(prev_edi_code)) = ANY(:leftover)
+                  AND BTRIM(prev_edi_code) <> edi_code
+                """
+                ),
+                {"leftover": leftover},
+            )
+            .mappings()
+            .all()
+        )
+        new_edis: list[str] = []
+        for lr in leg_rows:
+            old_c = str(lr["old_edi"]).strip().upper()
+            new_c = str(lr["new_edi"]).strip().upper()
+            if old_c and new_c:
+                legacy_to_edi[old_c] = new_c
+                new_edis.append(new_c)
+
+        if new_edis:
+            leg_masters = (
+                conn.execute(
+                    text(
+                        """
+                    SELECT item_seq, edi_code
+                    FROM gold.v_drug_master
+                    WHERE edi_code = ANY(:edis)
+                    ORDER BY is_active_permit DESC, rank_score DESC, item_seq ASC
+                    """
+                    ),
+                    {"edis": new_edis},
+                )
+                .mappings()
+                .all()
+            )
+            for lm in leg_masters:
+                seq = str(lm["item_seq"])
+                edi = (lm.get("edi_code") or "").strip().upper()
+                discovered_seqs.add(seq)
+                if edi and edi not in master_by_edi:
+                    master_by_edi[edi] = seq
+
+    drugs_by_seq: dict[str, dict[str, Any]] = {}
+    if discovered_seqs:
+        full_rows = (
+            conn.execute(
+                text(
+                    """
+                SELECT item_seq, item_name, entp_name, etc_otc_name,
+                       is_active_permit, cancel_status, edi_code, pay_type,
+                       max_price, item_image, route, form_name, appearance,
+                       line_front, line_back,
+                       COALESCE(has_dur_split, FALSE) AS has_dur_split,
+                       rank_score
+                FROM gold.v_drug_master
+                WHERE item_seq = ANY(:seqs)
+                """
+                ),
+                {"seqs": list(discovered_seqs)},
+            )
+            .mappings()
+            .all()
+        )
+        for fr in full_rows:
+            drugs_by_seq[str(fr["item_seq"])] = dict(fr)
+
+    return {
+        "pkg_by_barcode": pkg_by_barcode,
+        "pkg_by_edi": pkg_by_edi,
+        "master_by_edi": master_by_edi,
+        "master_by_seq": master_by_seq,
+        "legacy_to_edi": legacy_to_edi,
+        "drugs_by_seq": drugs_by_seq,
+    }

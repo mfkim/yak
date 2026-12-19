@@ -20,9 +20,16 @@ import { DrugThumb } from "@/components/ui/DrugThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { BatchCodeScannerBar } from "@/features/common/BatchCodeScannerBar";
+import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { DrugQuickPicker } from "@/features/common/DrugQuickPicker";
 import { formatDate, formatPrice } from "@/lib/format";
-import { MAX_COMPARE_ITEMS, useTrayStore } from "@/stores/useTrayStore";
+import {
+  MAX_COMPARE_ITEMS,
+  useTrayStore,
+  type BatchAddResult,
+  type TrayDrugItem,
+} from "@/stores/useTrayStore";
 
 function parseItemsParam(raw: string | null): string[] {
   if (!raw) {
@@ -46,6 +53,7 @@ export function ComparePage() {
 
   const compareItems = useTrayStore((s) => s.compareItems);
   const toggleCompare = useTrayStore((s) => s.toggleCompare);
+  const addManyCompare = useTrayStore((s) => s.addManyCompare);
   const removeCompare = useTrayStore((s) => s.removeCompare);
   const clearCompare = useTrayStore((s) => s.clearCompare);
 
@@ -158,7 +166,7 @@ export function ComparePage() {
             ({activeSeqs.length}/{MAX_COMPARE_ITEMS})
           </span>
         </p>
-        <div className="mt-3">
+        <div className="mt-3 space-y-2.5">
           <DrugQuickPicker
             selectedSeqs={selectedSet}
             maxItems={MAX_COMPARE_ITEMS}
@@ -174,6 +182,39 @@ export function ComparePage() {
                 return;
               }
               toggleCompare(drug);
+            }}
+          />
+
+          <BatchCodeScannerBar
+            maxItems={MAX_COMPARE_ITEMS}
+            currentCount={activeSeqs.length}
+            context="compare"
+            onAddBatch={(incoming: TrayDrugItem[]): BatchAddResult => {
+              if (usingUrlSnapshot) {
+                const seen = new Set(activeSeqs);
+                const nextSeqs = [...activeSeqs];
+                let added = 0;
+                let skippedDuplicate = 0;
+                let skippedLimit = 0;
+                for (const d of incoming) {
+                  if (seen.has(d.item_seq)) {
+                    skippedDuplicate += 1;
+                    continue;
+                  }
+                  if (nextSeqs.length >= MAX_COMPARE_ITEMS) {
+                    skippedLimit += 1;
+                    continue;
+                  }
+                  seen.add(d.item_seq);
+                  nextSeqs.push(d.item_seq);
+                  added += 1;
+                }
+                if (added > 0) {
+                  setSearchParams({ items: nextSeqs.join(",") });
+                }
+                return { added, skippedDuplicate, skippedLimit };
+              }
+              return addManyCompare(incoming);
             }}
           />
         </div>
@@ -372,6 +413,20 @@ export function ComparePage() {
                           {d.atc_name ? ` (${d.atc_name})` : ""}
                         </p>
                       )}
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
+                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                    산제(분쇄) · 분할선
+                  </th>
+                  {items.map((d) => (
+                    <td key={d.item_seq} className="px-4 py-3">
+                      <DispenseSignalBadges
+                        signal={d.dispense_signal}
+                        mode="matrix"
+                      />
                     </td>
                   ))}
                 </tr>

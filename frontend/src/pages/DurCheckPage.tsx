@@ -8,6 +8,7 @@ import {
   Copy,
   Layers,
   Pill,
+  Scissors,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -21,9 +22,16 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { BatchCodeScannerBar } from "@/features/common/BatchCodeScannerBar";
+import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { DrugQuickPicker } from "@/features/common/DrugQuickPicker";
 import { formatDate } from "@/lib/format";
-import { MAX_DUR_ITEMS, useTrayStore } from "@/stores/useTrayStore";
+import {
+  MAX_DUR_ITEMS,
+  useTrayStore,
+  type BatchAddResult,
+  type TrayDrugItem,
+} from "@/stores/useTrayStore";
 
 function parseItemsParam(raw: string | null): string[] {
   if (!raw) {
@@ -47,6 +55,7 @@ export function DurCheckPage() {
 
   const durItems = useTrayStore((s) => s.durItems);
   const toggleDur = useTrayStore((s) => s.toggleDur);
+  const addManyDur = useTrayStore((s) => s.addManyDur);
   const removeDur = useTrayStore((s) => s.removeDur);
   const clearDur = useTrayStore((s) => s.clearDur);
 
@@ -69,6 +78,31 @@ export function DurCheckPage() {
       ).data,
   });
 
+  function hydrateUrlSnapshotToStore(): void {
+    if (!usingUrlSnapshot) {
+      return;
+    }
+    if (checkQuery.data) {
+      addManyDur(
+        checkQuery.data.drugs.map((d) => ({
+          item_seq: d.item_seq,
+          item_name: d.item_name,
+          entp_name: d.entp_name,
+          etc_otc_name: d.etc_otc_name,
+          item_image: d.item_image,
+        })),
+      );
+    }
+    setSearchParams({});
+  }
+
+  function handleAddBatch(incoming: TrayDrugItem[]): BatchAddResult {
+    if (usingUrlSnapshot) {
+      hydrateUrlSnapshotToStore();
+    }
+    return addManyDur(incoming);
+  }
+
   function copyShareLink() {
     if (activeSeqs.length < 2) {
       return;
@@ -87,6 +121,13 @@ export function DurCheckPage() {
   const individualAlerts = data?.individual_alerts ?? [];
   const missingSeqs = data?.missing_item_seqs ?? [];
 
+  const nonCriticalCount = data
+    ? data.summary.efficacy_dup_count +
+      data.summary.same_ingr_count +
+      data.summary.individual_alert_count +
+      data.summary.crush_prohibit_count
+    : 0;
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       {/* 페이지 헤더 */}
@@ -94,14 +135,15 @@ export function DurCheckPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700">
             <ShieldAlert className="h-4 w-4" />
-            다제 처방 안전성 분석
+            다제 처방 안전성 · 조제 검수
           </span>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
             다제 DUR 통합 점검
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            2~{MAX_DUR_ITEMS}개 의약품을 동시에 선택하면 병용금기, 효능군 중복,
-            동일성분 중복 및 개별 DUR 주의사항을 한 번에 점검합니다.
+            처방전 코드 일괄 붙여넣기·바코드 스캔 또는 제품명 검색으로 2~
+            {MAX_DUR_ITEMS}개 의약품의 병용금기, 중복 투여, 산제(분쇄)·분할 가능
+            여부를 한 번에 판정합니다.
           </p>
         </div>
 
@@ -139,7 +181,7 @@ export function DurCheckPage() {
         </div>
       </div>
 
-      {/* 의약품 선택 & 피커 카드 */}
+      {/* 의약품 선택 & 스캐너 카드 */}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-bold text-slate-900">
@@ -149,28 +191,27 @@ export function DurCheckPage() {
             </span>
           </p>
           <span className="text-xs text-slate-400">
-            검색 결과 카드의 체크박스로도 바로 담을 수 있습니다
+            검색 결과 카드의 체크박스 또는 핸드 바코드 스캐너로 바로 담을 수 있습니다
           </span>
         </div>
 
-        <div className="mt-3">
+        <div className="mt-3 space-y-2.5">
           <DrugQuickPicker
             selectedSeqs={selectedSet}
             maxItems={MAX_DUR_ITEMS}
             onAdd={(drug) => {
-              if (usingUrlSnapshot && data) {
-                for (const d of data.drugs) {
-                  toggleDur({
-                    item_seq: d.item_seq,
-                    item_name: d.item_name,
-                    entp_name: d.entp_name,
-                    etc_otc_name: d.etc_otc_name,
-                  });
-                }
-                setSearchParams({});
+              if (usingUrlSnapshot) {
+                hydrateUrlSnapshotToStore();
               }
               toggleDur(drug);
             }}
+          />
+
+          <BatchCodeScannerBar
+            maxItems={MAX_DUR_ITEMS}
+            currentCount={activeSeqs.length}
+            context="dur"
+            onAddBatch={handleAddBatch}
           />
         </div>
 
@@ -178,36 +219,37 @@ export function DurCheckPage() {
         {activeSeqs.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-2">
             {usingUrlSnapshot
-              ? (data?.drugs ?? activeSeqs.map((seq) => ({ item_seq: seq, item_name: seq }))).map(
-                  (d) => (
-                    <span
-                      key={d.item_seq}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900"
+              ? (
+                  data?.drugs ??
+                  activeSeqs.map((seq) => ({ item_seq: seq, item_name: seq }))
+                ).map((d) => (
+                  <span
+                    key={d.item_seq}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900"
+                  >
+                    <Link
+                      to={`/drugs/${d.item_seq}`}
+                      className="hover:underline"
                     >
-                      <Link
-                        to={`/drugs/${d.item_seq}`}
-                        className="hover:underline"
-                      >
-                        {d.item_name}
-                      </Link>
-                      <button
-                        type="button"
-                        aria-label={`${d.item_name} 제거`}
-                        onClick={() => {
-                          const remain = activeSeqs.filter(
-                            (s) => s !== d.item_seq,
-                          );
-                          setSearchParams(
-                            remain.length > 0 ? { items: remain.join(",") } : {},
-                          );
-                        }}
-                        className="rounded-full p-0.5 text-brand-600 hover:bg-brand-100"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </span>
-                  ),
-                )
+                      {d.item_name}
+                    </Link>
+                    <button
+                      type="button"
+                      aria-label={`${d.item_name} 제거`}
+                      onClick={() => {
+                        const remain = activeSeqs.filter(
+                          (s) => s !== d.item_seq,
+                        );
+                        setSearchParams(
+                          remain.length > 0 ? { items: remain.join(",") } : {},
+                        );
+                      }}
+                      className="rounded-full p-0.5 text-brand-600 hover:bg-brand-100"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </span>
+                ))
               : durItems.map((item) => (
                   <span
                     key={item.item_seq}
@@ -237,8 +279,8 @@ export function DurCheckPage() {
       {activeSeqs.length < 2 ? (
         <EmptyState
           icon={<ShieldAlert className="h-6 w-6 text-amber-500" />}
-          title="최소 2개 이상의 의약품을 선택해 주세요"
-          description="위 검색창에서 복용 중인 의약품을 2개 이상 추가하거나, 통합 검색 결과에서 체크박스를 선택하면 자동으로 상호작용을 분석합니다."
+          title="최소 2개 이상의 의약품을 선택하거나 스캔해 주세요"
+          description="보험코드(EDI) 목록 붙여넣기, 약통 바코드 연속 스캔, 또는 제품명 검색으로 2개 이상 담으면 즉시 분석합니다."
           action={
             <Link to="/drugs">
               <Button variant="primary" size="sm">
@@ -265,22 +307,16 @@ export function DurCheckPage() {
             className={
               data.summary.has_critical_alert
                 ? "rounded-2xl border-2 border-rose-300 bg-rose-50 p-5"
-                : data.summary.efficacy_dup_count +
-                      data.summary.same_ingr_count +
-                      data.summary.individual_alert_count >
-                    0
+                : nonCriticalCount > 0
                   ? "rounded-2xl border border-amber-300 bg-amber-50/80 p-5"
                   : "rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5"
             }
           >
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-3">
                 {data.summary.has_critical_alert ? (
                   <AlertOctagon className="mt-0.5 h-6 w-6 shrink-0 text-rose-600" />
-                ) : data.summary.efficacy_dup_count +
-                    data.summary.same_ingr_count +
-                    data.summary.individual_alert_count >
-                  0 ? (
+                ) : nonCriticalCount > 0 ? (
                   <AlertTriangle className="mt-0.5 h-6 w-6 shrink-0 text-amber-600" />
                 ) : (
                   <ShieldCheck className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
@@ -288,13 +324,10 @@ export function DurCheckPage() {
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
                     {data.summary.has_critical_alert
-                      ? "중대 DUR 경고(병용금기 또는 임부금기 등)가 감지되었습니다"
-                      : data.summary.efficacy_dup_count +
-                            data.summary.same_ingr_count +
-                            data.summary.individual_alert_count >
-                          0
-                        ? "중복 투여 또는 개별 DUR 주의사항 확인이 필요합니다"
-                        : "선택한 품목 간 등록된 DUR 금기·중복 경고가 없습니다"}
+                      ? "중대 DUR 경고(병용금기 또는 임부·연령금기)가 감지되었습니다"
+                      : nonCriticalCount > 0
+                        ? "중복 투여 · 산제(분쇄) 불가 또는 개별 DUR 주의사항 확인이 필요합니다"
+                        : "선택한 품목 간 등록된 DUR 금기·중복 및 분쇄불가 경고가 없습니다"}
                   </h2>
                   <p className="mt-1 text-xs text-slate-600">
                     총 {data.summary.checked_count}개 품목 점검 완료
@@ -305,29 +338,45 @@ export function DurCheckPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                 <div className="rounded-xl bg-white/90 px-3 py-2 text-center shadow-2xs">
-                  <p className="text-[11px] font-medium text-slate-500">병용금기</p>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    병용금기
+                  </p>
                   <p className="text-lg font-extrabold text-rose-600">
                     {data.summary.combo_alert_count}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white/90 px-3 py-2 text-center shadow-2xs">
-                  <p className="text-[11px] font-medium text-slate-500">효능군 중복</p>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    효능군 중복
+                  </p>
                   <p className="text-lg font-extrabold text-amber-600">
                     {data.summary.efficacy_dup_count}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white/90 px-3 py-2 text-center shadow-2xs">
-                  <p className="text-[11px] font-medium text-slate-500">동일성분</p>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    동일성분
+                  </p>
                   <p className="text-lg font-extrabold text-amber-600">
                     {data.summary.same_ingr_count}
                   </p>
                 </div>
                 <div className="rounded-xl bg-white/90 px-3 py-2 text-center shadow-2xs">
-                  <p className="text-[11px] font-medium text-slate-500">개별 DUR</p>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    개별 DUR
+                  </p>
                   <p className="text-lg font-extrabold text-brand-700">
                     {data.summary.individual_alert_count}
+                  </p>
+                </div>
+                <div className="col-span-2 rounded-xl bg-white/90 px-3 py-2 text-center shadow-2xs sm:col-span-1">
+                  <p className="text-[11px] font-medium text-slate-500">
+                    분쇄 불가
+                  </p>
+                  <p className="text-lg font-extrabold text-rose-600">
+                    {data.summary.crush_prohibit_count}
                   </p>
                 </div>
               </div>
@@ -377,6 +426,12 @@ export function DurCheckPage() {
                     {a.prohibit_content && (
                       <p className="mt-1.5 leading-relaxed text-slate-700">
                         {a.prohibit_content}
+                      </p>
+                    )}
+                    {a.remark && (
+                      <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-md bg-amber-500/10 px-2 py-1 text-[11px] font-semibold text-amber-900">
+                        <span>적용 조건 · 비고:</span>
+                        <span>{a.remark}</span>
                       </p>
                     )}
                   </div>
@@ -457,7 +512,74 @@ export function DurCheckPage() {
             </div>
           )}
 
-          {/* 3. 개별 품목 DUR 주의사항 */}
+          {/* 3. 산제(가루약 분쇄) · 반알 분할 조제 적합성 일괄 점검 */}
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Scissors className="h-4 w-4 text-brand-600" />
+                <h3 className="text-base font-bold text-slate-900">
+                  산제(가루약) · 반알 분할 조제 적합성
+                </h3>
+                {data.summary.crush_prohibit_count > 0 ? (
+                  <Badge variant="rose" emphasis="solid">
+                    분쇄 불가 {data.summary.crush_prohibit_count}품목
+                  </Badge>
+                ) : (
+                  <Badge variant="slate">분쇄금기 감지 없음</Badge>
+                )}
+              </div>
+              <span className="text-[11px] text-slate-400">
+                식약처 DUR 분할주의 · 제형(장용/서방/연질/설하) · 낱알 분할선 기준
+              </span>
+            </div>
+
+            <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-line">
+              {data.drugs.map((d) => (
+                <div
+                  key={d.item_seq}
+                  className="flex flex-col gap-2 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        to={`/drugs/${d.item_seq}`}
+                        className="font-bold text-slate-900 hover:text-brand-700 hover:underline"
+                      >
+                        {d.item_name}
+                      </Link>
+                      {!d.is_active_permit && (
+                        <Badge variant="rose" emphasis="solid">
+                          유통중지
+                        </Badge>
+                      )}
+                      {d.form_name && (
+                        <span className="text-[11px] text-slate-400">
+                          {d.form_name}
+                        </span>
+                      )}
+                      {d.edi_code && (
+                        <span className="font-mono text-[11px] text-slate-400">
+                          EDI {d.edi_code}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="shrink-0">
+                    <DispenseSignalBadges
+                      signal={d.dispense_signal}
+                      mode="matrix"
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <p className="mt-2.5 text-[11px] leading-relaxed text-slate-400">
+              ※ 경관투여(L-tube) 또는 산제 조제 시 장용·서방 여부 외에도 세포독성·최기형성 약물 취급 주의 및 튜브 폐색 여부를 허가사항 원문에서 함께 확인하세요.
+            </p>
+          </Card>
+
+          {/* 4. 개별 품목 DUR 주의사항 */}
           {individualAlerts.length > 0 && (
             <Card>
               <h3 className="text-base font-bold text-slate-900">

@@ -37,6 +37,10 @@ export type DrugAutocompleteItem = Json200<
 >["data"][number];
 
 export type DrugByCodePayload = Json200<"/api/v1/drugs/by-code/{code}", "get">["data"];
+export type DrugResolveCodesRequest = BodyOf<"/api/v1/drugs/resolve-codes", "post">;
+export type DrugResolveCodesPayload = Json200<"/api/v1/drugs/resolve-codes", "post">["data"];
+export type ResolvedCodeDrugItem = NonNullable<DrugResolveCodesPayload["resolved"]>[number];
+export type DrugDispenseSignal = DrugDetail["dispense_signal"];
 
 export type DrugCompareRequest = BodyOf<"/api/v1/drugs/compare", "post">;
 export type DrugComparePayload = Json200<"/api/v1/drugs/compare", "post">["data"];

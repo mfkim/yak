@@ -19,6 +19,7 @@ import type { DrugDetail } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
+import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
 import { formatDate, formatPrice } from "@/lib/format";
@@ -577,9 +578,18 @@ export function DrugDetailHero({
               제형 · 경로 · 보관
             </dt>
             <dd className="mt-0.5 break-words font-semibold text-slate-800">
-              {[detail.form_name, detail.route, detail.storage_method]
-                .filter(Boolean)
-                .join(" · ") || "-"}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span>
+                  {[detail.form_name, detail.route, detail.storage_method]
+                    .filter(Boolean)
+                    .join(" · ") || "-"}
+                </span>
+                <DispenseSignalBadges
+                  signal={detail.dispense_signal}
+                  mode="compact"
+                  hideWhenNonSolid
+                />
+              </div>
             </dd>
           </div>
 

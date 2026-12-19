@@ -21,6 +21,7 @@ from yak.api.schemas.drug import (
     DrugEasyGuideResponse,
     DrugIdentResponse,
     DrugIngredientsResponse,
+    DrugResolveCodesResponse,
     DrugSafetyBrief,
     DrugSearchFacets,
     DrugSearchItem,
@@ -29,6 +30,12 @@ from yak.api.schemas.drug import (
     MainIngrItem,
     MaterialItem,
     ParsedIngredientItem,
+    ResolvedCodeDrugItem,
+)
+from yak.api.services.dispense_logic import (
+    evaluate_dispense_signal,
+    expand_code_candidates,
+    parse_code_tokens,
 )
 from yak.utils import clean_easy_guide_text, normalize_mfds_doc_url
 
@@ -380,6 +387,9 @@ def compare_drugs(
     row_map = drug_repo.get_drugs_for_compare(conn, deduped)
     if not row_map:
         raise DrugNotFoundError(", ".join(deduped))
+    disp_masters, disp_splits = drug_repo.fetch_dispense_inputs(
+        conn, list(row_map.keys())
+    )
 
     items: list[DrugCompareItem] = []
     missing: list[str] = []
@@ -428,6 +438,18 @@ def compare_drugs(
                 has_active_admin_disposition=bool(
                     row.get("has_active_admin_disposition")
                 ),
+                dispense_signal=evaluate_dispense_signal(
+                    item_name=row.get("item_name"),
+                    route=row.get("route"),
+                    form_name=row.get("form_name"),
+                    appearance=row.get("appearance"),
+                    line_front=(disp_masters.get(seq) or {}).get("line_front"),
+                    line_back=(disp_masters.get(seq) or {}).get("line_back"),
+                    has_dur_split=bool(
+                        (disp_masters.get(seq) or {}).get("has_dur_split")
+                    ),
+                    dur_split_rows=disp_splits.get(seq),
+                ),
                 special_flags=_extract_special_flags(row),
                 safety_brief=_extract_safety_brief(row),
             )
@@ -456,6 +478,8 @@ def get_drug_detail(
     if row is None:
         cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
         raise DrugNotFoundError(item_seq)
+    disp_masters, disp_splits = drug_repo.fetch_dispense_inputs(conn, [item_seq])
+    dm = disp_masters.get(item_seq) or {}
 
     model = DrugDetailResponse(
         item_seq=str(row["item_seq"]),
@@ -515,6 +539,16 @@ def get_drug_detail(
         ud_doc_url=normalize_mfds_doc_url(row.get("ud_doc_url")),
         nb_doc_url=normalize_mfds_doc_url(row.get("nb_doc_url")),
         insert_file_url=normalize_mfds_doc_url(row.get("insert_file_url")),
+        dispense_signal=evaluate_dispense_signal(
+            item_name=row.get("item_name"),
+            route=row.get("route"),
+            form_name=row.get("form_name"),
+            appearance=row.get("appearance"),
+            line_front=dm.get("line_front"),
+            line_back=dm.get("line_back"),
+            has_dur_split=bool(dm.get("has_dur_split")),
+            dur_split_rows=disp_splits.get(item_seq),
+        ),
         special_flags=_extract_special_flags(row),
         safety_brief=_extract_safety_brief(row),
         tab_counts=DrugTabCounts(
@@ -641,4 +675,193 @@ def get_drug_ingredients(
         materials=[MaterialItem.model_validate(r) for r in raw["materials"]],
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)
+    return model, False
+
+
+def _format_pack_summary(pkg: dict[str, Any] | None) -> str | None:
+    if not pkg:
+        return None
+    qty = pkg.get("pack_total_qty")
+    unit = (pkg.get("hira_unit") or "").strip()
+    pform = (pkg.get("pack_form") or "").strip()
+    parts: list[str] = []
+    if isinstance(qty, int) and qty > 0:
+        parts.append(f"{qty:,}{unit or '단위'}")
+    if pform:
+        parts.append(pform)
+    return " ".join(parts) if parts else None
+
+
+def resolve_drug_codes(
+    conn: Connection,
+    *,
+    cache: CacheClient,
+    settings: ApiSettings,
+    raw_text: str | None,
+    codes: list[str] | None,
+) -> tuple[DrugResolveCodesResponse, bool]:
+    """다중 보험코드(EDI)·표준바코드(KD)·GS1-128·품목기준코드·구 보험코드를 일괄 해석."""
+    tokens = parse_code_tokens(raw_text, codes)
+    if not tokens:
+        raise InvalidParameterError("조회할 보험코드 또는 바코드를 입력해 주세요.")
+    if len(tokens) > 50:
+        raise InvalidParameterError(
+            "한 번에 최대 50개 코드까지 일괄 스캔·붙여넣기 할 수 있습니다."
+        )
+
+    key = cache.build_key("drug:resolve_codes", {"tokens": tokens})
+    cached_payload = cache.get_json(key)
+    if cached_payload is not None:
+        return DrugResolveCodesResponse.model_validate(cached_payload), True
+
+    token_plans: list[tuple[str, str, list[str], bool]] = []
+    all_cands: list[str] = []
+    for tok in tokens:
+        norm, cands, is_barcode_like = expand_code_candidates(tok)
+        token_plans.append((tok, norm, cands, is_barcode_like))
+        for c in cands:
+            if c and c not in all_cands:
+                all_cands.append(c)
+
+    batch = drug_repo.resolve_codes_batch_raw(conn, candidates=all_cands)
+    pkg_by_barcode: dict[str, dict[str, Any]] = batch["pkg_by_barcode"]
+    pkg_by_edi: dict[str, list[dict[str, Any]]] = batch["pkg_by_edi"]
+    master_by_edi: dict[str, str] = batch["master_by_edi"]
+    master_by_seq: dict[str, str] = batch["master_by_seq"]
+    legacy_to_edi: dict[str, str] = batch["legacy_to_edi"]
+    drugs_by_seq: dict[str, dict[str, Any]] = batch["drugs_by_seq"]
+
+    _, split_map = drug_repo.fetch_dispense_inputs(conn, list(drugs_by_seq.keys()))
+
+    def _pick_best_seq_from_pkgs(pkgs: list[dict[str, Any]]) -> str | None:
+        best_seq: str | None = None
+        best_key: tuple[int, float, str] = (-1, -1.0, "")
+        for p in pkgs:
+            seq = str(p["item_seq"])
+            d = drugs_by_seq.get(seq)
+            if not d:
+                continue
+            cand_key = (
+                1 if d.get("is_active_permit") else 0,
+                float(d.get("rank_score") or 0.0),
+                seq,
+            )
+            if cand_key > best_key:
+                best_key = cand_key
+                best_seq = seq
+        return best_seq
+
+    resolved_items: list[ResolvedCodeDrugItem] = []
+    unresolved_tokens: list[str] = []
+    seen_seqs: set[str] = set()
+    duplicate_skipped = 0
+
+    for raw_tok, norm_code, cands, _is_barcode in token_plans:
+        matched_seq: str | None = None
+        matched_by: str | None = None
+        matched_code = norm_code
+        legacy_from: str | None = None
+        pack_summary: str | None = None
+
+        # 1순위: 13자리 표준바코드 (GS1 추출 후보 포함)
+        for c in cands:
+            pkg = pkg_by_barcode.get(c)
+            if pkg and str(pkg["item_seq"]) in drugs_by_seq:
+                matched_seq = str(pkg["item_seq"])
+                matched_by = "barcode"
+                matched_code = c
+                pack_summary = _format_pack_summary(pkg)
+                break
+
+        # 2순위: 현행 보험코드 (EDI)
+        if matched_seq is None:
+            for c in cands:
+                if c in master_by_edi and master_by_edi[c] in drugs_by_seq:
+                    matched_seq = master_by_edi[c]
+                    matched_by = "edi"
+                    matched_code = c
+                    break
+                if c in pkg_by_edi:
+                    best = _pick_best_seq_from_pkgs(pkg_by_edi[c])
+                    if best:
+                        matched_seq = best
+                        matched_by = "edi"
+                        matched_code = c
+                        break
+
+        # 3순위: 9자리 품목기준코드 (item_seq)
+        if matched_seq is None:
+            for c in cands:
+                if c in master_by_seq and master_by_seq[c] in drugs_by_seq:
+                    matched_seq = master_by_seq[c]
+                    matched_by = "item_seq"
+                    matched_code = c
+                    break
+
+        # 4순위: 구 보험코드 전환 (prev_edi_code -> 현행 EDI)
+        if matched_seq is None:
+            for c in cands:
+                new_edi = legacy_to_edi.get(c)
+                if new_edi and new_edi in master_by_edi:
+                    cand_seq = master_by_edi[new_edi]
+                    if cand_seq in drugs_by_seq:
+                        matched_seq = cand_seq
+                        matched_by = "legacy_edi"
+                        matched_code = new_edi
+                        legacy_from = c
+                        break
+
+        if matched_seq is None or matched_by is None:
+            unresolved_tokens.append(raw_tok)
+            continue
+
+        if matched_seq in seen_seqs:
+            duplicate_skipped += 1
+            continue
+        seen_seqs.add(matched_seq)
+
+        d = drugs_by_seq[matched_seq]
+        signal = evaluate_dispense_signal(
+            item_name=d.get("item_name"),
+            route=d.get("route"),
+            form_name=d.get("form_name"),
+            appearance=d.get("appearance"),
+            line_front=d.get("line_front"),
+            line_back=d.get("line_back"),
+            has_dur_split=bool(d.get("has_dur_split")),
+            dur_split_rows=split_map.get(matched_seq),
+        )
+        resolved_items.append(
+            ResolvedCodeDrugItem(
+                input_token=raw_tok,
+                normalized_code=matched_code,
+                matched_by=matched_by,  # type: ignore[arg-type]
+                legacy_from_edi=legacy_from,
+                matched_pack_summary=pack_summary,
+                item_seq=matched_seq,
+                item_name=str(d["item_name"]),
+                entp_name=d.get("entp_name"),
+                etc_otc_name=d.get("etc_otc_name"),
+                is_active_permit=bool(d.get("is_active_permit")),
+                cancel_status=d.get("cancel_status"),
+                edi_code=d.get("edi_code"),
+                pay_type_label=_pay_type_label(d.get("pay_type")),
+                max_price=d.get("max_price"),
+                item_image=d.get("item_image"),
+                route=d.get("route"),
+                form_name=d.get("form_name"),
+                dispense_signal=signal,
+            )
+        )
+
+    inactive_cnt = sum(1 for item in resolved_items if not item.is_active_permit)
+    model = DrugResolveCodesResponse(
+        total_input_tokens=len(tokens),
+        resolved_unique_count=len(resolved_items),
+        duplicate_skipped_count=duplicate_skipped,
+        inactive_permit_count=inactive_cnt,
+        resolved=resolved_items,
+        unresolved=unresolved_tokens,
+    )
+    cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_code)
     return model, False

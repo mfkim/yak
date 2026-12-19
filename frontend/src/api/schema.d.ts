@@ -112,6 +112,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drugs/resolve-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 처방전 다중 코드(EDI·표준바코드·GS1-128·품목코드) 일괄 해석 */
+        post: operations["resolve_drug_codes_api_v1_drugs_resolve_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/drugs/compare": {
         parameters: {
             query?: never;
@@ -719,6 +736,11 @@ export interface components {
             data: components["schemas"]["DrugRecallsResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[DrugResolveCodesResponse] */
+        ApiResponse_DrugResolveCodesResponse_: {
+            data: components["schemas"]["DrugResolveCodesResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugRevaluationsResponse] */
         ApiResponse_DrugRevaluationsResponse_: {
             data: components["schemas"]["DrugRevaluationsResponse"];
@@ -1249,6 +1271,7 @@ export interface components {
              * @default false
              */
             has_active_admin_disposition: boolean;
+            dispense_signal: components["schemas"]["DrugDispenseSignal"];
             special_flags: components["schemas"]["DrugSpecialFlags"];
             safety_brief: components["schemas"]["DrugSafetyBrief"];
         };
@@ -1392,6 +1415,7 @@ export interface components {
             nb_doc_url?: string | null;
             /** Insert File Url */
             insert_file_url?: string | null;
+            dispense_signal: components["schemas"]["DrugDispenseSignal"];
             special_flags: components["schemas"]["DrugSpecialFlags"];
             safety_brief: components["schemas"]["DrugSafetyBrief"];
             tab_counts: components["schemas"]["DrugTabCounts"];
@@ -1452,6 +1476,55 @@ export interface components {
             total_with_subcodes: number;
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
+        };
+        /** DrugDispenseSignal */
+        DrugDispenseSignal: {
+            /**
+             * Is Oral Solid
+             * @description 경구 고형제(정제·캡슐 등 분할·분쇄 검토 대상) 여부
+             * @default false
+             */
+            is_oral_solid: boolean;
+            /**
+             * Has Score Line
+             * @description 낱알 물리적 분할선 유무
+             * @default false
+             */
+            has_score_line: boolean;
+            /**
+             * Score Line Label
+             * @description 분할선 요약 (예: '분할선 (-)', '분할선 (+)', '분할선 없음')
+             */
+            score_line_label?: string | null;
+            /**
+             * Split Status
+             * @description 반알 분할 판정: prohibit=분할불가, caution=반알만 가능/주의, scored=분할선 있음, unscored=분할선 없음, na=비대상 제형
+             * @default na
+             * @enum {string}
+             */
+            split_status: "prohibit" | "caution" | "scored" | "unscored" | "na";
+            /**
+             * Split Label
+             * @description 반알 분할 표시 라벨
+             */
+            split_label: string;
+            /**
+             * Crush Status
+             * @description 산제(가루약 분쇄) 판정: prohibit=분쇄불가, caution=분쇄·개봉주의, already_powder_liquid=원제형 산제·액제, none_flagged=분쇄금기 신호 없음, na=비경구
+             * @default na
+             * @enum {string}
+             */
+            crush_status: "prohibit" | "caution" | "already_powder_liquid" | "none_flagged" | "na";
+            /**
+             * Crush Label
+             * @description 산제(분쇄) 표시 라벨
+             */
+            crush_label: string;
+            /**
+             * Reasons
+             * @description 임상 판정 근거 요약
+             */
+            reasons: string[];
         };
         /** DrugDurComboDrugItem */
         DrugDurComboDrugItem: {
@@ -1980,6 +2053,40 @@ export interface components {
             total: number;
             /** Items */
             items: components["schemas"]["DrugRecallItem"][];
+        };
+        /** DrugResolveCodesRequest */
+        DrugResolveCodesRequest: {
+            /**
+             * Raw Text
+             * @description 여러 줄·공백·쉼표로 구분된 보험코드(EDI)·표준바코드(KD)·GS1-128·품목기준코드
+             */
+            raw_text?: string | null;
+            /**
+             * Codes
+             * @description 개별 코드 토큰 배열 (raw_text와 병행 또는 단독 전달 가능)
+             */
+            codes?: string[];
+        };
+        /** DrugResolveCodesResponse */
+        DrugResolveCodesResponse: {
+            /** Total Input Tokens */
+            total_input_tokens: number;
+            /** Resolved Unique Count */
+            resolved_unique_count: number;
+            /**
+             * Duplicate Skipped Count
+             * @default 0
+             */
+            duplicate_skipped_count: number;
+            /**
+             * Inactive Permit Count
+             * @default 0
+             */
+            inactive_permit_count: number;
+            /** Resolved */
+            resolved: components["schemas"]["ResolvedCodeDrugItem"][];
+            /** Unresolved */
+            unresolved: string[];
         };
         /** DrugRevaluationItem */
         DrugRevaluationItem: {
@@ -2626,12 +2733,21 @@ export interface components {
             etc_otc_name?: string | null;
             /** Is Active Permit */
             is_active_permit: boolean;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+            /** Item Image */
+            item_image?: string | null;
             /** Ingr Code */
             ingr_code?: string | null;
             /** Ingr Base Code */
             ingr_base_code?: string | null;
             /** Main Ingr Kor */
             main_ingr_kor?: string | null;
+            dispense_signal: components["schemas"]["DrugDispenseSignal"];
         };
         /** DurCheckEfficacyDupAlert */
         DurCheckEfficacyDupAlert: {
@@ -2716,6 +2832,18 @@ export interface components {
             same_ingr_count: number;
             /** Individual Alert Count */
             individual_alert_count: number;
+            /**
+             * Crush Prohibit Count
+             * @description 산제(가루약) 분쇄 불가 품목 수
+             * @default 0
+             */
+            crush_prohibit_count: number;
+            /**
+             * Split Caution Count
+             * @description 반알 분할 불가·주의 품목 수
+             * @default 0
+             */
+            split_caution_count: number;
             /**
              * Has Critical Alert
              * @description 병용금기 또는 임부금기 등 중대 경고 존재 여부
@@ -3038,6 +3166,59 @@ export interface components {
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ResolvedCodeDrugItem */
+        ResolvedCodeDrugItem: {
+            /**
+             * Input Token
+             * @description 입력·스캔한 원본 코드 토큰
+             */
+            input_token: string;
+            /**
+             * Normalized Code
+             * @description 정규화된 매칭 코드
+             */
+            normalized_code: string;
+            /**
+             * Matched By
+             * @enum {string}
+             */
+            matched_by: "barcode" | "edi" | "item_seq" | "legacy_edi";
+            /**
+             * Legacy From Edi
+             * @description 구 보험코드 전환 매칭 시 입력된 구 코드
+             */
+            legacy_from_edi?: string | null;
+            /**
+             * Matched Pack Summary
+             * @description 바코드 매칭 포장 단위 요약 (예: '30정 PTP')
+             */
+            matched_pack_summary?: string | null;
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Cancel Status */
+            cancel_status?: string | null;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+            dispense_signal: components["schemas"]["DrugDispenseSignal"];
+        };
         /** ResponseMeta */
         ResponseMeta: {
             /**
@@ -3308,6 +3489,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_DrugByCodeResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resolve_drug_codes_api_v1_drugs_resolve_codes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrugResolveCodesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugResolveCodesResponse_"];
                 };
             };
             /** @description Validation Error */
