@@ -147,3 +147,25 @@ def test_resolve_codes_and_dur_dispense_signals_integration(
     )
     assert r_cmp.status_code == 200
     assert all("dispense_signal" in i for i in r_cmp.json()["data"]["items"])
+
+
+def test_autocomplete_code_lookup_and_real_split_cases(client: TestClient) -> None:
+    # 1) 위쪽 자동완성 검색창에 보험코드(641100270) 입력 시에도 즉시 매칭
+    r_ac = client.get("/api/v1/drugs/autocomplete", params={"q": "641100270"})
+    assert r_ac.status_code == 200
+    ac_items = r_ac.json()["data"]
+    assert any(i["item_seq"] == "200108429" for i in ac_items)
+
+    # 2) 실DB '반알만 가능 · 분쇄금기' 지속정(199500442 임듈지속정) 판정 검증
+    r_imdur = client.get("/api/v1/drugs/199500442")
+    if r_imdur.status_code == 200:
+        sig = r_imdur.json()["data"]["dispense_signal"]
+        assert sig["split_status"] == "caution"
+        assert sig["crush_status"] == "prohibit"
+
+    # 3) 실DB 십자(+) 분할선 품목(202103852 명도파정) 판정 검증
+    r_plus = client.get("/api/v1/drugs/202103852")
+    if r_plus.status_code == 200:
+        sig_p = r_plus.json()["data"]["dispense_signal"]
+        assert sig_p["split_status"] == "scored"
+        assert sig_p["score_line_label"] == "분할선 (+)"

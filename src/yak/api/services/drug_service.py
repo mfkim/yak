@@ -301,7 +301,20 @@ def autocomplete_drugs(
     if cached_payload is not None:
         return [DrugAutocompleteItem.model_validate(x) for x in cached_payload], True
 
-    rows = drug_repo.autocomplete_drugs(conn, q=q, limit=limit, active_only=active_only)
+    q_clean = q.strip()
+    _, raw_cands, _ = expand_code_candidates(q_clean)
+    code_cands = [
+        c
+        for c in raw_cands
+        if len(c) >= 5 and c.isascii() and any(ch.isdigit() for ch in c)
+    ]
+    rows = drug_repo.autocomplete_drugs(
+        conn,
+        q=q_clean,
+        limit=limit,
+        active_only=active_only,
+        code_candidates=code_cands,
+    )
     items = [
         DrugAutocompleteItem(
             item_seq=str(r["item_seq"]),

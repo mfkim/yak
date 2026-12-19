@@ -23,10 +23,12 @@ interface TrayState {
   durItems: TrayDrugItem[];
   toggleCompare: (drug: TrayDrugItem) => "added" | "removed" | "limit";
   addManyCompare: (drugs: TrayDrugItem[]) => BatchAddResult;
+  replaceCompare: (drugs: TrayDrugItem[]) => void;
   removeCompare: (itemSeq: string) => void;
   clearCompare: () => void;
   toggleDur: (drug: TrayDrugItem) => "added" | "removed" | "limit";
   addManyDur: (drugs: TrayDrugItem[]) => BatchAddResult;
+  replaceDur: (drugs: TrayDrugItem[]) => void;
   removeDur: (itemSeq: string) => void;
   clearDur: () => void;
   clearAll: () => void;
@@ -94,6 +96,11 @@ export const useTrayStore = create<TrayState>()(
         return result;
       },
 
+      replaceCompare: (drugs) => {
+        const { next } = mergeBatchItems([], drugs, MAX_COMPARE_ITEMS);
+        set({ compareItems: next });
+      },
+
       removeCompare: (itemSeq) =>
         set((state) => ({
           compareItems: state.compareItems.filter((i) => i.item_seq !== itemSeq),
@@ -124,6 +131,11 @@ export const useTrayStore = create<TrayState>()(
           set({ durItems: next });
         }
         return result;
+      },
+
+      replaceDur: (drugs) => {
+        const { next } = mergeBatchItems([], drugs, MAX_DUR_ITEMS);
+        set({ durItems: next });
       },
 
       removeDur: (itemSeq) =>

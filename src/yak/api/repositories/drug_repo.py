@@ -440,10 +440,58 @@ def autocomplete_drugs(
     q: str,
     limit: int,
     active_only: bool,
+    code_candidates: list[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """검색창 자동완성 (접두사 일치 · 정상 허가 · 괄호 앞 핵심 제품명 길이 · 공정 랭킹 우선)."""
+    """검색창 자동완성 (제품·성분·업체명 + EDI/표준바코드/품목코드 즉시 매칭)."""
     q_clean = q.strip()
     escaped = _escape_like(q_clean)
+    cands = [c for c in (code_candidates or []) if c]
+
+    pkg_seqs: list[str] = []
+    if cands:
+        pkg_seqs = [
+            str(r[0])
+            for r in conn.execute(
+                text(
+                    """
+                    SELECT DISTINCT item_seq
+                    FROM gold.v_drug_code_packages
+                    WHERE kd_barcode = ANY(:cands)
+                       OR rep_kd_barcode = ANY(:cands)
+                       OR edi_code = ANY(:cands)
+                    LIMIT 25
+                    """
+                ),
+                {"cands": cands},
+            ).all()
+            if r[0] is not None
+        ]
+
+    params: dict[str, Any] = {
+        "q_prefix": f"{escaped}%",
+        "q_like": f"%{escaped}%",
+        "limit": limit,
+    }
+    extra_or = ""
+    code_rank_when = ""
+    if q_clean.isascii() and any(ch.isdigit() for ch in q_clean):
+        extra_or += (
+            " OR m.edi_code ILIKE :q_prefix ESCAPE '\\'"
+            " OR m.item_seq ILIKE :q_prefix ESCAPE '\\'"
+        )
+    if cands:
+        params["cands"] = cands
+        extra_or += " OR m.item_seq = ANY(:cands) OR UPPER(COALESCE(m.edi_code, '')) = ANY(:cands)"
+        code_rank_when = (
+            "WHEN m.item_seq = ANY(:cands) "
+            "  OR UPPER(COALESCE(m.edi_code, '')) = ANY(:cands)"
+        )
+        if pkg_seqs:
+            params["pkg_seqs"] = pkg_seqs
+            extra_or += " OR m.item_seq = ANY(:pkg_seqs)"
+            code_rank_when += " OR m.item_seq = ANY(:pkg_seqs)"
+        code_rank_when += " THEN -1 "
+
     active_clause = "AND m.is_active_permit " if active_only else ""
     sql = (
         "SELECT m.item_seq, m.item_name, m.entp_name, m.etc_otc_name, "
@@ -454,9 +502,13 @@ def autocomplete_drugs(
         "    OR m.main_ingr_kor ILIKE :q_like ESCAPE '\\' "
         "    OR m.main_ingr_eng ILIKE :q_like ESCAPE '\\' "
         "    OR m.entp_name ILIKE :q_prefix ESCAPE '\\'"
-        ") " + active_clause + "ORDER BY "
+        + extra_or
+        + ") "
+        + active_clause
+        + "ORDER BY "
         "    CASE "
-        "        WHEN m.item_name ILIKE :q_prefix ESCAPE '\\' THEN 0 "
+        + code_rank_when
+        + "        WHEN m.item_name ILIKE :q_prefix ESCAPE '\\' THEN 0 "
         "        WHEN m.item_name ILIKE :q_like ESCAPE '\\' THEN 1 "
         "        WHEN m.main_ingr_kor ILIKE :q_prefix ESCAPE '\\' "
         "          OR m.main_ingr_eng ILIKE :q_prefix ESCAPE '\\' THEN 2 "
@@ -470,14 +522,7 @@ def autocomplete_drugs(
         "    m.item_name ASC "
         "LIMIT :limit"
     )
-    rows = (
-        conn.execute(
-            text(sql),
-            {"q_prefix": f"{escaped}%", "q_like": f"%{escaped}%", "limit": limit},
-        )
-        .mappings()
-        .all()
-    )
+    rows = conn.execute(text(sql), params).mappings().all()
     return [dict(r) for r in rows]
 
 

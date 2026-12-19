@@ -34,6 +34,10 @@ interface ScanFeedback {
   errorMessage?: string;
 }
 
+// 빈 스캔창에 단일 완결 코드(9자리 EDI/품목코드, 13~14자리 바코드, 구 EDI, GS1-128) 붙여넣기 시 즉시 담기
+const SINGLE_COMPLETE_CODE_RE =
+  /^(?:\(01\)\s*\d{14}\S*|(?:\][A-Za-z0-9]{2})?01\d{14}\S*|\d{9}|\d{13,14}|[A-Za-z]\d{7,9})$/;
+
 function toTrayDrug(item: ResolvedCodeDrugItem): TrayDrugItem {
   return {
     item_seq: item.item_seq,
@@ -61,7 +65,7 @@ export function BatchCodeScannerBar({
 
   async function submitCodes(rawInput: string, keepScannerFocus: boolean) {
     const trimmed = rawInput.trim();
-    if (!trimmed || loading) {
+    if (!trimmed || loading || isFull) {
       return;
     }
 
@@ -170,7 +174,7 @@ export function BatchCodeScannerBar({
             ref={textareaRef}
             rows={3}
             value={textValue}
-            disabled={loading}
+            disabled={loading || isFull}
             onChange={(e) => setTextValue(e.target.value)}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
@@ -179,9 +183,11 @@ export function BatchCodeScannerBar({
               }
             }}
             placeholder={
-              "처방전·청구프로그램·EMR의 보험코드(EDI)나 바코드를 여러 줄로 붙여넣으세요.\n예: 641100270  648204690  8806411002705"
+              isFull
+                ? `최대 ${maxItems}개 한도에 도달했습니다. 기존 품목을 비운 뒤 입력해 주세요.`
+                : "처방전·청구프로그램·EMR의 보험코드(EDI)나 바코드를 여러 줄로 붙여넣으세요.\n예: 641100270  648204690  8806411002705"
             }
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 font-mono text-xs leading-relaxed text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100 disabled:cursor-not-allowed disabled:bg-slate-100/70 disabled:opacity-65"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] text-slate-400">
@@ -238,8 +244,12 @@ export function BatchCodeScannerBar({
                 }
               }}
               onPaste={(e) => {
-                const clip = e.clipboardData.getData("text");
-                if (clip && /[\r\n\t,;]|\s+\S+/.test(clip.trim())) {
+                const clip = e.clipboardData.getData("text").trim();
+                if (!clip) return;
+                const isMultiToken = /[\r\n\t,;]|\s+\S+/.test(clip);
+                const isSingleComplete =
+                  !textValue.trim() && SINGLE_COMPLETE_CODE_RE.test(clip);
+                if (isMultiToken || isSingleComplete) {
                   e.preventDefault();
                   setTextValue(clip.replace(/[\r\n\t]+/g, " ").trim());
                   void submitCodes(clip, true);
@@ -248,10 +258,10 @@ export function BatchCodeScannerBar({
               placeholder={
                 isFull
                   ? `최대 ${maxItems}개 한도에 도달했습니다`
-                  : "바코드 스캐너 스캔 또는 보험코드 여러 개 붙여넣기 (Enter)"
+                  : "바코드 스캐너 스캔 또는 보험코드 붙여넣기 (단일·다중 붙여넣기 즉시 담김)"
               }
               aria-label="바코드 스캔 또는 보험코드 일괄 입력"
-              className="min-w-0 flex-1 bg-transparent font-mono text-xs text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent font-mono text-xs text-slate-900 placeholder:font-sans placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed"
             />
             {textValue && (
               <button
@@ -315,7 +325,8 @@ export function BatchCodeScannerBar({
                       to={`/dur?items=${encodeURIComponent(feedback.allResolvedSeqs.slice(0, 20).join(","))}`}
                       className="font-bold text-brand-600 hover:underline"
                     >
-                      전체 처방 다제 DUR 점검으로 열기 →
+                      전체 처방 다제 DUR 점검으로 열기 (
+                      {Math.min(feedback.allResolvedSeqs.length, 20)}품목) →
                     </Link>
                   )}
               </div>

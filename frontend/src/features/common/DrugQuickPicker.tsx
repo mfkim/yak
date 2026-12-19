@@ -21,7 +21,7 @@ export function DrugQuickPicker({
   selectedSeqs,
   maxItems,
   onAdd,
-  placeholder = "추가할 약품명 또는 성분명을 입력하세요 (2자 이상)",
+  placeholder = "추가할 약품명, 성분명 또는 보험코드·바코드를 입력하세요",
 }: DrugQuickPickerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
