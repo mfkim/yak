@@ -303,6 +303,7 @@ def get_drug_alternatives(
     q: str | None = None,
     safe_subst_only: bool = False,
     exclude_additive_codes: list[str] | None = None,
+    cmo_item_seqs: list[str] | None = None,
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
@@ -328,10 +329,16 @@ def get_drug_alternatives(
             "AND NOT (COALESCE(alt_caution_additive_codes, '{}'::TEXT[]) && CAST(:excl_codes AS TEXT[])))"
         )
 
+    cmo_filter_sql = "TRUE"
+    if cmo_item_seqs is not None:
+        base_params["cmo_seqs"] = cmo_item_seqs if cmo_item_seqs else ["__NONE__"]
+        cmo_filter_sql = "(alt_item_seq = ANY(:cmo_seqs))"
+
+    sub_filter_sql = f"({additive_filter_sql} AND {cmo_filter_sql})"
     active_filter_sql = (
-        f"({_SAFE_SUBST_SQL} AND {additive_filter_sql})"
+        f"({_SAFE_SUBST_SQL} AND {sub_filter_sql})"
         if safe_subst_only
-        else additive_filter_sql
+        else sub_filter_sql
     )
 
     search_where = "WHERE " + " AND ".join(search_clauses)
@@ -343,11 +350,11 @@ def get_drug_alternatives(
                        COUNT(*) FILTER (WHERE alt_type = 'SAME_INGR_BASE' AND {active_filter_sql}) AS base_cnt,
                        COUNT(*) FILTER (WHERE alt_type = 'SAME_INGR_ATC7' AND {active_filter_sql}) AS atc7_cnt,
                        COUNT(*) FILTER (WHERE alt_type = 'SAME_EFFICACY_ATC4' AND {active_filter_sql}) AS atc4_cnt,
-                       COUNT(*) FILTER (WHERE {_SAFE_SUBST_SQL} AND {additive_filter_sql}) AS safe_subst_cnt,
+                       COUNT(*) FILTER (WHERE {_SAFE_SUBST_SQL} AND {sub_filter_sql}) AS safe_subst_cnt,
                        COUNT(*) FILTER (
                            WHERE {_SAFE_SUBST_SQL}
                              AND COALESCE(alt_is_same_bundle, FALSE)
-                             AND {additive_filter_sql}
+                             AND {sub_filter_sql}
                        ) AS twin_safe_cnt,
                        COUNT(*) FILTER (
                            WHERE alt_type IN ('SAME_INGR_EXACT', 'SAME_INGR_BASE')
@@ -397,6 +404,8 @@ def get_drug_alternatives(
         clauses.append(_SAFE_SUBST_SQL)
     if excl_codes:
         clauses.append(additive_filter_sql)
+    if cmo_item_seqs is not None:
+        clauses.append(cmo_filter_sql)
 
     params: dict[str, Any] = {
         **base_params,

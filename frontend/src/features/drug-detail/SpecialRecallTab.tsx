@@ -22,6 +22,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
 import { formatDate, formatPrice } from "@/lib/format";
+import { ExclusivityTimelineBox } from "@/features/drug-detail/ExclusivityTimelineBox";
 import { parseSubstPossibleType } from "@/lib/hira";
 
 interface SpecialRecallTabProps {
@@ -78,6 +79,26 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
     queryFn: async () =>
       unwrapApi(
         await apiClient.GET("/api/v1/drugs/{item_seq}/patents", {
+          params: { path: { item_seq: itemSeq } },
+        }),
+      ).data,
+  });
+
+  const hasExclusivitySignal =
+    detail.tab_counts.patent_count > 0 ||
+    Boolean(
+      f.reexam_target ||
+        f.reexam_period ||
+        f.data_protect_start_date ||
+        f.data_protect_end_date,
+    );
+
+  const exclusivityQuery = useQuery({
+    queryKey: queryKeys.drugs.exclusivity?.(itemSeq) ?? (["drugs", "detail", itemSeq, "exclusivity"] as const),
+    enabled: hasExclusivitySignal,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}/exclusivity", {
           params: { path: { item_seq: itemSeq } },
         }),
       ).data,
@@ -268,7 +289,8 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
     !revalsQuery.isPending &&
     !revalsQuery.isError &&
     patentItems.length === 0 &&
-    revalItems.length === 0;
+    revalItems.length === 0 &&
+    !hasExclusivitySignal;
 
   return (
     <div className="space-y-5">
@@ -666,6 +688,9 @@ export function SpecialRecallTab({ detail }: SpecialRecallTabProps) {
         </div>
 
         <div className="mt-4">
+          {exclusivityQuery.data?.has_any_exclusivity && (
+            <ExclusivityTimelineBox exclusivity={exclusivityQuery.data} />
+          )}
           {bothIpEmpty ? (
             <p className="rounded-xl bg-slate-50/80 px-4 py-3 text-xs text-slate-500">
               등록된 의약품 등재특허 및 재평가 이력이 없습니다.

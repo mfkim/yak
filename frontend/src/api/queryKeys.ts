@@ -35,6 +35,10 @@ export const queryKeys = {
     alternatives: (itemSeq: string, params: DrugAlternativesQuery) =>
       ["drugs", "detail", itemSeq, "alternatives", params] as const,
     bundles: (itemSeq: string) => ["drugs", "detail", itemSeq, "bundles"] as const,
+    marketSpectrum: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "market-spectrum"] as const,
+    exclusivity: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "exclusivity"] as const,
     patents: (itemSeq: string) => ["drugs", "detail", itemSeq, "patents"] as const,
     revaluations: (itemSeq: string) =>
       ["drugs", "detail", itemSeq, "revaluations"] as const,

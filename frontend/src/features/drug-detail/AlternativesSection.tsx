@@ -19,6 +19,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
+import { MarketSpectrumCard } from "@/features/drug-detail/MarketSpectrumCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
@@ -52,6 +53,7 @@ const ADDITIVE_FILTER_OPTIONS = [
 
 interface AlternativesSectionProps {
   itemSeq: string;
+  ingrCode?: string | null;
   bundleCount?: number;
   sourcePayTypeLabel?: string;
   sourceMaxPrice?: number | null;
@@ -61,6 +63,7 @@ interface AlternativesSectionProps {
 
 export function AlternativesSection({
   itemSeq,
+  ingrCode,
   bundleCount = 0,
   sourcePayTypeLabel,
   sourceMaxPrice,
@@ -72,6 +75,7 @@ export function AlternativesSection({
   const [filterQ, setFilterQ] = useState("");
   const [safeSubstOnly, setSafeSubstOnly] = useState(false);
   const [excludedAdditives, setExcludedAdditives] = useState<string[]>([]);
+  const [selectedCmoKey, setSelectedCmoKey] = useState<string | null>(null);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -135,6 +139,7 @@ export function AlternativesSection({
     q: debouncedQ || undefined,
     safe_subst_only: safeSubstOnly || undefined,
     exclude_additives: excludeCsv,
+    cmo_key: selectedCmoKey ?? undefined,
     page,
     size: 10,
   };
@@ -149,6 +154,17 @@ export function AlternativesSection({
           params: { path: { item_seq: itemSeq }, query: params },
         }),
       ),
+  });
+
+  const spectrumQuery = useQuery({
+    queryKey: queryKeys.drugs.marketSpectrum?.(itemSeq) ?? (["drugs", "detail", itemSeq, "market-spectrum"] as const),
+    enabled: Boolean(ingrCode),
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}/market-spectrum", {
+          params: { path: { item_seq: itemSeq } },
+        }),
+      ).data,
   });
 
   const bundleQuery = useQuery({
@@ -186,7 +202,13 @@ export function AlternativesSection({
     setPage(1);
   }
 
-  const hasSmartFilter = safeSubstOnly || excludedAdditives.length > 0;
+  const spectrum = spectrumQuery.data;
+  const showSpectrum = Boolean(spectrum?.has_peer_market);
+  const selectedCmoLabel =
+    spectrum?.cmo_clusters.find((c) => c.cmo_key === selectedCmoKey)
+      ?.cmo_label ?? null;
+  const hasSmartFilter =
+    safeSubstOnly || excludedAdditives.length > 0 || Boolean(selectedCmoKey);
 
   return (
     <section id="drug-alternatives-section" className="mt-10 scroll-mt-32">
@@ -231,7 +253,7 @@ export function AlternativesSection({
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
             >
               <option value="default">
-                추천순 (쌍둥이약·대조약·생동 우선)
+                추천순 (동일제조·대조약·생동 우선)
               </option>
               <option value="price_asc">약가 낮은순</option>
               <option value="price_desc">약가 높은순</option>
@@ -242,14 +264,28 @@ export function AlternativesSection({
         </div>
       </div>
 
-      {/* 쌍둥이약(동일 제조소 위수탁) 브리프 콜아웃 (묶음 품목이 존재할 때만 깔끔하게 노출) */}
-      {twinBrief && twinBrief.peer_total_count > 0 && (
+      {/* ⑤ 동일성분·함량 약가 스펙트럼 & CMO 클러스터 맵 (경쟁 시장이 있을 때만 노출, 중복 배너 방지) */}
+      {showSpectrum && spectrum ? (
+        <MarketSpectrumCard
+          spectrum={spectrum}
+          selectedCmoKey={selectedCmoKey}
+          onSelectCmoKey={(nextKey) => {
+            if (nextKey && tab === "bundle") {
+              setTab("same_ingredient");
+            }
+            setSelectedCmoKey(nextKey);
+            setPage(1);
+          }}
+        />
+      ) : (
+        twinBrief &&
+        twinBrief.peer_total_count > 0 && (
         <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-brand-200/80 bg-brand-50/55 px-4 py-3 text-xs text-slate-800 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-2">
             <Factory className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
             <p className="leading-relaxed">
               <strong className="font-bold text-brand-900">
-                동일 제조소 쌍둥이약 {formatNumber(twinBrief.peer_total_count)}종
+                동일제조 {formatNumber(twinBrief.peer_total_count)}품목
               </strong>
               {twinBrief.manuf_name ? ` (${twinBrief.manuf_name} 생산)` : ""}
               {twinBrief.safe_peer_count > 0
@@ -289,6 +325,7 @@ export function AlternativesSection({
             위수탁 묶음 보기 →
           </button>
         </div>
+        )
       )}
 
       {/* 탭 바 */}
@@ -419,6 +456,7 @@ export function AlternativesSection({
                 onClick={() => {
                   setSafeSubstOnly(false);
                   setExcludedAdditives([]);
+                  setSelectedCmoKey(null);
                   setPage(1);
                 }}
                 className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
@@ -431,8 +469,9 @@ export function AlternativesSection({
 
           {hasSmartFilter && (
             <p className="mt-2 border-t border-slate-200/70 pt-2 text-[11px] leading-relaxed text-slate-500">
+              {selectedCmoLabel && `실제 제조소 '${selectedCmoLabel}' 생산 품목만 필터링 중입니다. `}
               {safeSubstOnly &&
-                "동일성분·함량 정상 급여 품목 중 생동·대조·위수탁 기준을 충족하고 활성 회수 및 최근 1년 식약처 공급부족 보고가 없는 품목만 표시합니다 (동일 제조소 쌍둥이약 최상단 정렬). "}
+                "동일성분·함량 정상 급여 품목 중 생동·대조·위수탁 기준을 충족하고 활성 회수 및 최근 1년 식약처 공급부족 보고가 없는 품목만 표시합니다 (동일제조 품목 우선 정렬). "}
               {excludedAdditives.length > 0 &&
                 `식약처 허가원문 첨가제 기재 범위 기준이며, 원문 첨가제 미등재 품목${
                   counts && counts.unlisted_additive_excluded > 0
@@ -662,6 +701,9 @@ export function AlternativesSection({
                       <p className="mt-0.5 truncate text-xs text-slate-500">
                         {alt.alt_hira_ingr_summary ?? alt.alt_atc_code ?? "-"}
                         {alt.alt_edi_code ? ` · EDI ${alt.alt_edi_code}` : ""}
+                        {alt.alt_cmo_label
+                          ? ` · 제조원 ${alt.alt_cmo_label}`
+                          : ""}
                         {alt.alt_subst_possible_label
                           ? ` · 대체 ${alt.alt_subst_possible_label}`
                           : ""}
@@ -673,7 +715,7 @@ export function AlternativesSection({
                         </Badge>
                         {alt.alt_is_same_bundle && (
                           <Badge variant="blue" emphasis="solid">
-                            동일제조 쌍둥이약
+                            동일제조
                           </Badge>
                         )}
                         {alt.alt_has_active_recall && (

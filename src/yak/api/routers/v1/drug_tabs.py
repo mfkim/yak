@@ -22,6 +22,10 @@ from yak.api.schemas.drug_tabs import (
     DrugSectionsResponse,
 )
 from yak.api.schemas.dur import DrugDurComboDrugsResponse, DrugDurResponse
+from yak.api.schemas.intelligence import (
+    DrugExclusivityResponse,
+    DrugMarketSpectrumResponse,
+)
 from yak.api.schemas.recall import DrugRecallsResponse
 from yak.api.schemas.supply_admin import (
     DrugAdminDispositionsResponse,
@@ -30,6 +34,7 @@ from yak.api.schemas.supply_admin import (
 from yak.api.services import (
     drug_tabs_service,
     dur_service,
+    intelligence_service,
     recall_service,
     supply_admin_service,
 )
@@ -183,6 +188,10 @@ def get_drug_alternatives(
             description="제외할 주의 첨가제 코드 (쉼표 구분: lactose,tar_color,aspartame,benzoate_paraben,sulfite,benzalkonium,benzyl_alcohol,sorbitol_fructose)",
         ),
     ] = None,
+    cmo_key: Annotated[
+        str | None,
+        Query(max_length=80, description="특정 실제 제조소(CMO) 클러스터 필터 키"),
+    ] = None,
     page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
     size: Annotated[
         int, Query(ge=1, le=50, description="페이지당 건수 (최대 50)")
@@ -199,6 +208,7 @@ def get_drug_alternatives(
             q=q,
             safe_subst_only=safe_subst_only,
             exclude_additives=exclude_additives,
+            cmo_key=cmo_key,
             page=page,
             size=size,
         )
@@ -484,6 +494,46 @@ def get_drug_admin_dispositions(
     ],
 ) -> ApiResponse[DrugAdminDispositionsResponse]:
     data, cached = supply_admin_service.get_drug_admin_dispositions(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/market-spectrum",
+    response_model=ApiResponse[DrugMarketSpectrumResponse],
+    summary="동일 주성분·함량(ingr_code) 약가 분포 스펙트럼 및 실제 제조소(CMO) 클러스터 맵",
+)
+def get_drug_market_spectrum(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugMarketSpectrumResponse]:
+    data, cached = intelligence_service.get_drug_market_spectrum(
+        conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.get(
+    "/{item_seq}/exclusivity",
+    response_model=ApiResponse[DrugExclusivityResponse],
+    summary="독점권 보호·만료 통합 타임라인 (특허 · PMS 재심사 · 의약품 자료보호 · 경쟁 진입 현황)",
+)
+def get_drug_exclusivity(
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+    item_seq: Annotated[
+        str, Path(min_length=4, max_length=20, description="품목기준코드")
+    ],
+) -> ApiResponse[DrugExclusivityResponse]:
+    data, cached = intelligence_service.get_drug_exclusivity(
         conn, cache=cache, settings=request.app.state.settings, item_seq=item_seq
     )
     return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))

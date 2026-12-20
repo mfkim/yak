@@ -139,3 +139,6 @@ export type SupplyShortageListResponse = Json200<"/api/v1/supply-shortages", "ge
 
 export type AdminDispositionListQuery = QueryOf<"/api/v1/admin-dispositions", "get">;
 export type AdminDispositionListResponse = Json200<"/api/v1/admin-dispositions", "get">;
+
+export type DrugMarketSpectrumPayload = Json200<"/api/v1/drugs/{item_seq}/market-spectrum", "get">["data"];
+export type DrugExclusivityPayload = Json200<"/api/v1/drugs/{item_seq}/exclusivity", "get">["data"];

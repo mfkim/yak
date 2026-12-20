@@ -486,6 +486,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drugs/{item_seq}/market-spectrum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 동일 주성분·함량(ingr_code) 약가 분포 스펙트럼 및 실제 제조소(CMO) 클러스터 맵 */
+        get: operations["get_drug_market_spectrum_api_v1_drugs__item_seq__market_spectrum_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/exclusivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 독점권 보호·만료 통합 타임라인 (특허 · PMS 재심사 · 의약품 자료보호 · 경쟁 진입 현황) */
+        get: operations["get_drug_exclusivity_api_v1_drugs__item_seq__exclusivity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ident/search": {
         parameters: {
             query?: never;
@@ -701,9 +735,19 @@ export interface components {
             data: components["schemas"]["DrugDurResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[DrugExclusivityResponse] */
+        ApiResponse_DrugExclusivityResponse_: {
+            data: components["schemas"]["DrugExclusivityResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugIngredientsResponse] */
         ApiResponse_DrugIngredientsResponse_: {
             data: components["schemas"]["DrugIngredientsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[DrugMarketSpectrumResponse] */
+        ApiResponse_DrugMarketSpectrumResponse_: {
+            data: components["schemas"]["DrugMarketSpectrumResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /** ApiResponse[DrugMonographsResponse] */
@@ -802,6 +846,44 @@ export interface components {
             clinical_note: string;
             /** Matched Additives */
             matched_additives: string[];
+        };
+        /** CmoClusterItem */
+        CmoClusterItem: {
+            /**
+             * Cmo Key
+             * @description 정규화 제조소 클러스터 식별키
+             */
+            cmo_key: string;
+            /**
+             * Cmo Label
+             * @description 화면 표시용 제조원명
+             */
+            cmo_label: string;
+            /**
+             * Plant Note
+             * @description 대표 공장 위치 메모
+             */
+            plant_note?: string | null;
+            /**
+             * Drug Count
+             * @description 동일성분·함량 내 해당 제조원 생산 품목 수
+             */
+            drug_count: number;
+            /**
+             * Share Pct
+             * @description 동일성분·함량 전체 대비 점유율(%)
+             */
+            share_pct: number;
+            /**
+             * Includes Source Drug
+             * @description 현재 조회 중인 품목이 이 제조원에서 생산되는지 여부
+             * @default false
+             */
+            includes_source_drug: boolean;
+            /** Min Price */
+            min_price?: number | null;
+            /** Max Price */
+            max_price?: number | null;
         };
         /** DiseaseDrugItem */
         DiseaseDrugItem: {
@@ -1005,6 +1087,10 @@ export interface components {
              * @default false
              */
             alt_is_same_bundle: boolean;
+            /** Alt Cmo Key */
+            alt_cmo_key?: string | null;
+            /** Alt Cmo Label */
+            alt_cmo_label?: string | null;
             /** Alt Subst Possible Type */
             alt_subst_possible_type?: string | null;
             /** Alt Subst Possible Label */
@@ -1745,6 +1831,71 @@ export interface components {
             /** Update Date */
             update_date?: string | null;
         };
+        /** DrugExclusivityResponse */
+        DrugExclusivityResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /**
+             * Has Any Exclusivity
+             * @description 특허 · 재심사(PMS) · 자료보호 중 하나라도 존재하는지 여부
+             */
+            has_any_exclusivity: boolean;
+            /**
+             * Overall Status
+             * @enum {string}
+             */
+            overall_status: "protected" | "expired" | "untracked";
+            /**
+             * Effective End Date
+             * @description 현재 유효한 모든 독점 장벽 중 최종 만료일
+             */
+            effective_end_date?: string | null;
+            /**
+             * Earliest Milestone Date
+             * @description 현재 유효한 독점 장벽 중 가장 먼저 도래하는 1차 만료일
+             */
+            earliest_milestone_date?: string | null;
+            /** Effective D Day Label */
+            effective_d_day_label?: string | null;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /** Comp Drug Type */
+            comp_drug_type?: string | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /** New Drug Class */
+            new_drug_class?: string | null;
+            /**
+             * Active Patent Count
+             * @default 0
+             */
+            active_patent_count: number;
+            /**
+             * Total Patent Count
+             * @default 0
+             */
+            total_patent_count: number;
+            /**
+             * Same Ingr Exact Peers
+             * @description 동일 성분·함량(ingr_code) 기진입 타 품목 수
+             * @default 0
+             */
+            same_ingr_exact_peers: number;
+            /**
+             * Same Ingr Base Peers
+             * @description 동일 주성분(ingr_base_code) 기진입 타 품목 수
+             * @default 0
+             */
+            same_ingr_base_peers: number;
+            /** Barriers */
+            barriers: components["schemas"]["ExclusivityBarrierItem"][];
+        };
         /** DrugIdentResponse */
         DrugIdentResponse: {
             /** Item Seq */
@@ -1819,6 +1970,80 @@ export interface components {
             caution_additives: components["schemas"]["CautionAdditiveAlert"][];
             /** Materials */
             materials: components["schemas"]["MaterialItem"][];
+        };
+        /** DrugMarketSpectrumResponse */
+        DrugMarketSpectrumResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Ingr Code */
+            ingr_code?: string | null;
+            /** Ingr Summary */
+            ingr_summary?: string | null;
+            /**
+             * Has Peer Market
+             * @description 동일 주성분코드(ingr_code) 내 경쟁 품목 존재 여부 (2품목 이상)
+             */
+            has_peer_market: boolean;
+            /**
+             * Active Drug Count
+             * @description 동일 ingr_code 정상 허가 총 품목 수
+             */
+            active_drug_count: number;
+            /**
+             * Reimbursed Priced Count
+             * @description 동일 기준규격 급여 상한가 보유 품목 수
+             * @default 0
+             */
+            reimbursed_priced_count: number;
+            /**
+             * Reference Spec Label
+             * @description 약가 비교 기준 단위 (예: '1정', '1캡슐')
+             */
+            reference_spec_label?: string | null;
+            /**
+             * Excluded Diff Spec Count
+             * @description 단위 규격 상이로 가격 분포 계산에서 분리된 급여 품목 수
+             * @default 0
+             */
+            excluded_diff_spec_count: number;
+            /** Min Price */
+            min_price?: number | null;
+            /** Median Price */
+            median_price?: number | null;
+            /** Max Price */
+            max_price?: number | null;
+            /** Cheapest Item Seq */
+            cheapest_item_seq?: string | null;
+            /** Cheapest Item Name */
+            cheapest_item_name?: string | null;
+            /** Source Max Price */
+            source_max_price?: number | null;
+            /** Source Pay Type Label */
+            source_pay_type_label: string;
+            /**
+             * Source Marker Pct
+             * @description 최저(0%)~최고(100%) 약가 바 위에서의 현재 품목 위치
+             */
+            source_marker_pct?: number | null;
+            /**
+             * Source Position Label
+             * @description 현재 품목 약가 위치 요약 (예: '최고가', '최저가', '상위 35%')
+             */
+            source_position_label?: string | null;
+            /** Source Cmo Key */
+            source_cmo_key?: string | null;
+            /** Source Cmo Label */
+            source_cmo_label?: string | null;
+            /** Source Cmo Plant Note */
+            source_cmo_plant_note?: string | null;
+            /** Cmo Clusters */
+            cmo_clusters: components["schemas"]["CmoClusterItem"][];
+            /**
+             * Singleton Self Or Import Count
+             * @description 타사 수탁 없이 단독 자체제조·수입으로만 생산되는 1품목 제조원 합계
+             * @default 0
+             */
+            singleton_self_or_import_count: number;
         };
         /** DrugMonographItem */
         DrugMonographItem: {
@@ -2929,6 +3154,36 @@ export interface components {
              */
             has_critical_alert: boolean;
         };
+        /** ExclusivityBarrierItem */
+        ExclusivityBarrierItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "data_protection" | "pms_reexam" | "patent";
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "expired" | "info_only" | "none";
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Secondary End Date
+             * @description 등재특허 복수 존속 시 최장 만료일 (end_date는 1차 최단 만료일)
+             */
+            secondary_end_date?: string | null;
+            /** Days Remaining */
+            days_remaining?: number | null;
+            /** D Day Label */
+            d_day_label?: string | null;
+            /** Detail Note */
+            detail_note?: string | null;
+        };
         /** FdaSpecificPopulationRef */
         FdaSpecificPopulationRef: {
             /** Monograph Key */
@@ -3929,6 +4184,8 @@ export interface operations {
                 safe_subst_only?: boolean;
                 /** @description 제외할 주의 첨가제 코드 (쉼표 구분: lactose,tar_color,aspartame,benzoate_paraben,sulfite,benzalkonium,benzyl_alcohol,sorbitol_fructose) */
                 exclude_additives?: string | null;
+                /** @description 특정 실제 제조소(CMO) 클러스터 필터 키 */
+                cmo_key?: string | null;
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 50) */
@@ -4323,6 +4580,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_DrugAdminDispositionsResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_market_spectrum_api_v1_drugs__item_seq__market_spectrum_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugMarketSpectrumResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_exclusivity_api_v1_drugs__item_seq__exclusivity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugExclusivityResponse_"];
                 };
             };
             /** @description Validation Error */
