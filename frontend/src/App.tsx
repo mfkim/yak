@@ -34,6 +34,14 @@ const DiseaseSearchPage = lazy(() =>
 const UpdatesPage = lazy(() =>
   import("@/pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage })),
 );
+const CompaniesPage = lazy(() =>
+  import("@/pages/CompaniesPage").then((m) => ({ default: m.CompaniesPage })),
+);
+const CompanyDetailPage = lazy(() =>
+  import("@/pages/CompanyDetailPage").then((m) => ({
+    default: m.CompanyDetailPage,
+  })),
+);
 const RecallsPage = lazy(() =>
   import("@/pages/RecallsPage").then((m) => ({ default: m.RecallsPage })),
 );
@@ -133,6 +141,22 @@ export function App() {
             }
           />
           <Route path="radar" element={<Navigate to="/updates" replace />} />
+          <Route
+            path="companies"
+            element={
+              <LazyPage>
+                <CompaniesPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="companies/:identifier"
+            element={
+              <LazyPage>
+                <CompanyDetailPage />
+              </LazyPage>
+            }
+          />
           <Route
             path="recalls"
             element={

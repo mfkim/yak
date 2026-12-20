@@ -152,3 +152,19 @@ export type UpdatesPricingQuery = QueryOf<"/api/v1/updates/pricing", "get">;
 export type UpdatesPricingResponse = Json200<"/api/v1/updates/pricing", "get">;
 export type UpdatesExclusivityQuery = QueryOf<"/api/v1/updates/exclusivity", "get">;
 export type UpdatesExclusivityResponse = Json200<"/api/v1/updates/exclusivity", "get">;
+
+export type CompanyListQuery = QueryOf<"/api/v1/companies", "get">;
+export type CompanyListResponse = Json200<"/api/v1/companies", "get">;
+export type CompanyListItem = CompanyListResponse["data"][number];
+export type CompanyDetailPayload = Json200<
+  "/api/v1/companies/{identifier}",
+  "get"
+>["data"];
+export type CompanyDrugsQuery = QueryOf<
+  "/api/v1/companies/{identifier}/drugs",
+  "get"
+>;
+export type CompanyDrugsResponse = Json200<
+  "/api/v1/companies/{identifier}/drugs",
+  "get"
+>;

@@ -22,6 +22,7 @@ import { DrugThumb } from "@/components/ui/DrugThumb";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
+import { toCompanyPath } from "@/lib/company";
 import { formatDate, formatPrice } from "@/lib/format";
 import { getMfdsItemDetailUrl } from "@/lib/mfds";
 import {
@@ -365,9 +366,17 @@ export function DrugDetailHero({
 
               {/* 제조·판매사 + 정규화된 한 줄 위탁제조 요약 */}
               <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
-                <span className="font-bold text-slate-800">
-                  {detail.entp_name ?? "업체 정보 없음"}
-                </span>
+                {detail.entp_name ? (
+                  <Link
+                    to={toCompanyPath(detail.biz_reg_no ?? detail.entp_name)}
+                    title={`${detail.entp_name} 포트폴리오 · CMO 리포트 보기`}
+                    className="font-bold text-slate-800 transition hover:text-brand-600 hover:underline"
+                  >
+                    {detail.entp_name}
+                  </Link>
+                ) : (
+                  <span className="font-bold text-slate-800">업체 정보 없음</span>
+                )}
                 {detail.entp_eng_name && (
                   <span className="text-slate-400">
                     ({detail.entp_eng_name})

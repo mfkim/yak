@@ -4,6 +4,7 @@ import type { DrugSearchItem } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { cn } from "@/lib/cn";
+import { toCompanyPath } from "@/lib/company";
 import { formatPrice } from "@/lib/format";
 import {
   MAX_COMPARE_ITEMS,
@@ -123,9 +124,12 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
             {drug.item_name}
           </Link>
           {drug.entp_name && (
-            <span className="text-xs font-medium text-slate-400">
+            <Link
+              to={toCompanyPath(drug.entp_name)}
+              className="text-xs font-medium text-slate-400 transition hover:text-brand-600 hover:underline"
+            >
               {drug.entp_name}
-            </span>
+            </Link>
           )}
           {!drug.is_active_permit && (
             <Badge variant="rose" emphasis="solid">

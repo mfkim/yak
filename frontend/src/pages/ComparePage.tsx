@@ -24,6 +24,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { UnifiedDrugSearchBar } from "@/features/common/UnifiedDrugSearchBar";
+import { toCompanyPath } from "@/lib/company";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   MAX_COMPARE_ITEMS,
@@ -449,9 +450,18 @@ export function ComparePage() {
                         >
                           {drug.item_name}
                         </Link>
-                        <span className="text-[11px] font-medium text-slate-500">
-                          {drug.entp_name ?? "-"}
-                        </span>
+                        {drug.entp_name ? (
+                          <Link
+                            to={toCompanyPath(drug.entp_name)}
+                            className="text-[11px] font-medium text-slate-500 transition hover:text-brand-600 hover:underline"
+                          >
+                            {drug.entp_name}
+                          </Link>
+                        ) : (
+                          <span className="text-[11px] font-medium text-slate-500">
+                            -
+                          </span>
+                        )}
                       </div>
                     </th>
                   ))}

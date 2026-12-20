@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation, useSearchParams } from "react-router-dom";
 import {
   Activity,
   AlertOctagon,
+  Building2,
   GitCompareArrows,
   LayoutGrid,
   Moon,
@@ -62,6 +63,14 @@ const TOOL_LINKS = [
     menuLabel: "허가·약가 변동",
     desc: "인허가·약가·특허 만료 현황",
     icon: Activity,
+    group: "intel",
+  },
+  {
+    to: "/companies",
+    label: "제약사",
+    menuLabel: "제약사 · CMO",
+    desc: "업체별 허가·수탁·규제 리포트",
+    icon: Building2,
     group: "intel",
   },
 ] as const;

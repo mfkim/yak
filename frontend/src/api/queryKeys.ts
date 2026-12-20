@@ -1,5 +1,7 @@
 import type {
   AdminDispositionListQuery,
+  CompanyDrugsQuery,
+  CompanyListQuery,
   DrugAlternativesQuery,
   DrugDurComboDrugsQuery,
   DrugSearchQuery,
@@ -104,6 +106,14 @@ export const queryKeys = {
   supplyShortages: {
     list: (params: SupplyShortageListQuery) =>
       ["supply-shortages", "list", params] as const,
+  },
+
+  companies: {
+    list: (params: CompanyListQuery) => ["companies", "list", params] as const,
+    detail: (identifier: string) =>
+      ["companies", "detail", identifier] as const,
+    drugs: (identifier: string, params: CompanyDrugsQuery) =>
+      ["companies", "detail", identifier, "drugs", params] as const,
   },
 
   updates: {
