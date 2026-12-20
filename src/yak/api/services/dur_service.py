@@ -25,7 +25,7 @@ from yak.api.schemas.dur import (
     DurCheckSummary,
 )
 from yak.api.services.dispense_logic import evaluate_dispense_signal
-from yak.utils import clean_dur_text
+from yak.utils import clean_dur_text, normalize_dur_units
 
 _INGR_CODE_PREFIX_RE = re.compile(r"^\[[^\]]+\]\s*")
 _BARE_FORM_TOKEN_RE = re.compile(
@@ -58,6 +58,8 @@ def _enrich_dur_rule_fields(raw: dict[str, Any]) -> dict[str, Any]:
     dtype = str(r.get("dur_type") or "").strip()
     form_name = (str(r.get("form_name") or "")).strip() or None
     content = clean_dur_text(r.get("prohibit_content"))
+    raw_mq = (str(r.get("max_qty") or "")).strip()
+    r["max_qty"] = normalize_dur_units(raw_mq) if raw_mq else None
 
     ingr_name = (str(r.get("ingr_name") or "")).strip() or None
     if not ingr_name:
