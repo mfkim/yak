@@ -1,6 +1,6 @@
 # yak 데이터베이스 테이블 구조 가이드
 
-> **최종 동기화:** 2026-12-18 22:28:51 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
+> **최종 동기화:** 2026-12-20 21:48:39 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
 > **구성 요약:** **4개 스키마(`ops` 2 · `src` 32 · `core` 8 · `gold` 36) — 총 78개 오브젝트(물리 테이블 42 + Materialized View 5 + 일반 뷰 31)**
 
 ## 1. 4계층 아키텍처 및 핵심 설계 원칙
@@ -12,10 +12,11 @@
 | `core` | 비정형 허가 XML 파싱, KCD-8 최장일치 Trie 상병 매핑, 안전성 서한·행정처분·FDA 모노그래프 브리지 | `pg_temp` 대조 Stale Pruning |
 | `gold` | 보조 뷰 + 5대 Materialized View + `yak_api` 읽기 전용 서빙 뷰(`v_*`) | 2단계 `REFRESH MATERIALIZED VIEW CONCURRENTLY` + Redis `yak:cache:ver` O(1) 무효화 |
 
-### 5대 이기종 조인 키 & 1:N 팬아웃 방지 규칙
+### 5대 이기종 조인 키 & 서빙 최적화 규칙
 
-- **조인 허브 체인:** `item_seq`(식약처 9자리 품목기준코드) ↔ `hira_std_code_master`(`kd_barcode` 13자리 · `edi_code` 9자리) ↔ `hira_dgamt` / `hira_atc_master` ↔ `ingr_code`(`Mxxxxxx` 주성분 · `Dxxxxxx` DUR) ↔ `disease_code`(KCD-8) / `monograph_key`(FDA)
-- **팬아웃 방지:** 1:N 하위 건수/플래그는 `gold.mv_drug_flags`에 사전 집계하고, 상세 1:1 결합은 `LATERAL ... LIMIT 1` 또는 `DISTINCT ON`으로 보장합니다.
+- **조인 허브 체인:** `item_seq`(식약처 9자리 품목기준코드) ↔ `hira_std_code_master`(`kd_barcode` 13자리 · `edi_code` 9자리) ↔ `hira_dgamt`(`prev_edi_code` 구 보험코드 전환 포함) / `hira_atc_master` ↔ `ingr_code`(심평원 9자리 주성분코드 · `Mxxxxxx` 원료코드 · `Dxxxxxx` DUR 성분코드) ↔ `disease_code`(KCD-8) / `monograph_key`(FDA)
+- **팬아웃 방지 및 주의 첨가제 사전 집계:** 1:N 하위 건수·리스크 플래그와 식약처 주요 주의 첨가제 8종 코드 배열(`caution_additive_codes`)은 `gold.mv_drug_flags`에 사전 집계하고, 상세 1:1 결합은 `LATERAL ... LIMIT 1` 또는 `DISTINCT ON`으로 보장합니다.
+- **안심 대체조제 · 묶음 리스크 직결:** `gold.v_drug_alternatives` 및 `gold.v_drug_bundles`는 `gold.mv_drug_flags`와 결합되어 활성 회수·최근 1년 공급부족·대체조제 구분·첨가제 등재 건수 및 주의 첨가제 배열을 조인 팬아웃 없이 즉시 필터링합니다.
 - **약가 이력 푸시다운:** `gold.v_drug_price_history`는 `NOT MATERIALIZED` CTE + `CROSS JOIN LATERAL` 구조로 `WHERE item_seq = :seq` 조건을 인덱스로 즉시 푸시다운합니다.
 - **마트 2단계 무중단 갱신 순서:** Step 1(`mv_drug_master`, `mv_drug_dur_combo`, `mv_drug_code_packages`) 완료 후 Step 2(`mv_dur_ingr_drugs`, `mv_drug_flags`) 실행.
 
@@ -31,8 +32,8 @@
 | `gold.v_admin_dispositions` | VIEW | `core.drug_admin_disposition_links`, `src.mfds_admin_dispositions`, `src.mfds_drugs` |
 | `gold.v_disease_master` | VIEW | `src.hira_disease_master` |
 | `gold.v_drug_admin_dispositions` | VIEW | `core.drug_admin_disposition_links`, `src.mfds_admin_dispositions` |
-| `gold.v_drug_alternatives` | VIEW | `gold.mv_drug_master`, `src.mfds_drug_bundles` |
-| `gold.v_drug_bundles` | VIEW | `gold.mv_drug_master`, `src.mfds_drug_bundles` |
+| `gold.v_drug_alternatives` | VIEW | `gold.mv_drug_flags`, `gold.mv_drug_master`, `src.mfds_drug_bundles` |
+| `gold.v_drug_bundles` | VIEW | `gold.mv_drug_flags`, `gold.mv_drug_master`, `src.mfds_drug_bundles` |
 | `gold.v_drug_code_packages` | VIEW | `gold.mv_drug_code_packages` |
 | `gold.v_drug_detail` | VIEW | `gold.v_drug_master`, `gold.v_hira_dgamt_latest`, `src.mfds_drug_bioeq`, `src.mfds_drug_comp`, `src.mfds_drug_prmsn_list`, `src.mfds_drugs` |
 | `gold.v_drug_diseases` | VIEW | `core.drug_disease_links`, `src.hira_disease_master` |
