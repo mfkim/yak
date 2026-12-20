@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
+from yak.api.routers.v1.companies import router as companies_router
 from yak.api.routers.v1.diseases import router as diseases_router
 from yak.api.routers.v1.drug_tabs import router as drug_tabs_router
 from yak.api.routers.v1.drugs import router as drugs_router
@@ -24,3 +25,4 @@ api_v1_router.include_router(recalls_router)
 api_v1_router.include_router(safety_letters_router)
 api_v1_router.include_router(supply_admin_router)
 api_v1_router.include_router(updates_router)
+api_v1_router.include_router(companies_router)
