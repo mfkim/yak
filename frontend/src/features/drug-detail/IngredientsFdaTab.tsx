@@ -159,7 +159,7 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
                 {ingrQuery.data.caution_additives.length > 0 ? (
                   <div className="rounded-xl border border-amber-200/90 bg-amber-50/45 p-3.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950 dark:text-amber-800">
                         <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
                         <span>
                           알레르기 · 복약주의 첨가제 감지 (
