@@ -787,6 +787,22 @@ export interface components {
             data: components["schemas"]["DrugAutocompleteItem"][];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** CautionAdditiveAlert */
+        CautionAdditiveAlert: {
+            /** Code */
+            code: string;
+            /** Label */
+            label: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "high" | "caution";
+            /** Clinical Note */
+            clinical_note: string;
+            /** Matched Additives */
+            matched_additives: string[];
+        };
         /** DiseaseDrugItem */
         DiseaseDrugItem: {
             /** Item Seq */
@@ -908,40 +924,38 @@ export interface components {
             /**
              * Same Ingredient
              * @description 동일성분 의약품 탭 건수 (EXACT + BASE)
-             * @default 0
              */
             same_ingredient: number;
             /**
              * Same Efficacy
              * @description 동일약효 의약품 탭 건수 (ATC7 + ATC4)
-             * @default 0
              */
             same_efficacy: number;
-            /**
-             * Exact Ingr
-             * @default 0
-             */
+            /** Exact Ingr */
             exact_ingr: number;
-            /**
-             * Base Ingr
-             * @default 0
-             */
+            /** Base Ingr */
             base_ingr: number;
-            /**
-             * Atc7
-             * @default 0
-             */
+            /** Atc7 */
             atc7: number;
-            /**
-             * Atc4
-             * @default 0
-             */
+            /** Atc4 */
             atc4: number;
-            /**
-             * Total
-             * @default 0
-             */
+            /** Total */
             total: number;
+            /**
+             * Safe Subst Total
+             * @description 원클릭 안심 대체조제 후보 건수 (동일성분·함량 + 급여 + 생동/대조/위수탁 + 회수·공급부족 미보고)
+             */
+            safe_subst_total: number;
+            /**
+             * Twin Safe Total
+             * @description 안심 대체조제 후보 중 동일 제조소 쌍둥이약 건수
+             */
+            twin_safe_total: number;
+            /**
+             * Unlisted Additive Excluded
+             * @description 주의 첨가제 제외 필터 적용 시 원문 첨가제 미등재로 인해 안전 제외된 동일성분 품목 수
+             */
+            unlisted_additive_excluded: number;
         };
         /** DrugAlternativeItem */
         DrugAlternativeItem: {
@@ -991,6 +1005,24 @@ export interface components {
              * @default false
              */
             alt_is_same_bundle: boolean;
+            /** Alt Subst Possible Type */
+            alt_subst_possible_type?: string | null;
+            /** Alt Subst Possible Label */
+            alt_subst_possible_label?: string | null;
+            /** Alt Is Safe Subst */
+            alt_is_safe_subst: boolean;
+            /** Alt Has Active Recall */
+            alt_has_active_recall: boolean;
+            /** Alt Has Recent Supply Shortage */
+            alt_has_recent_supply_shortage: boolean;
+            /** Alt Latest Supply Shortage Date */
+            alt_latest_supply_shortage_date?: string | null;
+            /** Alt Has Additive Data */
+            alt_has_additive_data: boolean;
+            /** Alt Caution Additive Codes */
+            alt_caution_additive_codes: string[];
+            /** Alt Caution Additive Labels */
+            alt_caution_additive_labels: string[];
             /** Alt Hira Ingr Summary */
             alt_hira_ingr_summary?: string | null;
             /** Source Max Price */
@@ -1018,6 +1050,7 @@ export interface components {
             /** Data */
             data: components["schemas"]["DrugAlternativeItem"][];
             counts: components["schemas"]["DrugAlternativeCounts"];
+            twin_brief?: components["schemas"]["DrugTwinBrief"] | null;
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
         };
@@ -1097,6 +1130,18 @@ export interface components {
             member_is_comp_drug: boolean;
             /** Member Item Image */
             member_item_image?: string | null;
+            /** Member Subst Possible Label */
+            member_subst_possible_label?: string | null;
+            /**
+             * Member Has Active Recall
+             * @default false
+             */
+            member_has_active_recall: boolean;
+            /**
+             * Member Has Recent Supply Shortage
+             * @default false
+             */
+            member_has_recent_supply_shortage: boolean;
         };
         /** DrugBundlesResponse */
         DrugBundlesResponse: {
@@ -1271,6 +1316,16 @@ export interface components {
              * @default false
              */
             has_active_admin_disposition: boolean;
+            /**
+             * Has Additive Data
+             * @default false
+             */
+            has_additive_data: boolean;
+            /**
+             * Caution Additive Labels
+             * @description 감지된 주요 주의 첨가제 라벨 목록
+             */
+            caution_additive_labels: string[];
             dispense_signal: components["schemas"]["DrugDispenseSignal"];
             special_flags: components["schemas"]["DrugSpecialFlags"];
             safety_brief: components["schemas"]["DrugSafetyBrief"];
@@ -1755,6 +1810,13 @@ export interface components {
             parsed_main_ingrs: components["schemas"]["ParsedIngredientItem"][];
             /** Additives */
             additives: components["schemas"]["ParsedIngredientItem"][];
+            /**
+             * Has Additive Data
+             * @description 식약처 허가원문 첨가제(ADDITIVE) 등재 여부
+             */
+            has_additive_data: boolean;
+            /** Caution Additives */
+            caution_additives: components["schemas"]["CautionAdditiveAlert"][];
             /** Materials */
             materials: components["schemas"]["MaterialItem"][];
         };
@@ -2696,6 +2758,23 @@ export interface components {
              */
             admin_disposition_count: number;
         };
+        /** DrugTwinBrief */
+        DrugTwinBrief: {
+            /** Manuf Name */
+            manuf_name?: string | null;
+            /** Peer Total Count */
+            peer_total_count: number;
+            /** Safe Peer Count */
+            safe_peer_count: number;
+            /** Cheapest Item Seq */
+            cheapest_item_seq?: string | null;
+            /** Cheapest Item Name */
+            cheapest_item_name?: string | null;
+            /** Cheapest Max Price */
+            cheapest_max_price?: number | null;
+            /** Cheapest Price Diff */
+            cheapest_price_diff?: number | null;
+        };
         /** DurCheckComboAlert */
         DurCheckComboAlert: {
             /** Item Seq A */
@@ -3099,6 +3178,11 @@ export interface components {
             ingr_name?: string | null;
             /** Display Order */
             display_order?: number | null;
+            /**
+             * Caution Codes
+             * @description 감지된 식약처 주의 첨가제 분류 코드
+             */
+            caution_codes: string[];
         };
         /** PillIdentSearchItem */
         PillIdentSearchItem: {
@@ -3841,6 +3925,10 @@ export interface operations {
                 sort?: "default" | "price_asc" | "price_desc" | "bioeq_first" | "name_asc";
                 /** @description 대체약 품목명·제약사·보험코드 검색 */
                 q?: string | null;
+                /** @description 안심 대체조제 후보만 보기 (동일성분·함량 + 정상 급여 + 생동/대조/위수탁 + 활성 회수·최근 1년 공급부족 미보고) */
+                safe_subst_only?: boolean;
+                /** @description 제외할 주의 첨가제 코드 (쉼표 구분: lactose,tar_color,aspartame,benzoate_paraben,sulfite,benzalkonium,benzyl_alcohol,sorbitol_fructose) */
+                exclude_additives?: string | null;
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 50) */

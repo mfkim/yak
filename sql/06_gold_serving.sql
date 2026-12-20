@@ -929,7 +929,17 @@ organ_agg AS (
 ingr_agg AS (
     SELECT item_seq,
            COUNT(*) FILTER (WHERE role = 'MAIN')::INTEGER     AS parsed_main_ingr_count,
-           COUNT(*) FILTER (WHERE role = 'ADDITIVE')::INTEGER AS additive_count
+           COUNT(*) FILTER (WHERE role = 'ADDITIVE')::INTEGER AS additive_count,
+           ARRAY_REMOVE(ARRAY[
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '유당|(?:^|[^가-힣])(?:셀)?락토(?:오[스즈]|스)|(?:^|[^A-Za-z])(?:cellactose|lactose)(?:$|[^A-Za-z])') THEN 'lactose' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '아스파탐|aspartame') THEN 'aspartame' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '(?:적색|황색|청색|녹색|등색|자색|갈색|흑색)\s*[0-9]+\s*호|타르\s*색소|타르트라진|tartrazine|선셋\s*옐로|sunset\s*yellow|알루라\s*레드|allura\s*red|브릴리안트\s*블루|brilliant\s*blue|인디고\s*카민|indigo\s*carmine|에리스로신|erythrosine|퀴놀린\s*옐로|quinoline\s*yellow|아마란스|폰소\s*4R|ponceau\s*4r') THEN 'tar_color' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '파라벤|paraben|파[라리]옥시\s*(?:벤조산|안식향산)|(?:^|[^A-Za-z])p-?\s*옥시\s*(?:벤조산|안식향산)|(?:^|[^가-힣])(?:벤조산|안식향산)|벤질\s*벤조에이트|소듐\s*벤조에이트|(?:sodium|potassium|benzyl)\s*benzoate|benzoic\s*acid') THEN 'benzoate_paraben' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '아황산|중아황산|메타중아황산|피로아황산|차아황산|(?:bi|meta|pyro|hydro)?sulfite|metabisulfite|bisulphite|metabisulphite') THEN 'sulfite' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '벤잘코늄|benzalkonium') THEN 'benzalkonium' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '벤질\s*알코올|벤질\s*알콜|benzyl\s*alcohol') THEN 'benzyl_alcohol' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '소르비톨|소르비틀|sorbitol|(?:^|[^가-힣])(?:고|액상|결정)?과당(?:[0-9%\s]|$|[^가-힣])|fructose') THEN 'sorbitol_fructose' END
+           ], NULL)::TEXT[]                                   AS caution_additive_codes
     FROM core.drug_ingredients
     WHERE item_seq IS NOT NULL
     GROUP BY item_seq
@@ -1077,7 +1087,8 @@ SELECT m.item_seq,
        COALESCE(st.is_supply_report_target, FALSE)  AS is_supply_report_target,
        st.supply_report_year,
        COALESCE(ad.admin_disposition_count, 0)      AS admin_disposition_count,
-       COALESCE(ad.has_active_admin_disposition, FALSE) AS has_active_admin_disposition
+       COALESCE(ad.has_active_admin_disposition, FALSE) AS has_active_admin_disposition,
+       COALESCE(i.caution_additive_codes, '{}'::TEXT[]) AS caution_additive_codes
 FROM src.mfds_drugs m
 LEFT JOIN recall_agg r          ON r.item_seq  = m.item_seq
 LEFT JOIN organ_agg o           ON o.item_seq  = m.item_seq
@@ -1212,6 +1223,7 @@ SELECT m.item_seq,
        f.supply_report_year,
        COALESCE(f.admin_disposition_count, 0)      AS admin_disposition_count,
        COALESCE(f.has_active_admin_disposition, FALSE) AS has_active_admin_disposition,
+       COALESCE(f.caution_additive_codes, '{}'::TEXT[]) AS caution_additive_codes,
        m.rank_score
 FROM gold.mv_drug_master m
 LEFT JOIN gold.mv_drug_flags f ON f.item_seq = m.item_seq;
@@ -1318,6 +1330,7 @@ SELECT vm.item_seq,
        vm.supply_report_year,
        vm.admin_disposition_count,
        vm.has_active_admin_disposition,
+       vm.caution_additive_codes,
        vm.rank_score
 FROM gold.v_drug_master vm
 JOIN src.mfds_drugs d
@@ -1582,7 +1595,7 @@ JOIN gold.mv_drug_master m
   ON m.item_seq = d.item_seq
  AND m.is_active_permit;
 
--- [3-11] gold.v_drug_alternatives : 대체가능 의약품 4단계 상호배타 뷰 (정상 허가 품목)
+-- [3-11] gold.v_drug_alternatives : 대체가능 의약품 4단계 상호배타 뷰 (안심 대체조제 · 주의 첨가제 필터 지원)
 CREATE VIEW gold.v_drug_alternatives AS
 -- ① 동일 성분·함량·제형 (심평원 주성분코드 9자리 일치)
 SELECT base.item_seq           AS source_item_seq,
@@ -1612,13 +1625,20 @@ SELECT base.item_seq           AS source_item_seq,
            WHERE NOT b1.is_deleted
              AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
              AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
-       ) AS alt_is_same_bundle
+       ) AS alt_is_same_bundle,
+       alt.subst_possible_type                         AS alt_subst_possible_type,
+       COALESCE(af.has_active_recall, FALSE)           AS alt_has_active_recall,
+       COALESCE(af.has_recent_supply_shortage, FALSE)  AS alt_has_recent_supply_shortage,
+       af.latest_supply_shortage_date                  AS alt_latest_supply_shortage_date,
+       COALESCE(af.additive_count, 0)                  AS alt_additive_count,
+       COALESCE(af.caution_additive_codes, '{}'::TEXT[]) AS alt_caution_additive_codes
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.ingr_code IS NOT NULL
  AND alt.ingr_code = base.ingr_code
  AND alt.item_seq <> base.item_seq
  AND alt.is_active_permit
+LEFT JOIN gold.mv_drug_flags af ON af.item_seq = alt.item_seq
 
 UNION ALL
 
@@ -1650,7 +1670,13 @@ SELECT base.item_seq                AS source_item_seq,
            WHERE NOT b1.is_deleted
              AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
              AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
-       ) AS alt_is_same_bundle
+       ) AS alt_is_same_bundle,
+       alt.subst_possible_type                         AS alt_subst_possible_type,
+       COALESCE(af.has_active_recall, FALSE)           AS alt_has_active_recall,
+       COALESCE(af.has_recent_supply_shortage, FALSE)  AS alt_has_recent_supply_shortage,
+       af.latest_supply_shortage_date                  AS alt_latest_supply_shortage_date,
+       COALESCE(af.additive_count, 0)                  AS alt_additive_count,
+       COALESCE(af.caution_additive_codes, '{}'::TEXT[]) AS alt_caution_additive_codes
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.ingr_base_code IS NOT NULL
@@ -1658,6 +1684,7 @@ JOIN gold.mv_drug_master alt
  AND (base.ingr_code IS NULL OR alt.ingr_code IS NULL OR alt.ingr_code <> base.ingr_code)
  AND alt.item_seq <> base.item_seq
  AND alt.is_active_permit
+LEFT JOIN gold.mv_drug_flags af ON af.item_seq = alt.item_seq
 
 UNION ALL
 
@@ -1689,7 +1716,13 @@ SELECT base.item_seq          AS source_item_seq,
            WHERE NOT b1.is_deleted
              AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
              AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
-       ) AS alt_is_same_bundle
+       ) AS alt_is_same_bundle,
+       alt.subst_possible_type                         AS alt_subst_possible_type,
+       COALESCE(af.has_active_recall, FALSE)           AS alt_has_active_recall,
+       COALESCE(af.has_recent_supply_shortage, FALSE)  AS alt_has_recent_supply_shortage,
+       af.latest_supply_shortage_date                  AS alt_latest_supply_shortage_date,
+       COALESCE(af.additive_count, 0)                  AS alt_additive_count,
+       COALESCE(af.caution_additive_codes, '{}'::TEXT[]) AS alt_caution_additive_codes
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.atc_code IS NOT NULL
@@ -1699,6 +1732,7 @@ JOIN gold.mv_drug_master alt
  AND (base.ingr_base_code IS NULL OR alt.ingr_base_code IS NULL OR alt.ingr_base_code <> base.ingr_base_code)
  AND alt.item_seq <> base.item_seq
  AND alt.is_active_permit
+LEFT JOIN gold.mv_drug_flags af ON af.item_seq = alt.item_seq
 
 UNION ALL
 
@@ -1718,7 +1752,7 @@ SELECT base.item_seq              AS source_item_seq,
        alt.item_image             AS alt_item_image,
        alt.is_bioeq               AS alt_is_bioeq,
        alt.is_comp_drug           AS alt_is_comp_drug,
-       base.max_price              AS source_max_price,
+       base.max_price             AS source_max_price,
        CASE WHEN base.max_price > 0 AND alt.max_price > 0 THEN alt.max_price - base.max_price END AS price_diff,
        alt.hira_ingr_summary      AS alt_hira_ingr_summary,
        alt.rank_score             AS alt_rank_score,
@@ -1730,7 +1764,13 @@ SELECT base.item_seq              AS source_item_seq,
            WHERE NOT b1.is_deleted
              AND (b1.trust_item_seq = base.item_seq OR b1.cnsgn_item_seq = base.item_seq)
              AND (b2.trust_item_seq = alt.item_seq OR b2.cnsgn_item_seq = alt.item_seq)
-       ) AS alt_is_same_bundle
+       ) AS alt_is_same_bundle,
+       alt.subst_possible_type                         AS alt_subst_possible_type,
+       COALESCE(af.has_active_recall, FALSE)           AS alt_has_active_recall,
+       COALESCE(af.has_recent_supply_shortage, FALSE)  AS alt_has_recent_supply_shortage,
+       af.latest_supply_shortage_date                  AS alt_latest_supply_shortage_date,
+       COALESCE(af.additive_count, 0)                  AS alt_additive_count,
+       COALESCE(af.caution_additive_codes, '{}'::TEXT[]) AS alt_caution_additive_codes
 FROM gold.mv_drug_master base
 JOIN gold.mv_drug_master alt
   ON base.atc_lvl4 IS NOT NULL
@@ -1744,7 +1784,8 @@ JOIN gold.mv_drug_master alt
  AND (base.ingr_code IS NULL OR alt.ingr_code IS NULL OR alt.ingr_code <> base.ingr_code)
  AND (base.ingr_base_code IS NULL OR alt.ingr_base_code IS NULL OR alt.ingr_base_code <> base.ingr_base_code)
  AND alt.item_seq <> base.item_seq
- AND alt.is_active_permit;
+ AND alt.is_active_permit
+LEFT JOIN gold.mv_drug_flags af ON af.item_seq = alt.item_seq;
 
 -- [3-12] gold.v_drug_recalls : 회수·판매중지 이력 및 실시간 활성 회수 판정 뷰
 CREATE VIEW gold.v_drug_recalls AS
@@ -1905,9 +1946,13 @@ SELECT a.cluster_trust_seq,
        COALESCE(m.is_active_permit, a.raw_cancel_status = '정상', FALSE) AS member_is_active_permit,
        COALESCE(m.is_bioeq, FALSE)                     AS member_is_bioeq,
        COALESCE(m.is_comp_drug, FALSE)                 AS member_is_comp_drug,
-       m.item_image                                    AS member_item_image
+       m.item_image                                    AS member_item_image,
+       m.subst_possible_type                           AS member_subst_possible_type,
+       COALESCE(f.has_active_recall, FALSE)            AS member_has_active_recall,
+       COALESCE(f.has_recent_supply_shortage, FALSE)   AS member_has_recent_supply_shortage
 FROM all_members a
-LEFT JOIN gold.mv_drug_master m ON m.item_seq = a.member_item_seq;
+LEFT JOIN gold.mv_drug_master m ON m.item_seq = a.member_item_seq
+LEFT JOIN gold.mv_drug_flags f ON f.item_seq = a.member_item_seq;
 
 -- [3-20] gold.v_drug_patents : 품목별 등재특허 · 국내 특허현황 통합 서빙 뷰 (특허번호 기준 정규화 병합)
 CREATE VIEW gold.v_drug_patents AS

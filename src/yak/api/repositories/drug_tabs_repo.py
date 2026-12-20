@@ -183,6 +183,117 @@ def get_drug_price_history(
     return rows, edi_codes
 
 
+_SAFE_SUBST_SQL = (
+    "(alt_type = 'SAME_INGR_EXACT' "
+    "AND alt_pay_type = '급여' "
+    "AND (NULLIF(BTRIM(COALESCE(alt_subst_possible_type, '')), '') IS NOT NULL "
+    "     OR COALESCE(alt_is_bioeq, FALSE) "
+    "     OR COALESCE(alt_is_comp_drug, FALSE) "
+    "     OR COALESCE(alt_is_same_bundle, FALSE)) "
+    "AND NOT COALESCE(alt_has_active_recall, FALSE) "
+    "AND NOT COALESCE(alt_has_recent_supply_shortage, FALSE))"
+)
+
+
+def get_drug_twin_brief_raw(
+    conn: Connection, *, source_item_seq: str
+) -> dict[str, Any] | None:
+    """현재 품목이 속한 위수탁 묶음(쌍둥이약) 제조소 및 안심 대체 최저가 요약."""
+    rows = [
+        dict(r)
+        for r in conn.execute(
+            text(
+                """
+                WITH my_clusters AS (
+                    SELECT DISTINCT cluster_trust_seq
+                    FROM gold.v_drug_bundles
+                    WHERE member_item_seq = :seq
+                ),
+                src AS (
+                    SELECT max_price AS source_max_price
+                    FROM gold.v_drug_master
+                    WHERE item_seq = :seq
+                )
+                SELECT b.member_item_seq,
+                       b.member_item_name,
+                       b.manuf_name,
+                       b.member_pay_type,
+                       b.member_max_price,
+                       b.member_is_active_permit,
+                       b.member_has_active_recall,
+                       b.member_has_recent_supply_shortage,
+                       src.source_max_price
+                FROM gold.v_drug_bundles b
+                CROSS JOIN src
+                WHERE b.cluster_trust_seq IN (SELECT cluster_trust_seq FROM my_clusters)
+                """
+            ),
+            {"seq": source_item_seq},
+        )
+        .mappings()
+        .all()
+    ]
+    if not rows:
+        return None
+
+    manuf_name = next(
+        (str(r["manuf_name"]).strip() for r in rows if r.get("manuf_name")), None
+    )
+    source_price = rows[0].get("source_max_price")
+
+    peers_by_seq: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        m_seq = str(r["member_item_seq"])
+        if m_seq == source_item_seq or not r.get("member_is_active_permit"):
+            continue
+        if m_seq not in peers_by_seq:
+            peers_by_seq[m_seq] = r
+
+    if not peers_by_seq:
+        return None
+
+    safe_peers = [
+        p
+        for p in peers_by_seq.values()
+        if p.get("member_pay_type") == "급여"
+        and not bool(p.get("member_has_active_recall"))
+        and not bool(p.get("member_has_recent_supply_shortage"))
+    ]
+
+    priced_candidates = [
+        p
+        for p in (safe_peers if safe_peers else list(peers_by_seq.values()))
+        if isinstance(p.get("member_max_price"), int) and p["member_max_price"] > 0
+    ]
+    cheapest = (
+        min(
+            priced_candidates,
+            key=lambda x: (
+                int(x["member_max_price"]),
+                str(x.get("member_item_name") or ""),
+            ),
+        )
+        if priced_candidates
+        else None
+    )
+    c_price = int(cheapest["member_max_price"]) if cheapest else None
+    c_diff = (
+        c_price - int(source_price)
+        if (c_price is not None and isinstance(source_price, int) and source_price > 0)
+        else None
+    )
+
+    return {
+        "manuf_name": manuf_name,
+        "peer_total_count": len(peers_by_seq),
+        "safe_peer_count": len(safe_peers),
+        "cheapest_item_seq": str(cheapest["member_item_seq"]) if cheapest else None,
+        "cheapest_item_name": cheapest.get("member_item_name") if cheapest else None,
+        "cheapest_max_price": c_price,
+        "cheapest_price_diff": c_diff,
+    }
+
+
 def get_drug_alternatives(
     conn: Connection,
     *,
@@ -190,38 +301,72 @@ def get_drug_alternatives(
     group: str,
     sort: str,
     q: str | None = None,
+    safe_subst_only: bool = False,
+    exclude_additive_codes: list[str] | None = None,
     page: int = 1,
     size: int = 20,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """4단계 상호배타 대체약 조회 (WHERE source_item_seq + q 필터 + LIMIT 가드)."""
-    base_clauses = ["source_item_seq = :seq"]
+    """4단계 상호배타 대체약 조회 (안심 대체조제 원클릭 필터 · 주의 첨가제 제외 필터 · 쌍둥이약 우선 정렬)."""
+    search_clauses = ["source_item_seq = :seq"]
     base_params: dict[str, Any] = {"seq": source_item_seq}
 
     if q and q.strip():
         base_params["q_like"] = f"%{_escape_like(q.strip())}%"
-        base_clauses.append(
+        search_clauses.append(
             r"(alt_item_name ILIKE :q_like ESCAPE '\' "
             r"OR alt_entp_name ILIKE :q_like ESCAPE '\' "
             r"OR alt_edi_code ILIKE :q_like ESCAPE '\')"
         )
 
-    count_where = "WHERE " + " AND ".join(base_clauses)
-    count_rows = conn.execute(
-        text(
-            f"""
-            SELECT alt_type, COUNT(*) AS cnt
-            FROM gold.v_drug_alternatives
-            {count_where}
-            GROUP BY alt_type
-            """
-        ),
-        base_params,
-    ).all()
-    by_type = {str(r[0]): int(r[1]) for r in count_rows}
-    exact_cnt = by_type.get("SAME_INGR_EXACT", 0)
-    base_cnt = by_type.get("SAME_INGR_BASE", 0)
-    atc7_cnt = by_type.get("SAME_INGR_ATC7", 0)
-    atc4_cnt = by_type.get("SAME_EFFICACY_ATC4", 0)
+    excl_codes = [c for c in (exclude_additive_codes or []) if c]
+    additive_filter_sql = "TRUE"
+    if excl_codes:
+        base_params["excl_codes"] = excl_codes
+        # 원문 첨가제 미기재(additive_count = 0) 품목은 무첨가로 단정할 수 없으므로 제외 필터 시 함께 제외
+        additive_filter_sql = (
+            "(COALESCE(alt_additive_count, 0) > 0 "
+            "AND NOT (COALESCE(alt_caution_additive_codes, '{}'::TEXT[]) && CAST(:excl_codes AS TEXT[])))"
+        )
+
+    active_filter_sql = (
+        f"({_SAFE_SUBST_SQL} AND {additive_filter_sql})"
+        if safe_subst_only
+        else additive_filter_sql
+    )
+
+    search_where = "WHERE " + " AND ".join(search_clauses)
+    agg_row = (
+        conn.execute(
+            text(
+                f"""
+                SELECT COUNT(*) FILTER (WHERE alt_type = 'SAME_INGR_EXACT' AND {active_filter_sql}) AS exact_cnt,
+                       COUNT(*) FILTER (WHERE alt_type = 'SAME_INGR_BASE' AND {active_filter_sql}) AS base_cnt,
+                       COUNT(*) FILTER (WHERE alt_type = 'SAME_INGR_ATC7' AND {active_filter_sql}) AS atc7_cnt,
+                       COUNT(*) FILTER (WHERE alt_type = 'SAME_EFFICACY_ATC4' AND {active_filter_sql}) AS atc4_cnt,
+                       COUNT(*) FILTER (WHERE {_SAFE_SUBST_SQL} AND {additive_filter_sql}) AS safe_subst_cnt,
+                       COUNT(*) FILTER (
+                           WHERE {_SAFE_SUBST_SQL}
+                             AND COALESCE(alt_is_same_bundle, FALSE)
+                             AND {additive_filter_sql}
+                       ) AS twin_safe_cnt,
+                       COUNT(*) FILTER (
+                           WHERE alt_type IN ('SAME_INGR_EXACT', 'SAME_INGR_BASE')
+                             AND COALESCE(alt_additive_count, 0) = 0
+                       ) AS unlisted_same_ingr_cnt
+                FROM gold.v_drug_alternatives
+                {search_where}
+                """
+            ),
+            base_params,
+        )
+        .mappings()
+        .one()
+    )
+
+    exact_cnt = int(agg_row["exact_cnt"] or 0)
+    base_cnt = int(agg_row["base_cnt"] or 0)
+    atc7_cnt = int(agg_row["atc7_cnt"] or 0)
+    atc4_cnt = int(agg_row["atc4_cnt"] or 0)
     counts = {
         "same_ingredient": exact_cnt + base_cnt,
         "same_efficacy": atc7_cnt + atc4_cnt,
@@ -230,6 +375,11 @@ def get_drug_alternatives(
         "atc7": atc7_cnt,
         "atc4": atc4_cnt,
         "total": exact_cnt + base_cnt + atc7_cnt + atc4_cnt,
+        "safe_subst_total": int(agg_row["safe_subst_cnt"] or 0),
+        "twin_safe_total": int(agg_row["twin_safe_cnt"] or 0),
+        "unlisted_additive_excluded": (
+            int(agg_row["unlisted_same_ingr_cnt"] or 0) if excl_codes else 0
+        ),
     }
 
     target_total = (
@@ -242,7 +392,12 @@ def get_drug_alternatives(
     if target_total == 0:
         return [], counts
 
-    clauses = list(base_clauses)
+    clauses = list(search_clauses)
+    if safe_subst_only:
+        clauses.append(_SAFE_SUBST_SQL)
+    if excl_codes:
+        clauses.append(additive_filter_sql)
+
     params: dict[str, Any] = {
         **base_params,
         "limit": size,
@@ -265,19 +420,29 @@ def get_drug_alternatives(
         "END"
     )
     if sort == "price_asc":
-        order_by = "alt_max_price ASC NULLS LAST, alt_is_bioeq DESC, alt_item_name ASC"
+        order_by = (
+            "COALESCE(alt_has_active_recall, FALSE) ASC, "
+            "alt_max_price ASC NULLS LAST, "
+            "COALESCE(alt_is_same_bundle, FALSE) DESC, "
+            "alt_is_bioeq DESC, alt_item_name ASC"
+        )
     elif sort == "price_desc":
         order_by = "alt_max_price DESC NULLS LAST, alt_item_name ASC"
     elif sort == "bioeq_first":
         order_by = (
-            f"alt_is_comp_drug DESC, alt_is_bioeq DESC, {tier_expr} ASC, "
+            f"COALESCE(alt_is_same_bundle, FALSE) DESC, alt_is_comp_drug DESC, "
+            f"alt_is_bioeq DESC, {tier_expr} ASC, "
             "alt_max_price ASC NULLS LAST, alt_item_name ASC"
         )
     elif sort == "name_asc":
         order_by = "alt_item_name ASC, alt_item_seq ASC"
     else:
         order_by = (
-            f"{tier_expr} ASC, alt_is_comp_drug DESC, alt_is_bioeq DESC, "
+            f"{tier_expr} ASC, "
+            "COALESCE(alt_has_active_recall, FALSE) ASC, "
+            "COALESCE(alt_has_recent_supply_shortage, FALSE) ASC, "
+            "COALESCE(alt_is_same_bundle, FALSE) DESC, "
+            "alt_is_comp_drug DESC, alt_is_bioeq DESC, "
             "alt_rank_score DESC, alt_max_price ASC NULLS LAST, alt_item_name ASC"
         )
 
@@ -289,6 +454,13 @@ def get_drug_alternatives(
         "       COALESCE(alt_is_bioeq, FALSE) AS alt_is_bioeq, "
         "       COALESCE(alt_is_comp_drug, FALSE) AS alt_is_comp_drug, "
         "       COALESCE(alt_is_same_bundle, FALSE) AS alt_is_same_bundle, "
+        "       alt_subst_possible_type, "
+        "       COALESCE(alt_has_active_recall, FALSE) AS alt_has_active_recall, "
+        "       COALESCE(alt_has_recent_supply_shortage, FALSE) AS alt_has_recent_supply_shortage, "
+        "       alt_latest_supply_shortage_date, "
+        "       COALESCE(alt_additive_count, 0) AS alt_additive_count, "
+        "       COALESCE(alt_caution_additive_codes, '{}'::TEXT[]) AS alt_caution_additive_codes, "
+        f"      {_SAFE_SUBST_SQL} AS alt_is_safe_subst, "
         "       source_max_price, price_diff, alt_hira_ingr_summary "
         "FROM gold.v_drug_alternatives "
         f"{where_sql} "
@@ -580,7 +752,9 @@ def get_drug_bundles(conn: Connection, item_seq: str) -> list[dict[str, Any]]:
                 "       member_etc_otc_name, member_edi_code, member_pay_type, "
                 "       member_max_price, member_permit_date, member_cancel_status, "
                 "       member_is_active_permit, member_is_bioeq, member_is_comp_drug, "
-                "       member_item_image "
+                "       member_item_image, member_subst_possible_type, "
+                "       COALESCE(member_has_active_recall, FALSE) AS member_has_active_recall, "
+                "       COALESCE(member_has_recent_supply_shortage, FALSE) AS member_has_recent_supply_shortage "
                 "FROM gold.v_drug_bundles "
                 "WHERE cluster_trust_seq = ANY(:clusters) "
                 "ORDER BY (member_role = 'TRUST') DESC, "

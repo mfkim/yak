@@ -4,7 +4,9 @@ import { Link } from "react-router-dom";
 import {
   Factory,
   GitCompareArrows,
+  RotateCcw,
   Search,
+  ShieldCheck,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
@@ -37,6 +39,17 @@ const ALT_TYPE_LABEL: Record<string, string> = {
   SAME_EFFICACY_ATC4: "동일 약효군",
 };
 
+const ADDITIVE_FILTER_OPTIONS = [
+  { code: "lactose", label: "유당" },
+  { code: "tar_color", label: "타르색소" },
+  { code: "aspartame", label: "아스파탐" },
+  { code: "benzoate_paraben", label: "벤조산·파라벤" },
+  { code: "sulfite", label: "아황산류" },
+  { code: "benzalkonium", label: "벤잘코늄" },
+  { code: "benzyl_alcohol", label: "벤질알코올" },
+  { code: "sorbitol_fructose", label: "소르비톨·과당" },
+] as const;
+
 interface AlternativesSectionProps {
   itemSeq: string;
   bundleCount?: number;
@@ -57,6 +70,8 @@ export function AlternativesSection({
   const [tab, setTab] = useState<ViewTab>("same_ingredient");
   const [sort, setSort] = useState<AltSort>("default");
   const [filterQ, setFilterQ] = useState("");
+  const [safeSubstOnly, setSafeSubstOnly] = useState(false);
+  const [excludedAdditives, setExcludedAdditives] = useState<string[]>([]);
   const [page, setPage] = useState(1);
 
   useEffect(() => {
@@ -68,19 +83,58 @@ export function AlternativesSection({
         next === "bundle"
       ) {
         setTab(next);
+        if (next !== "same_ingredient") {
+          setSafeSubstOnly(false);
+        }
         setPage(1);
       }
     }
+
+    function handleExternalFilter(event: Event) {
+      const payload = (
+        event as CustomEvent<{
+          excludeAdditive?: string;
+          safeSubstOnly?: boolean;
+        }>
+      ).detail;
+      if (!payload) return;
+      setTab("same_ingredient");
+      setPage(1);
+      if (payload.safeSubstOnly !== undefined) {
+        setSafeSubstOnly(payload.safeSubstOnly);
+      }
+      if (payload.excludeAdditive) {
+        const code = payload.excludeAdditive;
+        setExcludedAdditives((prev) =>
+          prev.includes(code) ? prev : [...prev, code],
+        );
+      }
+    }
+
     window.addEventListener("yak:open-alt-tab", handleOpenTab);
-    return () => window.removeEventListener("yak:open-alt-tab", handleOpenTab);
+    window.addEventListener("yak:filter-alternatives", handleExternalFilter);
+    return () => {
+      window.removeEventListener("yak:open-alt-tab", handleOpenTab);
+      window.removeEventListener(
+        "yak:filter-alternatives",
+        handleExternalFilter,
+      );
+    };
   }, []);
+
   const debouncedQ = useDebounce(filterQ.trim(), 220);
 
-  const altGroup = tab === "same_efficacy" ? "same_efficacy" : "same_ingredient";
+  const altGroup =
+    tab === "same_efficacy" ? "same_efficacy" : "same_ingredient";
+  const excludeCsv =
+    excludedAdditives.length > 0 ? excludedAdditives.join(",") : undefined;
+
   const params: DrugAlternativesQuery = {
     group: altGroup,
     sort,
     q: debouncedQ || undefined,
+    safe_subst_only: safeSubstOnly || undefined,
+    exclude_additives: excludeCsv,
     page,
     size: 10,
   };
@@ -109,6 +163,7 @@ export function AlternativesSection({
   });
 
   const counts = altQuery.data?.counts;
+  const twinBrief = altQuery.data?.twin_brief;
   const items = altQuery.data?.data ?? [];
   const pagination = altQuery.data?.pagination;
 
@@ -123,6 +178,15 @@ export function AlternativesSection({
         );
       })
     : rawBundleItems;
+
+  function toggleExcludedAdditive(code: string) {
+    setExcludedAdditives((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+    setPage(1);
+  }
+
+  const hasSmartFilter = safeSubstOnly || excludedAdditives.length > 0;
 
   return (
     <section id="drug-alternatives-section" className="mt-10 scroll-mt-32">
@@ -166,7 +230,9 @@ export function AlternativesSection({
               }}
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
             >
-              <option value="default">추천순 (동일성분·대조약·생동 우선)</option>
+              <option value="default">
+                추천순 (쌍둥이약·대조약·생동 우선)
+              </option>
               <option value="price_asc">약가 낮은순</option>
               <option value="price_desc">약가 높은순</option>
               <option value="bioeq_first">대조약·생동성 우선</option>
@@ -176,6 +242,56 @@ export function AlternativesSection({
         </div>
       </div>
 
+      {/* 쌍둥이약(동일 제조소 위수탁) 브리프 콜아웃 (묶음 품목이 존재할 때만 깔끔하게 노출) */}
+      {twinBrief && twinBrief.peer_total_count > 0 && (
+        <div className="mt-3 flex flex-col gap-2 rounded-2xl border border-brand-200/80 bg-brand-50/55 px-4 py-3 text-xs text-slate-800 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-start gap-2">
+            <Factory className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
+            <p className="leading-relaxed">
+              <strong className="font-bold text-brand-900">
+                동일 제조소 쌍둥이약 {formatNumber(twinBrief.peer_total_count)}종
+              </strong>
+              {twinBrief.manuf_name ? ` (${twinBrief.manuf_name} 생산)` : ""}
+              {twinBrief.safe_peer_count > 0
+                ? ` · 공급부족 미보고 급여 ${formatNumber(twinBrief.safe_peer_count)}종`
+                : ""}
+              {twinBrief.cheapest_item_name && twinBrief.cheapest_max_price ? (
+                <span className="text-slate-600">
+                  {" "}
+                  · 최저가{" "}
+                  <Link
+                    to={`/drugs/${twinBrief.cheapest_item_seq}`}
+                    className="font-semibold text-brand-700 hover:underline"
+                  >
+                    {twinBrief.cheapest_item_name}
+                  </Link>{" "}
+                  ({formatPrice(twinBrief.cheapest_max_price)}
+                  {twinBrief.cheapest_price_diff !== null &&
+                  twinBrief.cheapest_price_diff !== undefined &&
+                  twinBrief.cheapest_price_diff !== 0
+                    ? `, ${formatSignedPrice(twinBrief.cheapest_price_diff)}`
+                    : ""}
+                  )
+                </span>
+              ) : null}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setTab("bundle");
+              setSafeSubstOnly(false);
+              setPage(1);
+            }}
+            className="no-print shrink-0 self-start font-bold text-brand-700 hover:underline sm:self-center"
+          >
+            위수탁 묶음 보기 →
+          </button>
+        </div>
+      )}
+
+      {/* 탭 바 */}
       <div className="no-scrollbar mt-4 flex items-center gap-5 overflow-x-auto overflow-y-hidden border-b border-line">
         {(
           [
@@ -205,6 +321,9 @@ export function AlternativesSection({
               type="button"
               onClick={() => {
                 setTab(t.key);
+                if (t.key !== "same_ingredient") {
+                  setSafeSubstOnly(false);
+                }
                 setPage(1);
               }}
               className={cn(
@@ -229,6 +348,101 @@ export function AlternativesSection({
           );
         })}
       </div>
+
+      {/* 원클릭 안심 대체조제 필터 & 주의 첨가제 제외 필터 바 */}
+      {tab !== "bundle" && (
+        <div className="no-print mt-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={safeSubstOnly}
+              onClick={() => {
+                const next = !safeSubstOnly;
+                if (next && tab !== "same_ingredient") {
+                  setTab("same_ingredient");
+                }
+                setSafeSubstOnly(next);
+                setPage(1);
+              }}
+              className={cn(
+                "inline-flex h-8 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition",
+                safeSubstOnly
+                  ? "border-emerald-600 bg-emerald-600 text-white shadow-2xs"
+                  : "border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50",
+              )}
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              <span>안심 대체조제 후보</span>
+              {counts !== undefined && (
+                <span
+                  className={cn(
+                    "rounded-full px-1.5 py-0.2 text-[11px]",
+                    safeSubstOnly
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-100 text-emerald-800",
+                  )}
+                >
+                  {formatNumber(counts.safe_subst_total)}
+                </span>
+              )}
+            </button>
+
+            <span className="hidden h-4 w-px bg-slate-200 sm:inline-block" />
+
+            <span className="text-[11px] font-semibold text-slate-500">
+              첨가제 미기재만:
+            </span>
+
+            {ADDITIVE_FILTER_OPTIONS.map((opt) => {
+              const selected = excludedAdditives.includes(opt.code);
+              return (
+                <button
+                  key={opt.code}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => toggleExcludedAdditive(opt.code)}
+                  className={cn(
+                    "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
+                    selected
+                      ? "border-brand-600 bg-brand-600 text-white"
+                      : "border-slate-200 bg-white text-slate-600 hover:border-brand-200 hover:text-brand-700",
+                  )}
+                >
+                  {opt.label} 제외
+                </button>
+              );
+            })}
+
+            {hasSmartFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSafeSubstOnly(false);
+                  setExcludedAdditives([]);
+                  setPage(1);
+                }}
+                className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+              >
+                <RotateCcw className="h-3 w-3" />
+                필터 초기화
+              </button>
+            )}
+          </div>
+
+          {hasSmartFilter && (
+            <p className="mt-2 border-t border-slate-200/70 pt-2 text-[11px] leading-relaxed text-slate-500">
+              {safeSubstOnly &&
+                "동일성분·함량 정상 급여 품목 중 생동·대조·위수탁 기준을 충족하고 활성 회수 및 최근 1년 식약처 공급부족 보고가 없는 품목만 표시합니다 (동일 제조소 쌍둥이약 최상단 정렬). "}
+              {excludedAdditives.length > 0 &&
+                `식약처 허가원문 첨가제 기재 범위 기준이며, 원문 첨가제 미등재 품목${
+                  counts && counts.unlisted_additive_excluded > 0
+                    ? `(${formatNumber(counts.unlisted_additive_excluded)}건)`
+                    : ""
+                }은 무첨가 오인 방지를 위해 제외되었습니다.`}
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="mt-4">
         {tab === "bundle" ? (
@@ -299,6 +513,14 @@ export function AlternativesSection({
                               현재 품목
                             </Badge>
                           )}
+                          {b.member_has_active_recall && (
+                            <Badge variant="rose" emphasis="solid">
+                              회수중
+                            </Badge>
+                          )}
+                          {b.member_has_recent_supply_shortage && (
+                            <Badge variant="amber">공급부족 보고</Badge>
+                          )}
                           <span className="truncate text-sm font-bold text-slate-900 group-hover:text-brand-700">
                             {b.member_item_name ?? b.member_item_seq}
                           </span>
@@ -308,7 +530,12 @@ export function AlternativesSection({
                         </div>
                         <p className="mt-1 truncate text-xs text-slate-500">
                           {b.manuf_name ? `제조소: ${b.manuf_name}` : ""}
-                          {b.member_edi_code ? ` · EDI ${b.member_edi_code}` : ""}
+                          {b.member_edi_code
+                            ? ` · EDI ${b.member_edi_code}`
+                            : ""}
+                          {b.member_subst_possible_label
+                            ? ` · 대체조제 ${b.member_subst_possible_label}`
+                            : ""}
                           {b.member_permit_date
                             ? ` · 허가일 ${formatDate(b.member_permit_date)}`
                             : ""}
@@ -369,13 +596,19 @@ export function AlternativesSection({
         ) : items.length === 0 ? (
           <EmptyState
             title={
-              debouncedQ
-                ? "검색 필터와 일치하는 대체 의약품이 없습니다"
-                : tab === "same_ingredient"
-                  ? "동일성분 대체 의약품이 없습니다"
-                  : "동일약효군(ATC) 대체 의약품이 없습니다"
+              hasSmartFilter
+                ? "선택한 안심 대체·첨가제 제외 조건을 충족하는 품목이 없습니다"
+                : debouncedQ
+                  ? "검색 필터와 일치하는 대체 의약품이 없습니다"
+                  : tab === "same_ingredient"
+                    ? "동일성분 대체 의약품이 없습니다"
+                    : "동일약효군(ATC) 대체 의약품이 없습니다"
             }
-            description="다른 탭을 선택하거나 필터 검색어를 지우고 다시 확인해 보세요."
+            description={
+              hasSmartFilter
+                ? "필터 초기화를 누르거나 동일약효 의약품 탭에서 다른 성분의 대체 후보를 확인해 보세요."
+                : "다른 탭을 선택하거나 필터 검색어를 지우고 다시 확인해 보세요."
+            }
           />
         ) : (
           <div
@@ -396,11 +629,17 @@ export function AlternativesSection({
                 alt.price_diff !== null &&
                 alt.price_diff !== undefined &&
                 alt.price_diff > 0;
+              const cautionLabels = alt.alt_caution_additive_labels ?? [];
 
               return (
                 <article
                   key={`${alt.alt_type}-${alt.alt_item_seq}`}
-                  className="group flex flex-col gap-3 rounded-2xl border border-line bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4"
+                  className={cn(
+                    "group flex flex-col gap-3 rounded-2xl border bg-white p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:px-4",
+                    alt.alt_is_same_bundle
+                      ? "border-brand-200/90 bg-brand-50/15"
+                      : "border-line",
+                  )}
                 >
                   <Link
                     to={`/drugs/${alt.alt_item_seq}`}
@@ -423,14 +662,28 @@ export function AlternativesSection({
                       <p className="mt-0.5 truncate text-xs text-slate-500">
                         {alt.alt_hira_ingr_summary ?? alt.alt_atc_code ?? "-"}
                         {alt.alt_edi_code ? ` · EDI ${alt.alt_edi_code}` : ""}
+                        {alt.alt_subst_possible_label
+                          ? ` · 대체 ${alt.alt_subst_possible_label}`
+                          : ""}
                       </p>
+
                       <div className="mt-1.5 flex flex-wrap items-center gap-1">
                         <Badge variant="slate">
                           {ALT_TYPE_LABEL[alt.alt_type] ?? alt.alt_type}
                         </Badge>
                         {alt.alt_is_same_bundle && (
                           <Badge variant="blue" emphasis="solid">
-                            동일제조
+                            동일제조 쌍둥이약
+                          </Badge>
+                        )}
+                        {alt.alt_has_active_recall && (
+                          <Badge variant="rose" emphasis="solid">
+                            회수중
+                          </Badge>
+                        )}
+                        {alt.alt_has_recent_supply_shortage && (
+                          <Badge variant="amber" emphasis="solid">
+                            공급부족 보고
                           </Badge>
                         )}
                         {alt.alt_etc_otc_name && (
@@ -450,7 +703,9 @@ export function AlternativesSection({
                           variant={
                             alt.alt_pay_type_label === "급여"
                               ? "emerald"
-                              : "slate"
+                              : alt.alt_pay_type_label === "임의불가"
+                                ? "rose"
+                                : "slate"
                           }
                         >
                           {alt.alt_pay_type_label}
@@ -462,6 +717,21 @@ export function AlternativesSection({
                           <Badge variant="emerald">생동</Badge>
                         )}
                       </div>
+
+                      {/* 배지 과밀 없이 차분한 보조 텍스트로 주의 첨가제 정보 제공 */}
+                      {cautionLabels.length > 0 ? (
+                        <p className="mt-1 text-[11px] text-slate-500">
+                          주의 첨가제:{" "}
+                          <span className="font-medium text-amber-800">
+                            {cautionLabels.join(" · ")}
+                          </span>
+                        </p>
+                      ) : excludedAdditives.length > 0 &&
+                        alt.alt_has_additive_data ? (
+                        <p className="mt-1 text-[11px] font-medium text-emerald-700">
+                          선택한 제외 첨가제 미기재 확인 (원문 첨가제 등재 품목)
+                        </p>
+                      ) : null}
                     </div>
                   </Link>
 
