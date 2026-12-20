@@ -22,6 +22,7 @@ const TOOL_LINKS = [
     menuLabel: "약품 식별",
     desc: "모양·색상·각인으로 찾기",
     icon: Pill,
+    group: "clinical",
   },
   {
     to: "/dur",
@@ -29,6 +30,7 @@ const TOOL_LINKS = [
     menuLabel: "DUR 점검",
     desc: "병용금기·효능중복 확인",
     icon: ShieldAlert,
+    group: "clinical",
   },
   {
     to: "/compare",
@@ -36,6 +38,7 @@ const TOOL_LINKS = [
     menuLabel: "약품 비교",
     desc: "여러 품목 정보 비교",
     icon: GitCompareArrows,
+    group: "clinical",
   },
   {
     to: "/diseases",
@@ -43,6 +46,7 @@ const TOOL_LINKS = [
     menuLabel: "상병 검색",
     desc: "질환별 연관 의약품",
     icon: Stethoscope,
+    group: "clinical",
   },
   {
     to: "/recalls",
@@ -53,10 +57,10 @@ const TOOL_LINKS = [
     group: "clinical",
   },
   {
-    to: "/radar",
-    label: "레이더",
-    menuLabel: "변동 레이더",
-    desc: "인허가·약가·독점권 브리핑",
+    to: "/updates",
+    label: "변동",
+    menuLabel: "허가·약가 변동",
+    desc: "인허가·약가·특허 만료 현황",
     icon: Activity,
     group: "intel",
   },
@@ -98,6 +102,9 @@ export function TopHeader() {
     return () => document.removeEventListener("mousedown", handleOutside);
   }, []);
 
+  const clinicalLinks = TOOL_LINKS.filter((i) => i.group === "clinical");
+  const intelLinks = TOOL_LINKS.filter((i) => i.group === "intel");
+
   return (
     <header
       className={cn(
@@ -127,7 +134,10 @@ export function TopHeader() {
         )}
 
         <div className="flex items-center gap-1 sm:gap-2">
-          <nav aria-label="주요 도구" className="hidden shrink-0 items-center gap-0.5 lg:flex">
+          <nav
+            aria-label="주요 도구"
+            className="hidden shrink-0 items-center gap-0.5 lg:flex"
+          >
             {TOOL_LINKS.map((item) => (
               <NavLink
                 key={item.to}
@@ -136,7 +146,12 @@ export function TopHeader() {
                   cn(
                     "whitespace-nowrap rounded-lg px-2 py-1.5 text-xs font-medium transition",
                     isActive ||
-                    (item.to === "/recalls" && ["/safety-letters", "/supply-shortages", "/admin-dispositions"].includes(location.pathname))
+                      (item.to === "/recalls" &&
+                        [
+                          "/safety-letters",
+                          "/supply-shortages",
+                          "/admin-dispositions",
+                        ].includes(location.pathname))
                       ? "bg-brand-50 text-brand-700"
                       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
                   )
@@ -174,7 +189,7 @@ export function TopHeader() {
                   조제 · 임상 도구
                 </p>
                 <div className="space-y-0.5">
-                  {TOOL_LINKS.filter((i) => !("group" in i && i.group === "intel")).map((item) => {
+                  {clinicalLinks.map((item) => {
                     const Icon = item.icon;
                     return (
                       <Link
@@ -198,12 +213,13 @@ export function TopHeader() {
                     );
                   })}
                 </div>
+
                 <div className="my-1.5 border-t border-line" />
                 <p className="px-3 py-1.5 text-[11px] font-bold text-slate-400">
                   시장 · 업계 분석
                 </p>
                 <div className="space-y-0.5">
-                  {TOOL_LINKS.filter((i) => "group" in i && i.group === "intel").map((item) => {
+                  {intelLinks.map((item) => {
                     const Icon = item.icon;
                     return (
                       <Link

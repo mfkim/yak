@@ -150,4 +150,4 @@ def test_recalls_list_and_openapi_complete_surface(api_client: TestClient) -> No
     assert "/api/v1/drugs/resolve-codes" in v1_paths
     assert "/api/v1/drugs/{item_seq}/market-spectrum" in v1_paths
     assert "/api/v1/drugs/{item_seq}/exclusivity" in v1_paths
-    assert "/api/v1/radar/summary" in v1_paths
+    assert "/api/v1/updates/summary" in v1_paths

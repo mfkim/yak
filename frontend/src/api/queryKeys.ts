@@ -4,13 +4,16 @@ import type {
   DrugDurComboDrugsQuery,
   DrugSearchQuery,
   PillIdentSearchQuery,
-  RadarChangesQuery,
-  RadarExclusivityQuery,
-  RadarPermitsQuery,
-  RadarPricingQuery,
+
+
+
   RecallListQuery,
   SafetyLetterListQuery,
   SupplyShortageListQuery,
+  UpdatesChangesQuery,
+  UpdatesExclusivityQuery,
+  UpdatesPermitsQuery,
+  UpdatesPricingQuery,
 } from "./types";
 
 export const queryKeys = {
@@ -103,16 +106,16 @@ export const queryKeys = {
       ["supply-shortages", "list", params] as const,
   },
 
-  radar: {
-    summary: () => ["radar", "summary"] as const,
-    permits: (params: RadarPermitsQuery) =>
-      ["radar", "permits", params] as const,
-    changes: (params: RadarChangesQuery) =>
-      ["radar", "changes", params] as const,
-    pricing: (params: RadarPricingQuery) =>
-      ["radar", "pricing", params] as const,
-    exclusivity: (params: RadarExclusivityQuery) =>
-      ["radar", "exclusivity", params] as const,
+  updates: {
+    summary: () => ["updates", "summary"] as const,
+    permits: (params: UpdatesPermitsQuery) =>
+      ["updates", "permits", params] as const,
+    changes: (params: UpdatesChangesQuery) =>
+      ["updates", "changes", params] as const,
+    pricing: (params: UpdatesPricingQuery) =>
+      ["updates", "pricing", params] as const,
+    exclusivity: (params: UpdatesExclusivityQuery) =>
+      ["updates", "exclusivity", params] as const,
   },
 
   adminDispositions: {

@@ -458,6 +458,7 @@ export function DrugDetailHero({
           <div className="no-print flex shrink-0 items-center gap-1.5 self-end sm:self-start">
             <button
               type="button"
+              aria-pressed={inCompare}
               title={inCompare ? "비교함에서 제거" : "비교함에 담기"}
               onClick={() => {
                 const res = toggleCompare(trayItem);
@@ -477,11 +478,12 @@ export function DrugDetailHero({
               )}
             >
               <GitCompareArrows className="h-3.5 w-3.5" />
-              <span>{inCompare ? "비교됨" : "비교"}</span>
+              <span>비교</span>
             </button>
 
             <button
               type="button"
+              aria-pressed={inDur}
               title={inDur ? "DUR 점검함에서 제거" : "DUR 점검함에 담기"}
               onClick={() => {
                 const res = toggleDur(trayItem);
@@ -501,7 +503,7 @@ export function DrugDetailHero({
               )}
             >
               <ShieldAlert className="h-3.5 w-3.5" />
-              <span>{inDur ? "DUR됨" : "DUR"}</span>
+              <span>DUR</span>
             </button>
 
             <div className="inline-flex h-8 items-center rounded-lg border border-line bg-slate-50/70 p-0.5">

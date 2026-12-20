@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -31,11 +31,11 @@ const DiseaseSearchPage = lazy(() =>
     default: m.DiseaseSearchPage,
   })),
 );
+const UpdatesPage = lazy(() =>
+  import("@/pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage })),
+);
 const RecallsPage = lazy(() =>
   import("@/pages/RecallsPage").then((m) => ({ default: m.RecallsPage })),
-);
-const RadarPage = lazy(() =>
-  import("@/pages/RadarPage").then((m) => ({ default: m.RadarPage })),
 );
 const NotFoundPage = lazy(() =>
   import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
@@ -125,13 +125,14 @@ export function App() {
             }
           />
           <Route
-            path="radar"
+            path="updates"
             element={
               <LazyPage>
-                <RadarPage />
+                <UpdatesPage />
               </LazyPage>
             }
           />
+          <Route path="radar" element={<Navigate to="/updates" replace />} />
           <Route
             path="recalls"
             element={

@@ -8,10 +8,10 @@ from yak.api.routers.v1.drugs import router as drugs_router
 from yak.api.routers.v1.dur import router as dur_router
 from yak.api.routers.v1.ident import router as ident_router
 from yak.api.routers.v1.meta import router as meta_router
-from yak.api.routers.v1.radar import router as radar_router
 from yak.api.routers.v1.recalls import router as recalls_router
 from yak.api.routers.v1.safety_letters import router as safety_letters_router
 from yak.api.routers.v1.supply_admin import router as supply_admin_router
+from yak.api.routers.v1.updates import router as updates_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(meta_router)
@@ -23,4 +23,4 @@ api_v1_router.include_router(dur_router)
 api_v1_router.include_router(recalls_router)
 api_v1_router.include_router(safety_letters_router)
 api_v1_router.include_router(supply_admin_router)
-api_v1_router.include_router(radar_router)
+api_v1_router.include_router(updates_router)

@@ -9,16 +9,16 @@ from sqlalchemy.engine import Connection
 from yak.api.core.cache import CacheClient, get_cache
 from yak.api.core.database import get_db_conn
 from yak.api.schemas.common import ApiResponse, ResponseMeta
-from yak.api.schemas.radar import (
-    RadarChangesResponse,
-    RadarExclusivityResponse,
-    RadarPermitsResponse,
-    RadarPricingResponse,
-    RadarSummaryResponse,
+from yak.api.schemas.updates import (
+    UpdatesChangesResponse,
+    UpdatesExclusivityResponse,
+    UpdatesPermitsResponse,
+    UpdatesPricingResponse,
+    UpdatesSummaryResponse,
 )
-from yak.api.services import radar_service
+from yak.api.services import updates_service
 
-router = APIRouter(prefix="/radar", tags=["radar"])
+router = APIRouter(prefix="/updates", tags=["updates"])
 
 
 def _build_meta(request: Request, response: Response, *, cached: bool) -> ResponseMeta:
@@ -32,16 +32,16 @@ def _build_meta(request: Request, response: Response, *, cached: bool) -> Respon
 
 @router.get(
     "/summary",
-    response_model=ApiResponse[RadarSummaryResponse],
-    summary="업계 변동 레이더 핵심 지표 요약 (인허가 · 허가변경 · 약가고시 · 독점권 만료 · 안전/수급)",
+    response_model=ApiResponse[UpdatesSummaryResponse],
+    summary="허가 · 약가 · 특허 만료 변동 현황 핵심 지표 요약",
 )
-def get_radar_summary(
+def get_updates_summary(
     request: Request,
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
     cache: Annotated[CacheClient, Depends(get_cache)],
-) -> ApiResponse[RadarSummaryResponse]:
-    data, cached = radar_service.get_radar_summary(
+) -> ApiResponse[UpdatesSummaryResponse]:
+    data, cached = updates_service.get_updates_summary(
         conn, cache=cache, settings=request.app.state.settings
     )
     return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
@@ -49,10 +49,10 @@ def get_radar_summary(
 
 @router.get(
     "/permits",
-    response_model=RadarPermitsResponse,
-    summary="신규 허가 · 취하/취소 품목 변동 피드",
+    response_model=UpdatesPermitsResponse,
+    summary="신규 허가 · 취하/취소 품목 변동 목록",
 )
-def get_radar_permits(
+def get_updates_permits(
     request: Request,
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
@@ -73,8 +73,8 @@ def get_radar_permits(
     ] = None,
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> RadarPermitsResponse:
-    items, pagination, cached = radar_service.get_radar_permits(
+) -> UpdatesPermitsResponse:
+    items, pagination, cached = updates_service.get_updates_permits(
         conn,
         cache=cache,
         settings=request.app.state.settings,
@@ -86,7 +86,7 @@ def get_radar_permits(
         page=page,
         size=size,
     )
-    return RadarPermitsResponse(
+    return UpdatesPermitsResponse(
         data=items,
         pagination=pagination,
         meta=_build_meta(request, response, cached=cached),
@@ -95,10 +95,10 @@ def get_radar_permits(
 
 @router.get(
     "/changes",
-    response_model=RadarChangesResponse,
-    summary="허가사항 변경 피드 및 항목별 날짜 파싱 타임라인",
+    response_model=UpdatesChangesResponse,
+    summary="허가사항 변경 현황 및 항목별 날짜 타임라인",
 )
-def get_radar_changes(
+def get_updates_changes(
     request: Request,
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
@@ -116,8 +116,8 @@ def get_radar_changes(
     ] = None,
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> RadarChangesResponse:
-    items, pagination, cached = radar_service.get_radar_changes(
+) -> UpdatesChangesResponse:
+    items, pagination, cached = updates_service.get_updates_changes(
         conn,
         cache=cache,
         settings=request.app.state.settings,
@@ -128,7 +128,7 @@ def get_radar_changes(
         page=page,
         size=size,
     )
-    return RadarChangesResponse(
+    return UpdatesChangesResponse(
         data=items,
         pagination=pagination,
         meta=_build_meta(request, response, cached=cached),
@@ -137,10 +137,10 @@ def get_radar_changes(
 
 @router.get(
     "/pricing",
-    response_model=RadarPricingResponse,
-    summary="심평원 약가 고시 적용일별 품목 및 상한가 변동 피드",
+    response_model=UpdatesPricingResponse,
+    summary="심평원 약가 고시 적용일별 품목 및 상한가 변동 현황",
 )
-def get_radar_pricing(
+def get_updates_pricing(
     request: Request,
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
@@ -159,8 +159,8 @@ def get_radar_pricing(
     ] = None,
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> RadarPricingResponse:
-    items, recent_dates, pagination, cached = radar_service.get_radar_pricing(
+) -> UpdatesPricingResponse:
+    items, recent_dates, pagination, cached = updates_service.get_updates_pricing(
         conn,
         cache=cache,
         settings=request.app.state.settings,
@@ -171,7 +171,7 @@ def get_radar_pricing(
         page=page,
         size=size,
     )
-    return RadarPricingResponse(
+    return UpdatesPricingResponse(
         data=items,
         recent_apply_dates=recent_dates,
         pagination=pagination,
@@ -181,10 +181,10 @@ def get_radar_pricing(
 
 @router.get(
     "/exclusivity",
-    response_model=RadarExclusivityResponse,
-    summary="독점권(특허 · 자료보호) 만료 예정 탐색 레이더",
+    response_model=UpdatesExclusivityResponse,
+    summary="특허 · 의약품 자료보호 만료 예정 품목 현황",
 )
-def get_radar_exclusivity(
+def get_updates_exclusivity(
     request: Request,
     response: Response,
     conn: Annotated[Connection, Depends(get_db_conn)],
@@ -207,8 +207,8 @@ def get_radar_exclusivity(
     ] = None,
     page: Annotated[int, Query(ge=1, le=200)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> RadarExclusivityResponse:
-    items, pagination, cached = radar_service.get_radar_exclusivity(
+) -> UpdatesExclusivityResponse:
+    items, pagination, cached = updates_service.get_updates_exclusivity(
         conn,
         cache=cache,
         settings=request.app.state.settings,
@@ -219,7 +219,7 @@ def get_radar_exclusivity(
         page=page,
         size=size,
     )
-    return RadarExclusivityResponse(
+    return UpdatesExclusivityResponse(
         data=items,
         pagination=pagination,
         meta=_build_meta(request, response, cached=cached),

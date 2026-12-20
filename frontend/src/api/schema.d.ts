@@ -656,15 +656,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/radar/summary": {
+    "/api/v1/updates/summary": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 업계 변동 레이더 핵심 지표 요약 (인허가 · 허가변경 · 약가고시 · 독점권 만료 · 안전/수급) */
-        get: operations["get_radar_summary_api_v1_radar_summary_get"];
+        /** 허가 · 약가 · 특허 만료 변동 현황 핵심 지표 요약 */
+        get: operations["get_updates_summary_api_v1_updates_summary_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -673,15 +673,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/radar/permits": {
+    "/api/v1/updates/permits": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 신규 허가 · 취하/취소 품목 변동 피드 */
-        get: operations["get_radar_permits_api_v1_radar_permits_get"];
+        /** 신규 허가 · 취하/취소 품목 변동 목록 */
+        get: operations["get_updates_permits_api_v1_updates_permits_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -690,15 +690,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/radar/changes": {
+    "/api/v1/updates/changes": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 허가사항 변경 피드 및 항목별 날짜 파싱 타임라인 */
-        get: operations["get_radar_changes_api_v1_radar_changes_get"];
+        /** 허가사항 변경 현황 및 항목별 날짜 타임라인 */
+        get: operations["get_updates_changes_api_v1_updates_changes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -707,15 +707,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/radar/pricing": {
+    "/api/v1/updates/pricing": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 심평원 약가 고시 적용일별 품목 및 상한가 변동 피드 */
-        get: operations["get_radar_pricing_api_v1_radar_pricing_get"];
+        /** 심평원 약가 고시 적용일별 품목 및 상한가 변동 현황 */
+        get: operations["get_updates_pricing_api_v1_updates_pricing_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -724,15 +724,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/radar/exclusivity": {
+    "/api/v1/updates/exclusivity": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 독점권(특허 · 자료보호) 만료 예정 탐색 레이더 */
-        get: operations["get_radar_exclusivity_api_v1_radar_exclusivity_get"];
+        /** 특허 · 의약품 자료보호 만료 예정 품목 현황 */
+        get: operations["get_updates_exclusivity_api_v1_updates_exclusivity_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -900,11 +900,6 @@ export interface components {
             data: components["schemas"]["FilterMetaResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
-        /** ApiResponse[RadarSummaryResponse] */
-        ApiResponse_RadarSummaryResponse_: {
-            data: components["schemas"]["RadarSummaryResponse"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
         /** ApiResponse[Union[DrugEasyGuideResponse, NoneType]] */
         ApiResponse_Union_DrugEasyGuideResponse__NoneType__: {
             data: components["schemas"]["DrugEasyGuideResponse"] | null;
@@ -913,6 +908,11 @@ export interface components {
         /** ApiResponse[Union[DrugIdentResponse, NoneType]] */
         ApiResponse_Union_DrugIdentResponse__NoneType__: {
             data: components["schemas"]["DrugIdentResponse"] | null;
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[UpdatesSummaryResponse] */
+        ApiResponse_UpdatesSummaryResponse_: {
+            data: components["schemas"]["UpdatesSummaryResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /** ApiResponse[list[DrugAutocompleteItem]] */
@@ -3593,253 +3593,6 @@ export interface components {
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
         };
-        /** RadarApplyDateBucket */
-        RadarApplyDateBucket: {
-            /**
-             * Apply Start Date
-             * Format: date
-             */
-            apply_start_date: string;
-            /** Drug Count */
-            drug_count: number;
-        };
-        /** RadarChangeItem */
-        RadarChangeItem: {
-            /** Item Seq */
-            item_seq: string;
-            /** Item Name */
-            item_name: string;
-            /** Entp Name */
-            entp_name?: string | null;
-            /** Etc Otc Name */
-            etc_otc_name?: string | null;
-            /** Is Active Permit */
-            is_active_permit: boolean;
-            /** Change Date */
-            change_date?: string | null;
-            /** Latest Categories */
-            latest_categories: string[];
-            /** Timeline */
-            timeline: components["schemas"]["ParsedChangeHistoryEvent"][];
-            /** Main Ingr Summary */
-            main_ingr_summary?: string | null;
-            /** Item Image */
-            item_image?: string | null;
-            /** Route */
-            route?: string | null;
-            /** Form Name */
-            form_name?: string | null;
-        };
-        /** RadarChangesResponse */
-        RadarChangesResponse: {
-            /** Data */
-            data: components["schemas"]["RadarChangeItem"][];
-            pagination: components["schemas"]["PaginationMeta"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        /** RadarExclusivityItem */
-        RadarExclusivityItem: {
-            /** Item Seq */
-            item_seq: string;
-            /** Item Name */
-            item_name: string;
-            /** Entp Name */
-            entp_name?: string | null;
-            /** Etc Otc Name */
-            etc_otc_name?: string | null;
-            /** Main Ingr Summary */
-            main_ingr_summary?: string | null;
-            /** Ingr Code */
-            ingr_code?: string | null;
-            /** Pay Type Label */
-            pay_type_label: string;
-            /** Max Price */
-            max_price?: number | null;
-            /**
-             * Is New Drug
-             * @default false
-             */
-            is_new_drug: boolean;
-            /**
-             * Is Comp Drug
-             * @default false
-             */
-            is_comp_drug: boolean;
-            /** Active Patent Count */
-            active_patent_count: number;
-            /** Earliest Patent End */
-            earliest_patent_end?: string | null;
-            /** Latest Patent End */
-            latest_patent_end?: string | null;
-            /** Data Protect End Date */
-            data_protect_end_date?: string | null;
-            /**
-             * Next Expiry Date
-             * Format: date
-             */
-            next_expiry_date: string;
-            /**
-             * Final Expiry Date
-             * Format: date
-             */
-            final_expiry_date: string;
-            /** Days To Next Expiry */
-            days_to_next_expiry: number;
-            /** D Day Label */
-            d_day_label: string;
-            /** Barrier Labels */
-            barrier_labels: string[];
-            /** Same Ingr Peer Count */
-            same_ingr_peer_count: number;
-            /** Item Image */
-            item_image?: string | null;
-            /** Route */
-            route?: string | null;
-            /** Form Name */
-            form_name?: string | null;
-        };
-        /** RadarExclusivityResponse */
-        RadarExclusivityResponse: {
-            /** Data */
-            data: components["schemas"]["RadarExclusivityItem"][];
-            pagination: components["schemas"]["PaginationMeta"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        /** RadarPermitItem */
-        RadarPermitItem: {
-            /**
-             * Event Type
-             * @enum {string}
-             */
-            event_type: "permit" | "cancel";
-            /** Event Date */
-            event_date?: string | null;
-            /** Item Seq */
-            item_seq: string;
-            /** Item Name */
-            item_name: string;
-            /** Entp Name */
-            entp_name?: string | null;
-            /** Etc Otc Name */
-            etc_otc_name?: string | null;
-            /** Is Active Permit */
-            is_active_permit: boolean;
-            /** Cancel Status */
-            cancel_status?: string | null;
-            /** Main Ingr Summary */
-            main_ingr_summary?: string | null;
-            /** Class Name */
-            class_name?: string | null;
-            /** Edi Code */
-            edi_code?: string | null;
-            /** Pay Type Label */
-            pay_type_label: string;
-            /** Max Price */
-            max_price?: number | null;
-            /**
-             * Is New Drug
-             * @default false
-             */
-            is_new_drug: boolean;
-            /**
-             * Is Comp Drug
-             * @default false
-             */
-            is_comp_drug: boolean;
-            /**
-             * Is Bioeq
-             * @default false
-             */
-            is_bioeq: boolean;
-            /** Item Image */
-            item_image?: string | null;
-            /** Route */
-            route?: string | null;
-            /** Form Name */
-            form_name?: string | null;
-        };
-        /** RadarPermitsResponse */
-        RadarPermitsResponse: {
-            /** Data */
-            data: components["schemas"]["RadarPermitItem"][];
-            pagination: components["schemas"]["PaginationMeta"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        /** RadarPricingItem */
-        RadarPricingItem: {
-            /** Item Seq */
-            item_seq: string;
-            /** Item Name */
-            item_name: string;
-            /** Entp Name */
-            entp_name?: string | null;
-            /** Etc Otc Name */
-            etc_otc_name?: string | null;
-            /** Edi Code */
-            edi_code?: string | null;
-            /** Apply Start Date */
-            apply_start_date?: string | null;
-            /** Pay Type Label */
-            pay_type_label: string;
-            /** Max Price */
-            max_price?: number | null;
-            /** Prev Max Price */
-            prev_max_price?: number | null;
-            /** Price Change */
-            price_change?: number | null;
-            /** Price Change Pct */
-            price_change_pct?: number | null;
-            /** Hira Spec */
-            hira_spec?: string | null;
-            /** Hira Unit */
-            hira_unit?: string | null;
-            /** Subst Possible Label */
-            subst_possible_label?: string | null;
-            /** Main Ingr Summary */
-            main_ingr_summary?: string | null;
-            /** Item Image */
-            item_image?: string | null;
-            /** Route */
-            route?: string | null;
-            /** Form Name */
-            form_name?: string | null;
-        };
-        /** RadarPricingResponse */
-        RadarPricingResponse: {
-            /** Data */
-            data: components["schemas"]["RadarPricingItem"][];
-            /** Recent Apply Dates */
-            recent_apply_dates: components["schemas"]["RadarApplyDateBucket"][];
-            pagination: components["schemas"]["PaginationMeta"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
-        /** RadarSummaryResponse */
-        RadarSummaryResponse: {
-            /** Latest Permit Date */
-            latest_permit_date?: string | null;
-            /** Latest Cancel Date */
-            latest_cancel_date?: string | null;
-            /** Latest Change Date */
-            latest_change_date?: string | null;
-            /** Latest Price Apply Date */
-            latest_price_apply_date?: string | null;
-            /** Recent Permits 30D */
-            recent_permits_30d: number;
-            /** Recent Permits 90D */
-            recent_permits_90d: number;
-            /** Recent Cancels 90D */
-            recent_cancels_90d: number;
-            /** Recent Changes 30D */
-            recent_changes_30d: number;
-            /** Latest Price Notice Count */
-            latest_price_notice_count: number;
-            /** Expiring Exclusivity 36M */
-            expiring_exclusivity_36m: number;
-            /** Active Recall Drugs */
-            active_recall_drugs: number;
-            /** Recent Shortage Drugs */
-            recent_shortage_drugs: number;
-        };
         /** ReadyResponse */
         ReadyResponse: {
             /** Status */
@@ -3967,6 +3720,253 @@ export interface components {
             data: components["schemas"]["DrugSupplyShortageItem"][];
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesApplyDateBucket */
+        UpdatesApplyDateBucket: {
+            /**
+             * Apply Start Date
+             * Format: date
+             */
+            apply_start_date: string;
+            /** Drug Count */
+            drug_count: number;
+        };
+        /** UpdatesChangeItem */
+        UpdatesChangeItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Change Date */
+            change_date?: string | null;
+            /** Latest Categories */
+            latest_categories: string[];
+            /** Timeline */
+            timeline: components["schemas"]["ParsedChangeHistoryEvent"][];
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesChangesResponse */
+        UpdatesChangesResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesChangeItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesExclusivityItem */
+        UpdatesExclusivityItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Ingr Code */
+            ingr_code?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /** Active Patent Count */
+            active_patent_count: number;
+            /** Earliest Patent End */
+            earliest_patent_end?: string | null;
+            /** Latest Patent End */
+            latest_patent_end?: string | null;
+            /** Data Protect End Date */
+            data_protect_end_date?: string | null;
+            /**
+             * Next Expiry Date
+             * Format: date
+             */
+            next_expiry_date: string;
+            /**
+             * Final Expiry Date
+             * Format: date
+             */
+            final_expiry_date: string;
+            /** Days To Next Expiry */
+            days_to_next_expiry: number;
+            /** D Day Label */
+            d_day_label: string;
+            /** Barrier Labels */
+            barrier_labels: string[];
+            /** Same Ingr Peer Count */
+            same_ingr_peer_count: number;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesExclusivityResponse */
+        UpdatesExclusivityResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesExclusivityItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesPermitItem */
+        UpdatesPermitItem: {
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "permit" | "cancel";
+            /** Event Date */
+            event_date?: string | null;
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Cancel Status */
+            cancel_status?: string | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Class Name */
+            class_name?: string | null;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /**
+             * Is Bioeq
+             * @default false
+             */
+            is_bioeq: boolean;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesPermitsResponse */
+        UpdatesPermitsResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesPermitItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesPricingItem */
+        UpdatesPricingItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Apply Start Date */
+            apply_start_date?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /** Prev Max Price */
+            prev_max_price?: number | null;
+            /** Price Change */
+            price_change?: number | null;
+            /** Price Change Pct */
+            price_change_pct?: number | null;
+            /** Hira Spec */
+            hira_spec?: string | null;
+            /** Hira Unit */
+            hira_unit?: string | null;
+            /** Subst Possible Label */
+            subst_possible_label?: string | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesPricingResponse */
+        UpdatesPricingResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesPricingItem"][];
+            /** Recent Apply Dates */
+            recent_apply_dates: components["schemas"]["UpdatesApplyDateBucket"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesSummaryResponse */
+        UpdatesSummaryResponse: {
+            /** Latest Permit Date */
+            latest_permit_date?: string | null;
+            /** Latest Cancel Date */
+            latest_cancel_date?: string | null;
+            /** Latest Change Date */
+            latest_change_date?: string | null;
+            /** Latest Price Apply Date */
+            latest_price_apply_date?: string | null;
+            /** Recent Permits 30D */
+            recent_permits_30d: number;
+            /** Recent Permits 90D */
+            recent_permits_90d: number;
+            /** Recent Cancels 90D */
+            recent_cancels_90d: number;
+            /** Recent Changes 30D */
+            recent_changes_30d: number;
+            /** Latest Price Notice Count */
+            latest_price_notice_count: number;
+            /** Expiring Exclusivity 36M */
+            expiring_exclusivity_36m: number;
+            /** Active Recall Drugs */
+            active_recall_drugs: number;
+            /** Recent Shortage Drugs */
+            recent_shortage_drugs: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -5302,7 +5302,7 @@ export interface operations {
             };
         };
     };
-    get_radar_summary_api_v1_radar_summary_get: {
+    get_updates_summary_api_v1_updates_summary_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -5317,12 +5317,12 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_RadarSummaryResponse_"];
+                    "application/json": components["schemas"]["ApiResponse_UpdatesSummaryResponse_"];
                 };
             };
         };
     };
-    get_radar_permits_api_v1_radar_permits_get: {
+    get_updates_permits_api_v1_updates_permits_get: {
         parameters: {
             query?: {
                 /** @description permit=신규허가, cancel=취하·취소, all=전체 */
@@ -5350,7 +5350,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RadarPermitsResponse"];
+                    "application/json": components["schemas"]["UpdatesPermitsResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5364,7 +5364,7 @@ export interface operations {
             };
         };
     };
-    get_radar_changes_api_v1_radar_changes_get: {
+    get_updates_changes_api_v1_updates_changes_get: {
         parameters: {
             query?: {
                 /** @description 조회 기간 일수 (0=전체 최신순) */
@@ -5390,7 +5390,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RadarChangesResponse"];
+                    "application/json": components["schemas"]["UpdatesChangesResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5404,7 +5404,7 @@ export interface operations {
             };
         };
     };
-    get_radar_pricing_api_v1_radar_pricing_get: {
+    get_updates_pricing_api_v1_updates_pricing_get: {
         parameters: {
             query?: {
                 /** @description 특정 심평원 고시 적용일 필터 (YYYY-MM-DD) */
@@ -5430,7 +5430,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RadarPricingResponse"];
+                    "application/json": components["schemas"]["UpdatesPricingResponse"];
                 };
             };
             /** @description Validation Error */
@@ -5444,7 +5444,7 @@ export interface operations {
             };
         };
     };
-    get_radar_exclusivity_api_v1_radar_exclusivity_get: {
+    get_updates_exclusivity_api_v1_updates_exclusivity_get: {
         parameters: {
             query?: {
                 /** @description 만료 도래 범위 개월수 (12/36/60, 0=전체 존속) */
@@ -5470,7 +5470,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RadarExclusivityResponse"];
+                    "application/json": components["schemas"]["UpdatesExclusivityResponse"];
                 };
             };
             /** @description Validation Error */

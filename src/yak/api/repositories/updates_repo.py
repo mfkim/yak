@@ -11,7 +11,7 @@ def _escape_like(raw: str) -> str:
     return raw.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
-def fetch_radar_summary(conn: Connection) -> dict[str, Any]:
+def fetch_updates_summary(conn: Connection) -> dict[str, Any]:
     master_row = dict(
         conn.execute(
             text(
@@ -94,7 +94,7 @@ def fetch_radar_summary(conn: Connection) -> dict[str, Any]:
     }
 
 
-def fetch_radar_permits(
+def fetch_updates_permits(
     conn: Connection,
     *,
     kind: str,
@@ -199,7 +199,7 @@ _CHANGE_CATEGORY_REGEX: dict[str, str] = {
 }
 
 
-def fetch_radar_changes(
+def fetch_updates_changes(
     conn: Connection,
     *,
     days: int,
@@ -249,7 +249,6 @@ def fetch_radar_changes(
 
     params["limit"] = size
     params["offset"] = (page - 1) * size
-    # LATERAL 컬럼(permit_no, big_image_url, bioeq_notice_date, comp_drug_type)을 조회하지 않아 조인 프루닝 유지
     sql = f"""
         SELECT d.item_seq, d.item_name, d.entp_name, d.etc_otc_name,
                d.is_active_permit, d.change_date, d.change_history,
@@ -264,7 +263,7 @@ def fetch_radar_changes(
     return rows, total
 
 
-def fetch_radar_pricing(
+def fetch_updates_pricing(
     conn: Connection,
     *,
     apply_date: date | None,
@@ -345,7 +344,6 @@ def fetch_radar_pricing(
     """
     rows = [dict(r) for r in conn.execute(text(sql), params).mappings().all()]
 
-    # 페이지 내 20개 품목에 대해서만 약가 시계열을 인덱스 푸시다운으로 조회하여 직전 약가 대비 증감 결합
     seqs = [str(r["item_seq"]) for r in rows]
     prev_price_map: dict[str, int] = {}
     if seqs:
@@ -383,7 +381,7 @@ def fetch_radar_pricing(
     return rows, recent_buckets, prev_price_map, total
 
 
-def fetch_radar_exclusivity(
+def fetch_updates_exclusivity(
     conn: Connection,
     *,
     horizon_months: int,

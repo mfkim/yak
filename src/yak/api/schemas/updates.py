@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from yak.api.schemas.common import PaginationMeta, ResponseMeta
 
 
-class RadarSummaryResponse(BaseModel):
+class UpdatesSummaryResponse(BaseModel):
     latest_permit_date: date | None = None
     latest_cancel_date: date | None = None
     latest_change_date: date | None = None
@@ -23,7 +23,7 @@ class RadarSummaryResponse(BaseModel):
     recent_shortage_drugs: int
 
 
-class RadarPermitItem(BaseModel):
+class UpdatesPermitItem(BaseModel):
     event_type: Literal["permit", "cancel"]
     event_date: date | None = None
     item_seq: str
@@ -45,8 +45,8 @@ class RadarPermitItem(BaseModel):
     form_name: str | None = None
 
 
-class RadarPermitsResponse(BaseModel):
-    data: list[RadarPermitItem]
+class UpdatesPermitsResponse(BaseModel):
+    data: list[UpdatesPermitItem]
     pagination: PaginationMeta
     meta: ResponseMeta
 
@@ -72,7 +72,7 @@ class ParsedChangeHistoryEvent(BaseModel):
     raw_label: str
 
 
-class RadarChangeItem(BaseModel):
+class UpdatesChangeItem(BaseModel):
     item_seq: str
     item_name: str
     entp_name: str | None = None
@@ -87,18 +87,18 @@ class RadarChangeItem(BaseModel):
     form_name: str | None = None
 
 
-class RadarChangesResponse(BaseModel):
-    data: list[RadarChangeItem]
+class UpdatesChangesResponse(BaseModel):
+    data: list[UpdatesChangeItem]
     pagination: PaginationMeta
     meta: ResponseMeta
 
 
-class RadarApplyDateBucket(BaseModel):
+class UpdatesApplyDateBucket(BaseModel):
     apply_start_date: date
     drug_count: int
 
 
-class RadarPricingItem(BaseModel):
+class UpdatesPricingItem(BaseModel):
     item_seq: str
     item_name: str
     entp_name: str | None = None
@@ -119,14 +119,14 @@ class RadarPricingItem(BaseModel):
     form_name: str | None = None
 
 
-class RadarPricingResponse(BaseModel):
-    data: list[RadarPricingItem]
-    recent_apply_dates: list[RadarApplyDateBucket]
+class UpdatesPricingResponse(BaseModel):
+    data: list[UpdatesPricingItem]
+    recent_apply_dates: list[UpdatesApplyDateBucket]
     pagination: PaginationMeta
     meta: ResponseMeta
 
 
-class RadarExclusivityItem(BaseModel):
+class UpdatesExclusivityItem(BaseModel):
     item_seq: str
     item_name: str
     entp_name: str | None = None
@@ -152,7 +152,7 @@ class RadarExclusivityItem(BaseModel):
     form_name: str | None = None
 
 
-class RadarExclusivityResponse(BaseModel):
-    data: list[RadarExclusivityItem]
+class UpdatesExclusivityResponse(BaseModel):
+    data: list[UpdatesExclusivityItem]
     pagination: PaginationMeta
     meta: ResponseMeta

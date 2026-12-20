@@ -217,7 +217,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
         >
           <GitCompareArrows className="h-3.5 w-3.5" />
           <span className="sr-only sm:not-sr-only">
-            {inCompare ? "비교됨" : "비교"}
+            비교
           </span>
         </button>
 
@@ -236,7 +236,7 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
         >
           <ShieldAlert className="h-3.5 w-3.5" />
           <span className="sr-only sm:not-sr-only">
-            {inDur ? "DUR됨" : "DUR"}
+            DUR
           </span>
         </button>
       </div>

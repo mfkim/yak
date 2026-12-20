@@ -17,10 +17,10 @@ import {
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type {
-  RadarChangesQuery,
-  RadarExclusivityQuery,
-  RadarPermitsQuery,
-  RadarPricingQuery,
+  UpdatesChangesQuery,
+  UpdatesExclusivityQuery,
+  UpdatesPermitsQuery,
+  UpdatesPricingQuery,
 } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -39,12 +39,12 @@ import {
   formatSignedPrice,
 } from "@/lib/format";
 
-type RadarTabKey = "permits" | "changes" | "pricing" | "exclusivity";
-type PermitKind = NonNullable<RadarPermitsQuery["kind"]>;
-type ChangeCategory = NonNullable<RadarChangesQuery["category"]>;
-type ExclusivityBarrier = NonNullable<RadarExclusivityQuery["barrier"]>;
+type UpdatesTabKey = "permits" | "changes" | "pricing" | "exclusivity";
+type PermitKind = NonNullable<UpdatesPermitsQuery["kind"]>;
+type ChangeCategory = NonNullable<UpdatesChangesQuery["category"]>;
+type ExclusivityBarrier = NonNullable<UpdatesExclusivityQuery["barrier"]>;
 
-function parseTabParam(raw: string | null): RadarTabKey {
+function parseTabParam(raw: string | null): UpdatesTabKey {
   if (
     raw === "permits" ||
     raw === "changes" ||
@@ -65,11 +65,10 @@ function changeBadgeTone(
   return "slate";
 }
 
-export function RadarPage() {
+export function UpdatesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseTabParam(searchParams.get("tab"));
 
-  // 공통 검색어 + 탭별 필터 상태
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q.trim(), 220);
 
@@ -90,19 +89,19 @@ export function RadarPage() {
 
   const [page, setPage] = useState(1);
 
-  function selectTab(next: RadarTabKey) {
+  function selectTab(next: UpdatesTabKey) {
     setPage(1);
     setSearchParams(next === "permits" ? {} : { tab: next });
   }
 
   const summaryQuery = useQuery({
-    queryKey: queryKeys.radar.summary(),
+    queryKey: queryKeys.updates.summary(),
     staleTime: 60_000,
     queryFn: async () =>
-      unwrapApi(await apiClient.GET("/api/v1/radar/summary")).data,
+      unwrapApi(await apiClient.GET("/api/v1/updates/summary")).data,
   });
 
-  const permitsParams: RadarPermitsQuery = {
+  const permitsParams: UpdatesPermitsQuery = {
     kind: permitKind,
     days: permitDays,
     etc_otc: permitEtcOtc || undefined,
@@ -112,18 +111,18 @@ export function RadarPage() {
     size: 15,
   };
   const permitsQuery = useQuery({
-    queryKey: queryKeys.radar.permits(permitsParams),
+    queryKey: queryKeys.updates.permits(permitsParams),
     enabled: activeTab === "permits",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
-        await apiClient.GET("/api/v1/radar/permits", {
+        await apiClient.GET("/api/v1/updates/permits", {
           params: { query: permitsParams },
         }),
       ),
   });
 
-  const changesParams: RadarChangesQuery = {
+  const changesParams: UpdatesChangesQuery = {
     days: changeDays,
     category: changeCategory,
     active_only: true,
@@ -132,18 +131,18 @@ export function RadarPage() {
     size: 15,
   };
   const changesQuery = useQuery({
-    queryKey: queryKeys.radar.changes(changesParams),
+    queryKey: queryKeys.updates.changes(changesParams),
     enabled: activeTab === "changes",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
-        await apiClient.GET("/api/v1/radar/changes", {
+        await apiClient.GET("/api/v1/updates/changes", {
           params: { query: changesParams },
         }),
       ),
   });
 
-  const pricingParams: RadarPricingQuery = {
+  const pricingParams: UpdatesPricingQuery = {
     apply_date: selectedApplyDate || undefined,
     days: selectedApplyDate ? 0 : 120,
     pay_type: pricingPayType || undefined,
@@ -152,18 +151,18 @@ export function RadarPage() {
     size: 15,
   };
   const pricingQuery = useQuery({
-    queryKey: queryKeys.radar.pricing(pricingParams),
+    queryKey: queryKeys.updates.pricing(pricingParams),
     enabled: activeTab === "pricing",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
-        await apiClient.GET("/api/v1/radar/pricing", {
+        await apiClient.GET("/api/v1/updates/pricing", {
           params: { query: pricingParams },
         }),
       ),
   });
 
-  const exclusivityParams: RadarExclusivityQuery = {
+  const exclusivityParams: UpdatesExclusivityQuery = {
     horizon_months: horizonMonths,
     barrier: barrierType,
     unentered_only: unenteredOnly || undefined,
@@ -172,21 +171,25 @@ export function RadarPage() {
     size: 15,
   };
   const exclusivityQuery = useQuery({
-    queryKey: queryKeys.radar.exclusivity(exclusivityParams),
+    queryKey: queryKeys.updates.exclusivity(exclusivityParams),
     enabled: activeTab === "exclusivity",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
-        await apiClient.GET("/api/v1/radar/exclusivity", {
+        await apiClient.GET("/api/v1/updates/exclusivity", {
           params: { query: exclusivityParams },
         }),
       ),
   });
 
   const summary = summaryQuery.data;
+  const permitList = permitsQuery.data?.data ?? [];
+  const changeList = changesQuery.data?.data ?? [];
+  const pricingList = pricingQuery.data?.data ?? [];
+  const exclusivityList = exclusivityQuery.data?.data ?? [];
 
   const summaryCards: ReadonlyArray<{
-    key: RadarTabKey;
+    key: UpdatesTabKey;
     label: string;
     icon: typeof FileCheck2;
     metric: string;
@@ -227,7 +230,7 @@ export function RadarPage() {
     },
     {
       key: "exclusivity",
-      label: "독점권 만료 레이더",
+      label: "특허 · 독점 만료",
       icon: Lock,
       metric: summary
         ? `3년 내 ${formatNumber(summary.expiring_exclusivity_36m)}품목`
@@ -287,14 +290,14 @@ export function RadarPage() {
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-brand-600">
             <Activity className="h-4 w-4" />
-            인허가 · 약가 · 특허 모니터링
+            식약처 · 심평원 고시 기준
           </span>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
-            업계 변동 레이더
+            허가 · 약가 변동 현황
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            신규 허가·취하, 허가사항 변경 타임라인, 심평원 약가 고시, 향후 독점권
-            만료 품목을 한곳에서 탐색합니다.
+            신규 허가·취하, 허가사항 변경 이력, 심평원 약가 고시, 특허·독점 만료
+            예정 품목을 한곳에서 확인합니다.
           </p>
         </div>
 
@@ -365,7 +368,6 @@ export function RadarPage() {
       {/* 필터 & 검색 컨트롤 카드 */}
       <Card className="p-3.5 sm:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          {/* 탭별 좌측 핵심 필터 */}
           <div className="flex flex-wrap items-center gap-1.5">
             {activeTab === "permits" && (
               <>
@@ -587,7 +589,6 @@ export function RadarPage() {
             )}
           </div>
 
-          {/* 우측 검색창 & 필터 초기화 */}
           <div className="flex items-center gap-2">
             <div className="relative flex-1 lg:w-64">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
@@ -631,14 +632,14 @@ export function RadarPage() {
               <Skeleton key={i} className="h-20 w-full rounded-2xl" />
             ))}
           </div>
-        ) : (permitsQuery.data?.data.length ?? 0) === 0 ? (
+        ) : permitList.length === 0 ? (
           <EmptyState
             title="조건에 해당하는 인허가 변동 품목이 없습니다"
             description="조회 기간을 넓히거나 검색어를 지우고 다시 확인해 보세요."
           />
         ) : (
           <div className="space-y-2.5">
-            {permitsQuery.data!.data.map((item) => {
+            {permitList.map((item) => {
               const isPermit = item.event_type === "permit";
               const etcShort =
                 item.etc_otc_name === "전문의약품"
@@ -740,14 +741,14 @@ export function RadarPage() {
               <Skeleton key={i} className="h-24 w-full rounded-2xl" />
             ))}
           </div>
-        ) : (changesQuery.data?.data.length ?? 0) === 0 ? (
+        ) : changeList.length === 0 ? (
           <EmptyState
             title="해당 조건의 허가사항 변경 내역이 없습니다"
             description="변경 항목 필터를 '전체 항목'으로 바꾸거나 조회 기간을 넓혀 보세요."
           />
         ) : (
           <div className="space-y-2.5">
-            {changesQuery.data!.data.map((item) => (
+            {changeList.map((item) => (
               <article
                 key={item.item_seq}
                 className="group rounded-2xl border border-line bg-surface-card p-3.5 transition hover:border-brand-200 hover:shadow-[var(--shadow-card)] sm:px-4"
@@ -791,7 +792,6 @@ export function RadarPage() {
                   </span>
                 </div>
 
-                {/* 날짜별 허가변경 미니 타임라인 */}
                 {item.timeline.length > 0 && (
                   <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2.5 text-[11px] dark:border-slate-800">
                     <Clock className="h-3 w-3 shrink-0 text-slate-400" />
@@ -829,19 +829,20 @@ export function RadarPage() {
               <Skeleton key={i} className="h-20 w-full rounded-2xl" />
             ))}
           </div>
-        ) : (pricingQuery.data?.data.length ?? 0) === 0 ? (
+        ) : pricingList.length === 0 ? (
           <EmptyState
             title="해당 고시 조건의 약가 등재·개정 품목이 없습니다"
             description="다른 고시 적용일을 선택하거나 검색어를 초기화해 보세요."
           />
         ) : (
           <div className="space-y-2.5">
-            {pricingQuery.data!.data.map((item) => {
+            {pricingList.map((item) => {
+              const priceDelta = item.price_change;
               const hasDelta =
-                item.price_change !== null &&
-                item.price_change !== undefined &&
-                item.price_change !== 0;
-              const isDown = (item.price_change ?? 0) < 0;
+                priceDelta !== null &&
+                priceDelta !== undefined &&
+                priceDelta !== 0;
+              const isDown = (priceDelta ?? 0) < 0;
 
               return (
                 <article
@@ -907,7 +908,7 @@ export function RadarPage() {
                     </div>
 
                     <div className="flex items-center gap-2 text-xs">
-                      {hasDelta && (
+                      {hasDelta && priceDelta !== null && priceDelta !== undefined && (
                         <span
                           className={cn(
                             "inline-flex items-center gap-0.5 font-mono font-bold",
@@ -921,7 +922,7 @@ export function RadarPage() {
                           ) : (
                             <TrendingUp className="h-3.5 w-3.5" />
                           )}
-                          {formatSignedPrice(item.price_change!)}
+                          {formatSignedPrice(priceDelta)}
                           {item.price_change_pct !== null &&
                           item.price_change_pct !== undefined
                             ? ` (${item.price_change_pct > 0 ? "+" : ""}${item.price_change_pct}%)`
@@ -951,14 +952,14 @@ export function RadarPage() {
               <Skeleton key={i} className="h-22 w-full rounded-2xl" />
             ))}
           </div>
-        ) : (exclusivityQuery.data?.data.length ?? 0) === 0 ? (
+        ) : exclusivityList.length === 0 ? (
           <EmptyState
-            title="선택한 기간 내 만료 예정인 독점권 품목이 없습니다"
+            title="선택한 기간 내 만료 예정인 특허·독점 품목이 없습니다"
             description="탐색 범위를 '5년 내' 또는 '존속 전체'로 넓혀 확인해 보세요."
           />
         ) : (
           <div className="space-y-2.5">
-            {exclusivityQuery.data!.data.map((item) => {
+            {exclusivityList.map((item) => {
               const hasTwoStage =
                 item.final_expiry_date !== item.next_expiry_date;
               return (

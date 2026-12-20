@@ -8,20 +8,19 @@ from sqlalchemy.engine import Connection
 
 from yak.api.core.cache import CacheClient
 from yak.api.core.config import ApiSettings
-from yak.api.repositories import radar_repo
+from yak.api.repositories import updates_repo
 from yak.api.schemas.common import PaginationMeta
-from yak.api.schemas.radar import (
+from yak.api.schemas.updates import (
     ChangeCategoryCode,
     ParsedChangeHistoryEvent,
-    RadarApplyDateBucket,
-    RadarChangeItem,
-    RadarExclusivityItem,
-    RadarPermitItem,
-    RadarPricingItem,
-    RadarSummaryResponse,
+    UpdatesApplyDateBucket,
+    UpdatesChangeItem,
+    UpdatesExclusivityItem,
+    UpdatesPermitItem,
+    UpdatesPricingItem,
+    UpdatesSummaryResponse,
 )
 
-# 날짜 토큰 뒤에 오는 '/' 구분자만 줄바꿈으로 치환하여 '용법/용량' 등 라벨 내부 슬래시를 보존
 _DATED_SLASH_SPLIT_RE = re.compile(
     r"((?:19|20)\d{2}(?:[-./]\d{2}[-./]\d{2}|\d{4}))\s*/\s*"
 )
@@ -129,24 +128,24 @@ def parse_change_history(
     return events
 
 
-def get_radar_summary(
+def get_updates_summary(
     conn: Connection,
     *,
     cache: CacheClient,
     settings: ApiSettings,
-) -> tuple[RadarSummaryResponse, bool]:
-    key = cache.build_key("radar:summary", "v1")
+) -> tuple[UpdatesSummaryResponse, bool]:
+    key = cache.build_key("updates:summary", "v1")
     cached = cache.get_json(key)
     if cached is not None:
-        return RadarSummaryResponse.model_validate(cached), True
+        return UpdatesSummaryResponse.model_validate(cached), True
 
-    raw = radar_repo.fetch_radar_summary(conn)
-    model = RadarSummaryResponse.model_validate(raw)
+    raw = updates_repo.fetch_updates_summary(conn)
+    model = UpdatesSummaryResponse.model_validate(raw)
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_search)
     return model, False
 
 
-def get_radar_permits(
+def get_updates_permits(
     conn: Connection,
     *,
     cache: CacheClient,
@@ -158,14 +157,14 @@ def get_radar_permits(
     q: str | None,
     page: int,
     size: int,
-) -> tuple[list[RadarPermitItem], PaginationMeta, bool]:
+) -> tuple[list[UpdatesPermitItem], PaginationMeta, bool]:
     etc_norm = (
         _ETC_OTC_ALIASES.get(etc_otc.strip(), etc_otc.strip())
         if etc_otc and etc_otc.strip()
         else None
     )
     key = cache.build_key(
-        "radar:permits",
+        "updates:permits",
         {
             "kind": kind,
             "days": days,
@@ -178,11 +177,11 @@ def get_radar_permits(
     )
     cached = cache.get_json(key)
     if cached is not None:
-        items = [RadarPermitItem.model_validate(x) for x in cached["items"]]
+        items = [UpdatesPermitItem.model_validate(x) for x in cached["items"]]
         pagination = PaginationMeta.model_validate(cached["pagination"])
         return items, pagination, True
 
-    rows, total = radar_repo.fetch_radar_permits(
+    rows, total = updates_repo.fetch_updates_permits(
         conn,
         kind=kind,
         days=days,
@@ -193,7 +192,7 @@ def get_radar_permits(
         size=size,
     )
     items = [
-        RadarPermitItem(
+        UpdatesPermitItem(
             event_type=r["event_type"],
             event_date=r.get("event_date"),
             item_seq=str(r["item_seq"]),
@@ -228,7 +227,7 @@ def get_radar_permits(
     return items, pagination, False
 
 
-def get_radar_changes(
+def get_updates_changes(
     conn: Connection,
     *,
     cache: CacheClient,
@@ -239,9 +238,9 @@ def get_radar_changes(
     q: str | None,
     page: int,
     size: int,
-) -> tuple[list[RadarChangeItem], PaginationMeta, bool]:
+) -> tuple[list[UpdatesChangeItem], PaginationMeta, bool]:
     key = cache.build_key(
-        "radar:changes",
+        "updates:changes",
         {
             "days": days,
             "category": category,
@@ -253,11 +252,11 @@ def get_radar_changes(
     )
     cached = cache.get_json(key)
     if cached is not None:
-        items = [RadarChangeItem.model_validate(x) for x in cached["items"]]
+        items = [UpdatesChangeItem.model_validate(x) for x in cached["items"]]
         pagination = PaginationMeta.model_validate(cached["pagination"])
         return items, pagination, True
 
-    rows, total = radar_repo.fetch_radar_changes(
+    rows, total = updates_repo.fetch_updates_changes(
         conn,
         days=days,
         category=category,
@@ -266,7 +265,7 @@ def get_radar_changes(
         page=page,
         size=size,
     )
-    items: list[RadarChangeItem] = []
+    items: list[UpdatesChangeItem] = []
     for r in rows:
         chg_date: date | None = r.get("change_date")
         timeline = parse_change_history(r.get("change_history"), max_events=6)
@@ -282,7 +281,7 @@ def get_radar_changes(
             latest_cats.append(timeline[0].category_label)
 
         items.append(
-            RadarChangeItem(
+            UpdatesChangeItem(
                 item_seq=str(r["item_seq"]),
                 item_name=str(r["item_name"]),
                 entp_name=r.get("entp_name"),
@@ -310,7 +309,7 @@ def get_radar_changes(
     return items, pagination, False
 
 
-def get_radar_pricing(
+def get_updates_pricing(
     conn: Connection,
     *,
     cache: CacheClient,
@@ -321,9 +320,11 @@ def get_radar_pricing(
     q: str | None,
     page: int,
     size: int,
-) -> tuple[list[RadarPricingItem], list[RadarApplyDateBucket], PaginationMeta, bool]:
+) -> tuple[
+    list[UpdatesPricingItem], list[UpdatesApplyDateBucket], PaginationMeta, bool
+]:
     key = cache.build_key(
-        "radar:pricing",
+        "updates:pricing",
         {
             "apply_date": str(apply_date) if apply_date else None,
             "days": days,
@@ -335,14 +336,15 @@ def get_radar_pricing(
     )
     cached = cache.get_json(key)
     if cached is not None:
-        items = [RadarPricingItem.model_validate(x) for x in cached["items"]]
+        items = [UpdatesPricingItem.model_validate(x) for x in cached["items"]]
         buckets = [
-            RadarApplyDateBucket.model_validate(b) for b in cached["recent_apply_dates"]
+            UpdatesApplyDateBucket.model_validate(b)
+            for b in cached["recent_apply_dates"]
         ]
         pagination = PaginationMeta.model_validate(cached["pagination"])
         return items, buckets, pagination, True
 
-    rows, raw_buckets, prev_price_map, total = radar_repo.fetch_radar_pricing(
+    rows, raw_buckets, prev_price_map, total = updates_repo.fetch_updates_pricing(
         conn,
         apply_date=apply_date,
         days=days,
@@ -351,9 +353,9 @@ def get_radar_pricing(
         page=page,
         size=size,
     )
-    buckets = [RadarApplyDateBucket.model_validate(b) for b in raw_buckets]
+    buckets = [UpdatesApplyDateBucket.model_validate(b) for b in raw_buckets]
 
-    items: list[RadarPricingItem] = []
+    items: list[UpdatesPricingItem] = []
     for r in rows:
         seq = str(r["item_seq"])
         cur_p = r.get("max_price")
@@ -375,7 +377,7 @@ def get_radar_pricing(
         )
 
         items.append(
-            RadarPricingItem(
+            UpdatesPricingItem(
                 item_seq=seq,
                 item_name=str(r["item_name"]),
                 entp_name=r.get("entp_name"),
@@ -419,7 +421,7 @@ def _format_d_day_short(target: date, today: date) -> tuple[int, str]:
     return delta, f"D-{delta:,}"
 
 
-def get_radar_exclusivity(
+def get_updates_exclusivity(
     conn: Connection,
     *,
     cache: CacheClient,
@@ -430,9 +432,9 @@ def get_radar_exclusivity(
     q: str | None,
     page: int,
     size: int,
-) -> tuple[list[RadarExclusivityItem], PaginationMeta, bool]:
+) -> tuple[list[UpdatesExclusivityItem], PaginationMeta, bool]:
     key = cache.build_key(
-        "radar:exclusivity",
+        "updates:exclusivity",
         {
             "months": horizon_months,
             "barrier": barrier,
@@ -444,11 +446,11 @@ def get_radar_exclusivity(
     )
     cached = cache.get_json(key)
     if cached is not None:
-        items = [RadarExclusivityItem.model_validate(x) for x in cached["items"]]
+        items = [UpdatesExclusivityItem.model_validate(x) for x in cached["items"]]
         pagination = PaginationMeta.model_validate(cached["pagination"])
         return items, pagination, True
 
-    rows, total = radar_repo.fetch_radar_exclusivity(
+    rows, total = updates_repo.fetch_updates_exclusivity(
         conn,
         horizon_months=horizon_months,
         barrier=barrier,
@@ -458,7 +460,7 @@ def get_radar_exclusivity(
         size=size,
     )
     today = date.today()
-    items: list[RadarExclusivityItem] = []
+    items: list[UpdatesExclusivityItem] = []
 
     for r in rows:
         next_exp: date = r["next_expiry_date"]
@@ -474,7 +476,7 @@ def get_radar_exclusivity(
             b_labels.append(f"특허 {pat_cnt}건")
 
         items.append(
-            RadarExclusivityItem(
+            UpdatesExclusivityItem(
                 item_seq=str(r["item_seq"]),
                 item_name=str(r["item_name"]),
                 entp_name=r.get("entp_name"),
