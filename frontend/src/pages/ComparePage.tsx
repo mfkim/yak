@@ -8,6 +8,8 @@ import {
   Factory,
   GitCompareArrows,
   Megaphone,
+  RotateCcw,
+  ShieldAlert,
   Trash2,
   X,
 } from "lucide-react";
@@ -20,9 +22,15 @@ import { DrugThumb } from "@/components/ui/DrugThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { DrugQuickPicker } from "@/features/common/DrugQuickPicker";
+import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
+import { UnifiedDrugSearchBar } from "@/features/common/UnifiedDrugSearchBar";
 import { formatDate, formatPrice } from "@/lib/format";
-import { MAX_COMPARE_ITEMS, useTrayStore } from "@/stores/useTrayStore";
+import {
+  MAX_COMPARE_ITEMS,
+  useTrayStore,
+  type BatchAddResult,
+  type TrayDrugItem,
+} from "@/stores/useTrayStore";
 
 function parseItemsParam(raw: string | null): string[] {
   if (!raw) {
@@ -43,9 +51,17 @@ function parseItemsParam(raw: string | null): string[] {
 export function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
+  const [scannerResetKey, setScannerResetKey] = useState(0);
+  const [undoSnapshot, setUndoSnapshot] = useState<TrayDrugItem[] | null>(null);
+
+  function resetScanner() {
+    setScannerResetKey((k) => k + 1);
+  }
 
   const compareItems = useTrayStore((s) => s.compareItems);
   const toggleCompare = useTrayStore((s) => s.toggleCompare);
+  const addManyCompare = useTrayStore((s) => s.addManyCompare);
+  const replaceCompare = useTrayStore((s) => s.replaceCompare);
   const removeCompare = useTrayStore((s) => s.removeCompare);
   const clearCompare = useTrayStore((s) => s.clearCompare);
 
@@ -64,6 +80,19 @@ export function ComparePage() {
       unwrapApi(
         await apiClient.POST("/api/v1/drugs/compare", {
           body: { item_seqs: activeSeqs },
+        }),
+      ).data,
+  });
+
+  const singleUrlSeq =
+    usingUrlSnapshot && activeSeqs.length === 1 ? activeSeqs[0] : "";
+  const singleUrlDrugQuery = useQuery({
+    queryKey: queryKeys.drugs.detail(singleUrlSeq),
+    enabled: Boolean(singleUrlSeq),
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}", {
+          params: { path: { item_seq: singleUrlSeq } },
         }),
       ).data,
   });
@@ -105,7 +134,7 @@ export function ComparePage() {
             다중 품목 매트릭스
           </span>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900">
-            의약품 나란히 비교
+            의약품 비교
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             최대 {MAX_COMPARE_ITEMS}개 의약품의 주성분, 상한가, 위수탁 제조소(묶음),
@@ -114,6 +143,16 @@ export function ComparePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {activeSeqs.length >= 2 && (
+            <Link
+              to={`/dur?items=${encodeURIComponent(activeSeqs.join(","))}`}
+            >
+              <Button variant="secondary" size="sm">
+                <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                이 품목들 DUR 점검
+              </Button>
+            </Link>
+          )}
           {activeSeqs.length >= 2 && (
             <Button variant="secondary" size="sm" onClick={copyShareLink}>
               {copied ? (
@@ -129,89 +168,237 @@ export function ComparePage() {
               )}
             </Button>
           )}
-          {(compareItems.length > 0 || usingUrlSnapshot) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                if (usingUrlSnapshot) {
-                  setSearchParams({});
-                } else {
-                  clearCompare();
-                }
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {usingUrlSnapshot && compareItems.length > 0
-                ? "공유 보기 닫기"
-                : "전체 비우기"}
-            </Button>
-          )}
         </div>
       </div>
 
       {/* 추가 피커 */}
       <Card>
-        <p className="text-sm font-bold text-slate-900">
-          비교할 의약품 선택{" "}
-          <span className="text-brand-600">
-            ({activeSeqs.length}/{MAX_COMPARE_ITEMS})
-          </span>
-        </p>
-        <div className="mt-3">
-          <DrugQuickPicker
-            selectedSeqs={selectedSet}
-            maxItems={MAX_COMPARE_ITEMS}
-            onAdd={(drug) => {
-              if (usingUrlSnapshot) {
-                if (!selectedSet.has(drug.item_seq)) {
-                  const nextSeqs = [...activeSeqs, drug.item_seq].slice(
-                    0,
-                    MAX_COMPARE_ITEMS,
-                  );
-                  setSearchParams({ items: nextSeqs.join(",") });
-                }
-                return;
-              }
-              toggleCompare(drug);
-            }}
-          />
-        </div>
-
-        {activeSeqs.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(usingUrlSnapshot
-              ? items.length > 0
-                ? items
-                : activeSeqs.map((seq) => ({ item_seq: seq, item_name: seq }))
-              : compareItems
-            ).map((d) => (
-              <span
-                key={d.item_seq}
-                className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900"
+        {usingUrlSnapshot && (
+          <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/65 px-3.5 py-2.5 text-xs text-brand-900">
+            <span>
+              링크·대체약에서 선택한{" "}
+              <strong>{activeSeqs.length}개 품목</strong>을 비교 중입니다.
+              {compareItems.length > 0
+                ? ` (기존 내 비교함 ${compareItems.length}개 별도 보관 중)`
+                : ""}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const resolvedForTray: TrayDrugItem[] =
+                    items.length > 0
+                      ? items.map((d) => ({
+                          item_seq: d.item_seq,
+                          item_name: d.item_name,
+                          entp_name: d.entp_name,
+                          etc_otc_name: d.etc_otc_name,
+                          item_image: d.item_image,
+                        }))
+                      : activeSeqs.length === 1 && singleUrlDrugQuery.data
+                        ? [
+                            {
+                              item_seq: singleUrlDrugQuery.data.item_seq,
+                              item_name: singleUrlDrugQuery.data.item_name,
+                              entp_name: singleUrlDrugQuery.data.entp_name,
+                              etc_otc_name: singleUrlDrugQuery.data.etc_otc_name,
+                              item_image: singleUrlDrugQuery.data.item_image,
+                            },
+                          ]
+                        : activeSeqs.map((seq) => ({
+                            item_seq: seq,
+                            item_name: seq,
+                          }));
+                  replaceCompare(resolvedForTray);
+                  setSearchParams({});
+                  resetScanner();
+                }}
+                className="rounded-lg bg-brand-600 px-2.5 py-1 font-bold text-white transition hover:bg-brand-700"
               >
-                <Link to={`/drugs/${d.item_seq}`} className="hover:underline">
-                  {d.item_name}
-                </Link>
+                내 비교함에 반영
+              </button>
+              {compareItems.length > 0 && (
                 <button
                   type="button"
-                  aria-label={`${d.item_name} 제거`}
                   onClick={() => {
-                    if (usingUrlSnapshot) {
-                      const remain = activeSeqs.filter((s) => s !== d.item_seq);
-                      setSearchParams(
-                        remain.length > 0 ? { items: remain.join(",") } : {},
-                      );
-                    } else {
-                      removeCompare(d.item_seq);
-                    }
+                    setSearchParams({});
+                    resetScanner();
                   }}
-                  className="rounded-full p-0.5 text-brand-600 hover:bg-brand-100"
+                  className="font-semibold text-brand-700 hover:underline"
                 >
-                  <X className="h-3 w-3" />
+                  기존 비교함 보기
                 </button>
+              )}
+            </div>
+          </div>
+        )}
+        <UnifiedDrugSearchBar
+          key={scannerResetKey}
+          selectedSeqs={selectedSet}
+          maxItems={MAX_COMPARE_ITEMS}
+          context="compare"
+          onAddSingle={(drug) => {
+            setUndoSnapshot(null);
+            if (usingUrlSnapshot) {
+              if (!selectedSet.has(drug.item_seq)) {
+                const nextSeqs = [...activeSeqs, drug.item_seq].slice(
+                  0,
+                  MAX_COMPARE_ITEMS,
+                );
+                setSearchParams({ items: nextSeqs.join(",") });
+              }
+              return;
+            }
+            toggleCompare(drug);
+          }}
+          onAddBatch={(incoming: TrayDrugItem[]): BatchAddResult => {
+            setUndoSnapshot(null);
+            if (usingUrlSnapshot) {
+              const seen = new Set(activeSeqs);
+              const nextSeqs = [...activeSeqs];
+              let added = 0;
+              let skippedDuplicate = 0;
+              let skippedLimit = 0;
+              for (const d of incoming) {
+                if (seen.has(d.item_seq)) {
+                  skippedDuplicate += 1;
+                  continue;
+                }
+                if (nextSeqs.length >= MAX_COMPARE_ITEMS) {
+                  skippedLimit += 1;
+                  continue;
+                }
+                seen.add(d.item_seq);
+                nextSeqs.push(d.item_seq);
+                added += 1;
+              }
+              if (added > 0) {
+                setSearchParams({ items: nextSeqs.join(",") });
+              }
+              return { added, skippedDuplicate, skippedLimit };
+            }
+            return addManyCompare(incoming);
+          }}
+        />
+
+        {activeSeqs.length > 0 && (
+          <div className="mt-4 border-t border-slate-100 pt-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600">
+                비교 대상 의약품{" "}
+                <span className="text-brand-600">
+                  ({activeSeqs.length}/{MAX_COMPARE_ITEMS})
+                </span>
               </span>
-            ))}
+              <button
+                type="button"
+                onClick={() => {
+                  resetScanner();
+                  if (usingUrlSnapshot && compareItems.length > 0) {
+                    setSearchParams({});
+                    return;
+                  }
+                  if (!usingUrlSnapshot && compareItems.length > 0) {
+                    setUndoSnapshot(compareItems);
+                  } else if (usingUrlSnapshot && items.length > 0) {
+                    setUndoSnapshot(
+                      items.map((d) => ({
+                        item_seq: d.item_seq,
+                        item_name: d.item_name,
+                        entp_name: d.entp_name,
+                        etc_otc_name: d.etc_otc_name,
+                        item_image: d.item_image,
+                      })),
+                    );
+                  }
+                  clearCompare();
+                  if (searchParams.has("items")) {
+                    setSearchParams({});
+                  }
+                }}
+                title={
+                  usingUrlSnapshot && compareItems.length > 0
+                    ? "공유 보기 닫기"
+                    : "선택 품목 전체 비우기"
+                }
+                aria-label="선택 품목 전체 비우기"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(usingUrlSnapshot
+                ? items.length > 0
+                  ? items
+                  : activeSeqs.length === 1 && singleUrlDrugQuery.data
+                    ? [singleUrlDrugQuery.data]
+                    : activeSeqs.map((seq) => ({ item_seq: seq, item_name: seq }))
+                : compareItems
+              ).map((d) => (
+                <span
+                  key={d.item_seq}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900"
+                >
+                  <Link to={`/drugs/${d.item_seq}`} className="hover:underline">
+                    {d.item_name}
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`${d.item_name} 제거`}
+                    onClick={() => {
+                      if (usingUrlSnapshot) {
+                        const remain = activeSeqs.filter((s) => s !== d.item_seq);
+                        if (remain.length === 0) {
+                          resetScanner();
+                        }
+                        setSearchParams(
+                          remain.length > 0 ? { items: remain.join(",") } : {},
+                        );
+                      } else {
+                        if (compareItems.length <= 1) {
+                          resetScanner();
+                        }
+                        removeCompare(d.item_seq);
+                      }
+                    }}
+                    className="rounded-full p-0.5 text-brand-600 hover:bg-brand-100"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeSeqs.length === 0 && undoSnapshot && undoSnapshot.length > 0 && (
+          <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
+            <span>
+              선택했던 <strong>{undoSnapshot.length}개 품목</strong>을 비웠습니다.
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  replaceCompare(undoSnapshot);
+                  setUndoSnapshot(null);
+                }}
+                className="inline-flex items-center gap-1 font-bold text-brand-600 hover:underline"
+              >
+                <RotateCcw className="h-3 w-3" />
+                되돌리기
+              </button>
+              <button
+                type="button"
+                onClick={() => setUndoSnapshot(null)}
+                aria-label="되돌리기 안내 닫기"
+                className="rounded p-0.5 text-slate-400 hover:text-slate-600"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
         )}
       </Card>
@@ -221,7 +408,7 @@ export function ComparePage() {
         <EmptyState
           icon={<GitCompareArrows className="h-6 w-6 text-brand-600" />}
           title="비교할 의약품을 2개 이상 담아 주세요"
-          description="동일성분 제네릭과 오리지널 대조약의 약가·위수탁 제조소·특허·DUR 경고를 나란히 비교할 수 있습니다."
+          description="동일성분 제네릭과 오리지널 대조약의 약가·위수탁 제조소·특허·DUR 경고를 한눈에 비교할 수 있습니다."
           action={
             <Link to="/drugs">
               <Button variant="primary" size="sm">
@@ -243,7 +430,7 @@ export function ComparePage() {
             <table className="w-full min-w-[680px] border-collapse text-left text-xs">
               <thead>
                 <tr className="border-b border-line bg-slate-50/80">
-                  <th className="w-36 px-4 py-4 font-bold text-slate-500">
+                  <th className="sticky left-0 z-10 w-36 bg-slate-50 px-4 py-4 font-bold text-slate-500">
                     비교 항목
                   </th>
                   {items.map((drug) => (
@@ -273,7 +460,7 @@ export function ComparePage() {
 
               <tbody className="divide-y divide-slate-100 bg-white">
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     구분 · 허가/유통
                   </th>
                   {items.map((d) => (
@@ -302,7 +489,7 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     급여 · 상한가
                   </th>
                   {items.map((d) => {
@@ -339,7 +526,7 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     주성분
                   </th>
                   {items.map((d) => (
@@ -360,7 +547,7 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     제형 · 투여경로 · ATC
                   </th>
                   {items.map((d) => (
@@ -377,7 +564,21 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
+                    산제(분쇄) · 분할선
+                  </th>
+                  {items.map((d) => (
+                    <td key={d.item_seq} className="px-4 py-3">
+                      <DispenseSignalBadges
+                        signal={d.dispense_signal}
+                        mode="matrix"
+                      />
+                    </td>
+                  ))}
+                </tr>
+
+                <tr>
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     위수탁 묶음 · 제조원
                   </th>
                   {items.map((d) => {
@@ -427,7 +628,7 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     생동성 · 특수지정
                   </th>
                   {items.map((d) => (
@@ -481,7 +682,7 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     등재특허 · 재평가
                   </th>
                   {items.map((d) => {
@@ -540,7 +741,7 @@ export function ComparePage() {
                 </tr>
 
                 <tr>
-                  <th className="bg-slate-50/50 px-4 py-3 font-semibold text-slate-500">
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     DUR · 안전성 요약
                   </th>
                   {items.map((d) => {

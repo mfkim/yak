@@ -5,6 +5,7 @@ from datetime import date
 from pydantic import BaseModel, Field
 
 from yak.api.schemas.common import PaginationMeta, ResponseMeta
+from yak.api.schemas.dispense import DrugDispenseSignal
 
 
 class DrugDurRuleItem(BaseModel):
@@ -97,9 +98,14 @@ class DurCheckDrugBrief(BaseModel):
     entp_name: str | None = None
     etc_otc_name: str | None = None
     is_active_permit: bool
+    edi_code: str | None = None
+    route: str | None = None
+    form_name: str | None = None
+    item_image: str | None = None
     ingr_code: str | None = None
     ingr_base_code: str | None = None
     main_ingr_kor: str | None = None
+    dispense_signal: DrugDispenseSignal
 
 
 class DurCheckComboAlert(BaseModel):
@@ -150,6 +156,8 @@ class DurCheckSummary(BaseModel):
     efficacy_dup_count: int
     same_ingr_count: int
     individual_alert_count: int
+    crush_prohibit_count: int = Field(0, description="산제(가루약) 분쇄 불가 품목 수")
+    split_caution_count: int = Field(0, description="반알 분할 불가·주의 품목 수")
     has_critical_alert: bool = Field(
         ..., description="병용금기 또는 임부금기 등 중대 경고 존재 여부"
     )

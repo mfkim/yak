@@ -17,6 +17,8 @@ from yak.api.schemas.drug import (
     DrugEasyGuideResponse,
     DrugIdentResponse,
     DrugIngredientsResponse,
+    DrugResolveCodesRequest,
+    DrugResolveCodesResponse,
     DrugSearchResponse,
 )
 from yak.api.services import drug_service
@@ -206,9 +208,31 @@ def get_drug_by_code(
 
 
 @router.post(
+    "/resolve-codes",
+    response_model=ApiResponse[DrugResolveCodesResponse],
+    summary="처방전 다중 코드(EDI·표준바코드·GS1-128·품목코드) 일괄 해석",
+)
+def resolve_drug_codes(
+    payload: DrugResolveCodesRequest,
+    request: Request,
+    response: Response,
+    conn: Annotated[Connection, Depends(get_db_conn)],
+    cache: Annotated[CacheClient, Depends(get_cache)],
+) -> ApiResponse[DrugResolveCodesResponse]:
+    data, cached = drug_service.resolve_drug_codes(
+        conn,
+        cache=cache,
+        settings=request.app.state.settings,
+        raw_text=payload.raw_text,
+        codes=payload.codes,
+    )
+    return ApiResponse(data=data, meta=_build_meta(request, response, cached=cached))
+
+
+@router.post(
     "/compare",
     response_model=ApiResponse[DrugCompareResponse],
-    summary="다중 의약품 나란히 비교 (2~5개)",
+    summary="다중 의약품 비교 (2~5개)",
 )
 def compare_drugs(
     payload: DrugCompareRequest,

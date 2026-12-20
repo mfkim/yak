@@ -144,7 +144,10 @@ def get_drugs_brief_for_dur(
             text(
                 """
             SELECT item_seq, item_name, entp_name, etc_otc_name,
-                   is_active_permit, ingr_code, ingr_base_code, main_ingr_kor
+                   is_active_permit, edi_code, route, form_name, item_image,
+                   appearance, line_front, line_back,
+                   COALESCE(has_dur_split, FALSE) AS has_dur_split,
+                   ingr_code, ingr_base_code, main_ingr_kor
             FROM gold.v_drug_master
             WHERE item_seq = ANY(:seqs)
             """
