@@ -139,3 +139,32 @@ export type SupplyShortageListResponse = Json200<"/api/v1/supply-shortages", "ge
 
 export type AdminDispositionListQuery = QueryOf<"/api/v1/admin-dispositions", "get">;
 export type AdminDispositionListResponse = Json200<"/api/v1/admin-dispositions", "get">;
+
+export type DrugMarketSpectrumPayload = Json200<"/api/v1/drugs/{item_seq}/market-spectrum", "get">["data"];
+export type DrugExclusivityPayload = Json200<"/api/v1/drugs/{item_seq}/exclusivity", "get">["data"];
+
+export type UpdatesSummaryPayload = Json200<"/api/v1/updates/summary", "get">["data"];
+export type UpdatesPermitsQuery = QueryOf<"/api/v1/updates/permits", "get">;
+export type UpdatesPermitsResponse = Json200<"/api/v1/updates/permits", "get">;
+export type UpdatesChangesQuery = QueryOf<"/api/v1/updates/changes", "get">;
+export type UpdatesChangesResponse = Json200<"/api/v1/updates/changes", "get">;
+export type UpdatesPricingQuery = QueryOf<"/api/v1/updates/pricing", "get">;
+export type UpdatesPricingResponse = Json200<"/api/v1/updates/pricing", "get">;
+export type UpdatesExclusivityQuery = QueryOf<"/api/v1/updates/exclusivity", "get">;
+export type UpdatesExclusivityResponse = Json200<"/api/v1/updates/exclusivity", "get">;
+
+export type CompanyListQuery = QueryOf<"/api/v1/companies", "get">;
+export type CompanyListResponse = Json200<"/api/v1/companies", "get">;
+export type CompanyListItem = CompanyListResponse["data"][number];
+export type CompanyDetailPayload = Json200<
+  "/api/v1/companies/{identifier}",
+  "get"
+>["data"];
+export type CompanyDrugsQuery = QueryOf<
+  "/api/v1/companies/{identifier}/drugs",
+  "get"
+>;
+export type CompanyDrugsResponse = Json200<
+  "/api/v1/companies/{identifier}/drugs",
+  "get"
+>;

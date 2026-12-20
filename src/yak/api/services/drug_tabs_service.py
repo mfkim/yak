@@ -38,6 +38,7 @@ from yak.api.schemas.drug_tabs import (
     MonographSectionItem,
     OrganDosingItem,
 )
+from yak.api.services import intelligence_service
 from yak.api.services.additive_radar import (
     codes_to_labels,
     parse_exclude_additive_codes,
@@ -353,6 +354,7 @@ def get_drug_alternatives(
     q: str | None = None,
     safe_subst_only: bool = False,
     exclude_additives: str | None = None,
+    cmo_key: str | None = None,
     page: int = 1,
     size: int,
 ) -> tuple[
@@ -378,6 +380,7 @@ def get_drug_alternatives(
             "q": q.strip() if q else None,
             "safe_subst_only": safe_subst_only,
             "excl": excl_codes,
+            "cmo_key": cmo_key.strip().lower() if cmo_key and cmo_key.strip() else None,
             "page": page,
             "size": size,
         },
@@ -397,6 +400,14 @@ def get_drug_alternatives(
         cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
         raise DrugNotFoundError(item_seq)
 
+    clean_cmo = cmo_key.strip().lower() if cmo_key and cmo_key.strip() else None
+    cmo_seqs = (
+        intelligence_service.get_matching_alt_seqs_for_cmo(
+            conn, source_item_seq=item_seq, cmo_key=clean_cmo
+        )
+        if clean_cmo
+        else None
+    )
     rows, counts_raw = drug_tabs_repo.get_drug_alternatives(
         conn,
         source_item_seq=item_seq,
@@ -405,6 +416,7 @@ def get_drug_alternatives(
         q=q,
         safe_subst_only=safe_subst_only,
         exclude_additive_codes=excl_codes,
+        cmo_item_seqs=cmo_seqs,
         page=page,
         size=size,
     )
@@ -420,6 +432,9 @@ def get_drug_alternatives(
         else counts.total
     )
 
+    cmo_label_map = intelligence_service.resolve_cmo_for_item_seqs(
+        conn, [str(r["alt_item_seq"]) for r in rows]
+    )
     items: list[DrugAlternativeItem] = []
     for r in rows:
         row_data = dict(r)
@@ -447,6 +462,12 @@ def get_drug_alternatives(
             DrugAlternativeItem(
                 **row_data,
                 tab_group=tab_group,
+                alt_cmo_key=(
+                    cmo_label_map.get(str(row_data["alt_item_seq"])) or (None, None)
+                )[0],
+                alt_cmo_label=(
+                    cmo_label_map.get(str(row_data["alt_item_seq"])) or (None, None)
+                )[1],
                 alt_pay_type_label=_pay_label(row_data.get("alt_pay_type")),
                 alt_subst_possible_label=_format_subst_label(
                     row_data.get("alt_subst_possible_type")

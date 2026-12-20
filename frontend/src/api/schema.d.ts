@@ -486,6 +486,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drugs/{item_seq}/market-spectrum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 동일 주성분·함량(ingr_code) 약가 분포 스펙트럼 및 실제 제조소(CMO) 클러스터 맵 */
+        get: operations["get_drug_market_spectrum_api_v1_drugs__item_seq__market_spectrum_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drugs/{item_seq}/exclusivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 독점권 보호·만료 통합 타임라인 (특허 · PMS 재심사 · 의약품 자료보호 · 경쟁 진입 현황) */
+        get: operations["get_drug_exclusivity_api_v1_drugs__item_seq__exclusivity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ident/search": {
         parameters: {
             query?: never;
@@ -622,6 +656,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/updates/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 허가 · 약가 · 특허 만료 변동 현황 핵심 지표 요약 */
+        get: operations["get_updates_summary_api_v1_updates_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/permits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 신규 허가 · 취하/취소 품목 변동 목록 */
+        get: operations["get_updates_permits_api_v1_updates_permits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 허가사항 변경 현황 및 항목별 날짜 타임라인 */
+        get: operations["get_updates_changes_api_v1_updates_changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/pricing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 심평원 약가 고시 적용일별 품목 및 상한가 변동 현황 */
+        get: operations["get_updates_pricing_api_v1_updates_pricing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/updates/exclusivity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 특허 · 의약품 자료보호 만료 예정 품목 현황 */
+        get: operations["get_updates_exclusivity_api_v1_updates_exclusivity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 제약사 · 수탁제조소(CMO) 디렉터리 검색 및 포트폴리오 규모별 랭킹 */
+        get: operations["list_companies_api_v1_companies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{identifier}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 제약사 종합 포트폴리오 · CMO 수탁 현황 · 인허가 추세 · 규제/수급 리포트 */
+        get: operations["get_company_detail_api_v1_companies__identifier__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/companies/{identifier}/drugs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 제약사 보유 파이프라인(정상·신약/대조약·취하) 및 타사 수탁생산(CMO) 품목 목록 */
+        get: operations["get_company_drugs_api_v1_companies__identifier__drugs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -671,6 +841,11 @@ export interface components {
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[CompanyDetailResponse] */
+        ApiResponse_CompanyDetailResponse_: {
+            data: components["schemas"]["CompanyDetailResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugAdminDispositionsResponse] */
         ApiResponse_DrugAdminDispositionsResponse_: {
             data: components["schemas"]["DrugAdminDispositionsResponse"];
@@ -701,9 +876,19 @@ export interface components {
             data: components["schemas"]["DrugDurResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[DrugExclusivityResponse] */
+        ApiResponse_DrugExclusivityResponse_: {
+            data: components["schemas"]["DrugExclusivityResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[DrugIngredientsResponse] */
         ApiResponse_DrugIngredientsResponse_: {
             data: components["schemas"]["DrugIngredientsResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[DrugMarketSpectrumResponse] */
+        ApiResponse_DrugMarketSpectrumResponse_: {
+            data: components["schemas"]["DrugMarketSpectrumResponse"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /** ApiResponse[DrugMonographsResponse] */
@@ -781,6 +966,11 @@ export interface components {
             data: components["schemas"]["DrugIdentResponse"] | null;
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApiResponse[UpdatesSummaryResponse] */
+        ApiResponse_UpdatesSummaryResponse_: {
+            data: components["schemas"]["UpdatesSummaryResponse"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
         /** ApiResponse[list[DrugAutocompleteItem]] */
         ApiResponse_list_DrugAutocompleteItem__: {
             /** Data */
@@ -802,6 +992,344 @@ export interface components {
             clinical_note: string;
             /** Matched Additives */
             matched_additives: string[];
+        };
+        /** CmoClusterItem */
+        CmoClusterItem: {
+            /**
+             * Cmo Key
+             * @description 정규화 제조소 클러스터 식별키
+             */
+            cmo_key: string;
+            /**
+             * Cmo Label
+             * @description 화면 표시용 제조원명
+             */
+            cmo_label: string;
+            /**
+             * Plant Note
+             * @description 대표 공장 위치 메모
+             */
+            plant_note?: string | null;
+            /**
+             * Drug Count
+             * @description 동일성분·함량 내 해당 제조원 생산 품목 수
+             */
+            drug_count: number;
+            /**
+             * Share Pct
+             * @description 동일성분·함량 전체 대비 점유율(%)
+             */
+            share_pct: number;
+            /**
+             * Includes Source Drug
+             * @description 현재 조회 중인 품목이 이 제조원에서 생산되는지 여부
+             * @default false
+             */
+            includes_source_drug: boolean;
+            /** Min Price */
+            min_price?: number | null;
+            /** Max Price */
+            max_price?: number | null;
+        };
+        /** CompanyClassShareItem */
+        CompanyClassShareItem: {
+            /** Kfdc Class No */
+            kfdc_class_no?: string | null;
+            /** Class Name */
+            class_name: string;
+            /** Drug Count */
+            drug_count: number;
+            /** Share Pct */
+            share_pct: number;
+        };
+        /** CompanyCmoClientItem */
+        CompanyCmoClientItem: {
+            /** Company Key */
+            company_key?: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Entp Name */
+            entp_name: string;
+            /** Drug Count */
+            drug_count: number;
+        };
+        /** CompanyCmoSummary */
+        CompanyCmoSummary: {
+            /**
+             * Cmo Client Drug Count
+             * @description 타사 위탁을 받아 실제 생산해 주는 정상 허가 품목 수
+             */
+            cmo_client_drug_count: number;
+            /**
+             * Client Company Count
+             * @description 위탁 고객 제약사 수
+             */
+            client_company_count: number;
+            /**
+             * Bundle Cluster Count
+             * @description 식약처 묶음의약품 수탁 제조원 클러스터 수
+             */
+            bundle_cluster_count: number;
+            /** Plant Names */
+            plant_names: string[];
+            /** Top Clients */
+            top_clients: components["schemas"]["CompanyCmoClientItem"][];
+            /** Top Cmo Classes */
+            top_cmo_classes: components["schemas"]["CompanyClassShareItem"][];
+        };
+        /** CompanyDetailResponse */
+        CompanyDetailResponse: {
+            profile: components["schemas"]["CompanyProfile"];
+            portfolio: components["schemas"]["CompanyPortfolioSummary"];
+            /** Flagship Drugs */
+            flagship_drugs: components["schemas"]["CompanyDrugItem"][];
+            cmo_summary: components["schemas"]["CompanyCmoSummary"];
+            /** Yearly Permits */
+            yearly_permits: components["schemas"]["CompanyYearTrendItem"][];
+            regulatory: components["schemas"]["CompanyRegulatorySummary"];
+        };
+        /** CompanyDirectorySummary */
+        CompanyDirectorySummary: {
+            /** Total Active Companies */
+            total_active_companies: number;
+            /** Cmo Provider Companies */
+            cmo_provider_companies: number;
+            /** New Or Comp Companies */
+            new_or_comp_companies: number;
+        };
+        /** CompanyDrugItem */
+        CompanyDrugItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Cancel Status */
+            cancel_status?: string | null;
+            /** Permit Date */
+            permit_date?: string | null;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Class Name */
+            class_name?: string | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /**
+             * Is Bioeq
+             * @default false
+             */
+            is_bioeq: boolean;
+            /**
+             * Has Active Exclusivity
+             * @default false
+             */
+            has_active_exclusivity: boolean;
+            /**
+             * Has Active Recall
+             * @default false
+             */
+            has_active_recall: boolean;
+            /**
+             * Has Recent Supply Shortage
+             * @default false
+             */
+            has_recent_supply_shortage: boolean;
+            /** Cmo Plant Name */
+            cmo_plant_name?: string | null;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** CompanyDrugsResponse */
+        CompanyDrugsResponse: {
+            /** Company Key */
+            company_key: string;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "own" | "flagship" | "cmo" | "inactive";
+            /** Data */
+            data: components["schemas"]["CompanyDrugItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** CompanyListItem */
+        CompanyListItem: {
+            /**
+             * Company Key
+             * @description 정규화 업체 식별키 (사업자번호 우선)
+             */
+            company_key: string;
+            /**
+             * Display Name
+             * @description 화면 표시용 깔끔한 업체명
+             */
+            display_name: string;
+            /**
+             * Primary Entp Name
+             * @description 식약처 원문 대표 업체명
+             */
+            primary_entp_name: string;
+            /** Entp Eng Name */
+            entp_eng_name?: string | null;
+            /** Biz Reg No */
+            biz_reg_no?: string | null;
+            /** Active Permit Count */
+            active_permit_count: number;
+            /** Etc Count */
+            etc_count: number;
+            /** Otc Count */
+            otc_count: number;
+            /** Reimbursed Count */
+            reimbursed_count: number;
+            /** New Drug Count */
+            new_drug_count: number;
+            /** Comp Drug Count */
+            comp_drug_count: number;
+            /** Cmo Client Drug Count */
+            cmo_client_drug_count: number;
+            /** Recent 3Y Permit Count */
+            recent_3y_permit_count: number;
+            /** Top Class Name */
+            top_class_name?: string | null;
+            /** Has Active Recall */
+            has_active_recall: boolean;
+        };
+        /** CompanyListResponse */
+        CompanyListResponse: {
+            summary: components["schemas"]["CompanyDirectorySummary"];
+            /** Data */
+            data: components["schemas"]["CompanyListItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** CompanyPortfolioSummary */
+        CompanyPortfolioSummary: {
+            /** Active Permit Count */
+            active_permit_count: number;
+            /** Inactive Permit Count */
+            inactive_permit_count: number;
+            /** Etc Count */
+            etc_count: number;
+            /** Otc Count */
+            otc_count: number;
+            /** Etc Ratio Pct */
+            etc_ratio_pct: number;
+            /** Reimbursed Count */
+            reimbursed_count: number;
+            /** Imported Count */
+            imported_count: number;
+            /** Self Manufactured Count */
+            self_manufactured_count: number;
+            /** Outsourced Manufactured Count */
+            outsourced_manufactured_count: number;
+            /** New Drug Count */
+            new_drug_count: number;
+            /** Comp Drug Count */
+            comp_drug_count: number;
+            /** Bioeq Drug Count */
+            bioeq_drug_count: number;
+            /** Active Exclusivity Count */
+            active_exclusivity_count: number;
+            /** Top Therapeutic Classes */
+            top_therapeutic_classes: components["schemas"]["CompanyClassShareItem"][];
+        };
+        /** CompanyProfile */
+        CompanyProfile: {
+            /** Company Key */
+            company_key: string;
+            /** Display Name */
+            display_name: string;
+            /** Primary Entp Name */
+            primary_entp_name: string;
+            /** Entp Names */
+            entp_names: string[];
+            /** Entp Eng Name */
+            entp_eng_name?: string | null;
+            /** Biz Reg No */
+            biz_reg_no?: string | null;
+            /** Entp No Count */
+            entp_no_count: number;
+        };
+        /** CompanyRegulatoryDrugItem */
+        CompanyRegulatoryDrugItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Has Active Recall */
+            has_active_recall: boolean;
+            /** Recall Count */
+            recall_count: number;
+            /** Latest Recall Date */
+            latest_recall_date?: string | null;
+            /** Has Recent Supply Shortage */
+            has_recent_supply_shortage: boolean;
+            /** Supply Shortage Count */
+            supply_shortage_count: number;
+            /** Latest Supply Shortage Date */
+            latest_supply_shortage_date?: string | null;
+            /** Has Active Admin Disposition */
+            has_active_admin_disposition: boolean;
+            /** Admin Disposition Count */
+            admin_disposition_count: number;
+        };
+        /** CompanyRegulatorySummary */
+        CompanyRegulatorySummary: {
+            /** Active Recall Drugs */
+            active_recall_drugs: number;
+            /** Historical Recall Drugs */
+            historical_recall_drugs: number;
+            /** Total Recall Events */
+            total_recall_events: number;
+            /** Recent Shortage Drugs */
+            recent_shortage_drugs: number;
+            /** Historical Shortage Drugs */
+            historical_shortage_drugs: number;
+            /** Supply Report Target Drugs */
+            supply_report_target_drugs: number;
+            /** Active Admin Disp Drugs */
+            active_admin_disp_drugs: number;
+            /** Historical Admin Disp Drugs */
+            historical_admin_disp_drugs: number;
+            /** Flagged Drugs */
+            flagged_drugs: components["schemas"]["CompanyRegulatoryDrugItem"][];
+        };
+        /** CompanyYearTrendItem */
+        CompanyYearTrendItem: {
+            /** Year */
+            year: number;
+            /** Permit Count */
+            permit_count: number;
+            /** Cancel Count */
+            cancel_count: number;
+            /** New Or Comp Count */
+            new_or_comp_count: number;
         };
         /** DiseaseDrugItem */
         DiseaseDrugItem: {
@@ -1005,6 +1533,10 @@ export interface components {
              * @default false
              */
             alt_is_same_bundle: boolean;
+            /** Alt Cmo Key */
+            alt_cmo_key?: string | null;
+            /** Alt Cmo Label */
+            alt_cmo_label?: string | null;
             /** Alt Subst Possible Type */
             alt_subst_possible_type?: string | null;
             /** Alt Subst Possible Label */
@@ -1745,6 +2277,71 @@ export interface components {
             /** Update Date */
             update_date?: string | null;
         };
+        /** DrugExclusivityResponse */
+        DrugExclusivityResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /**
+             * Has Any Exclusivity
+             * @description 특허 · 재심사(PMS) · 자료보호 중 하나라도 존재하는지 여부
+             */
+            has_any_exclusivity: boolean;
+            /**
+             * Overall Status
+             * @enum {string}
+             */
+            overall_status: "protected" | "expired" | "untracked";
+            /**
+             * Effective End Date
+             * @description 현재 유효한 모든 독점 장벽 중 최종 만료일
+             */
+            effective_end_date?: string | null;
+            /**
+             * Earliest Milestone Date
+             * @description 현재 유효한 독점 장벽 중 가장 먼저 도래하는 1차 만료일
+             */
+            earliest_milestone_date?: string | null;
+            /** Effective D Day Label */
+            effective_d_day_label?: string | null;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /** Comp Drug Type */
+            comp_drug_type?: string | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /** New Drug Class */
+            new_drug_class?: string | null;
+            /**
+             * Active Patent Count
+             * @default 0
+             */
+            active_patent_count: number;
+            /**
+             * Total Patent Count
+             * @default 0
+             */
+            total_patent_count: number;
+            /**
+             * Same Ingr Exact Peers
+             * @description 동일 성분·함량(ingr_code) 기진입 타 품목 수
+             * @default 0
+             */
+            same_ingr_exact_peers: number;
+            /**
+             * Same Ingr Base Peers
+             * @description 동일 주성분(ingr_base_code) 기진입 타 품목 수
+             * @default 0
+             */
+            same_ingr_base_peers: number;
+            /** Barriers */
+            barriers: components["schemas"]["ExclusivityBarrierItem"][];
+        };
         /** DrugIdentResponse */
         DrugIdentResponse: {
             /** Item Seq */
@@ -1819,6 +2416,80 @@ export interface components {
             caution_additives: components["schemas"]["CautionAdditiveAlert"][];
             /** Materials */
             materials: components["schemas"]["MaterialItem"][];
+        };
+        /** DrugMarketSpectrumResponse */
+        DrugMarketSpectrumResponse: {
+            /** Item Seq */
+            item_seq: string;
+            /** Ingr Code */
+            ingr_code?: string | null;
+            /** Ingr Summary */
+            ingr_summary?: string | null;
+            /**
+             * Has Peer Market
+             * @description 동일 주성분코드(ingr_code) 내 경쟁 품목 존재 여부 (2품목 이상)
+             */
+            has_peer_market: boolean;
+            /**
+             * Active Drug Count
+             * @description 동일 ingr_code 정상 허가 총 품목 수
+             */
+            active_drug_count: number;
+            /**
+             * Reimbursed Priced Count
+             * @description 동일 기준규격 급여 상한가 보유 품목 수
+             * @default 0
+             */
+            reimbursed_priced_count: number;
+            /**
+             * Reference Spec Label
+             * @description 약가 비교 기준 단위 (예: '1정', '1캡슐')
+             */
+            reference_spec_label?: string | null;
+            /**
+             * Excluded Diff Spec Count
+             * @description 단위 규격 상이로 가격 분포 계산에서 분리된 급여 품목 수
+             * @default 0
+             */
+            excluded_diff_spec_count: number;
+            /** Min Price */
+            min_price?: number | null;
+            /** Median Price */
+            median_price?: number | null;
+            /** Max Price */
+            max_price?: number | null;
+            /** Cheapest Item Seq */
+            cheapest_item_seq?: string | null;
+            /** Cheapest Item Name */
+            cheapest_item_name?: string | null;
+            /** Source Max Price */
+            source_max_price?: number | null;
+            /** Source Pay Type Label */
+            source_pay_type_label: string;
+            /**
+             * Source Marker Pct
+             * @description 최저(0%)~최고(100%) 약가 바 위에서의 현재 품목 위치
+             */
+            source_marker_pct?: number | null;
+            /**
+             * Source Position Label
+             * @description 현재 품목 약가 위치 요약 (예: '최고가', '최저가', '상위 35%')
+             */
+            source_position_label?: string | null;
+            /** Source Cmo Key */
+            source_cmo_key?: string | null;
+            /** Source Cmo Label */
+            source_cmo_label?: string | null;
+            /** Source Cmo Plant Note */
+            source_cmo_plant_note?: string | null;
+            /** Cmo Clusters */
+            cmo_clusters: components["schemas"]["CmoClusterItem"][];
+            /**
+             * Singleton Self Or Import Count
+             * @description 타사 수탁 없이 단독 자체제조·수입으로만 생산되는 1품목 제조원 합계
+             * @default 0
+             */
+            singleton_self_or_import_count: number;
         };
         /** DrugMonographItem */
         DrugMonographItem: {
@@ -2929,6 +3600,36 @@ export interface components {
              */
             has_critical_alert: boolean;
         };
+        /** ExclusivityBarrierItem */
+        ExclusivityBarrierItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "data_protection" | "pms_reexam" | "patent";
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "expired" | "info_only" | "none";
+            /** Start Date */
+            start_date?: string | null;
+            /** End Date */
+            end_date?: string | null;
+            /**
+             * Secondary End Date
+             * @description 등재특허 복수 존속 시 최장 만료일 (end_date는 1차 최단 만료일)
+             */
+            secondary_end_date?: string | null;
+            /** Days Remaining */
+            days_remaining?: number | null;
+            /** D Day Label */
+            d_day_label?: string | null;
+            /** Detail Note */
+            detail_note?: string | null;
+        };
         /** FdaSpecificPopulationRef */
         FdaSpecificPopulationRef: {
             /** Monograph Key */
@@ -3168,6 +3869,20 @@ export interface components {
              */
             has_prev: boolean;
         };
+        /** ParsedChangeHistoryEvent */
+        ParsedChangeHistoryEvent: {
+            /** Change Date */
+            change_date?: string | null;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "efficacy" | "dosage" | "precaution" | "storage" | "appearance" | "name" | "manufacturer" | "package" | "ingredient" | "other";
+            /** Category Label */
+            category_label: string;
+            /** Raw Label */
+            raw_label: string;
+        };
         /** ParsedIngredientItem */
         ParsedIngredientItem: {
             /** Role */
@@ -3361,6 +4076,253 @@ export interface components {
             data: components["schemas"]["DrugSupplyShortageItem"][];
             pagination: components["schemas"]["PaginationMeta"];
             meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesApplyDateBucket */
+        UpdatesApplyDateBucket: {
+            /**
+             * Apply Start Date
+             * Format: date
+             */
+            apply_start_date: string;
+            /** Drug Count */
+            drug_count: number;
+        };
+        /** UpdatesChangeItem */
+        UpdatesChangeItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Change Date */
+            change_date?: string | null;
+            /** Latest Categories */
+            latest_categories: string[];
+            /** Timeline */
+            timeline: components["schemas"]["ParsedChangeHistoryEvent"][];
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesChangesResponse */
+        UpdatesChangesResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesChangeItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesExclusivityItem */
+        UpdatesExclusivityItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Ingr Code */
+            ingr_code?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /** Active Patent Count */
+            active_patent_count: number;
+            /** Earliest Patent End */
+            earliest_patent_end?: string | null;
+            /** Latest Patent End */
+            latest_patent_end?: string | null;
+            /** Data Protect End Date */
+            data_protect_end_date?: string | null;
+            /**
+             * Next Expiry Date
+             * Format: date
+             */
+            next_expiry_date: string;
+            /**
+             * Final Expiry Date
+             * Format: date
+             */
+            final_expiry_date: string;
+            /** Days To Next Expiry */
+            days_to_next_expiry: number;
+            /** D Day Label */
+            d_day_label: string;
+            /** Barrier Labels */
+            barrier_labels: string[];
+            /** Same Ingr Peer Count */
+            same_ingr_peer_count: number;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesExclusivityResponse */
+        UpdatesExclusivityResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesExclusivityItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesPermitItem */
+        UpdatesPermitItem: {
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "permit" | "cancel";
+            /** Event Date */
+            event_date?: string | null;
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Is Active Permit */
+            is_active_permit: boolean;
+            /** Cancel Status */
+            cancel_status?: string | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Class Name */
+            class_name?: string | null;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /**
+             * Is New Drug
+             * @default false
+             */
+            is_new_drug: boolean;
+            /**
+             * Is Comp Drug
+             * @default false
+             */
+            is_comp_drug: boolean;
+            /**
+             * Is Bioeq
+             * @default false
+             */
+            is_bioeq: boolean;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesPermitsResponse */
+        UpdatesPermitsResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesPermitItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesPricingItem */
+        UpdatesPricingItem: {
+            /** Item Seq */
+            item_seq: string;
+            /** Item Name */
+            item_name: string;
+            /** Entp Name */
+            entp_name?: string | null;
+            /** Etc Otc Name */
+            etc_otc_name?: string | null;
+            /** Edi Code */
+            edi_code?: string | null;
+            /** Apply Start Date */
+            apply_start_date?: string | null;
+            /** Pay Type Label */
+            pay_type_label: string;
+            /** Max Price */
+            max_price?: number | null;
+            /** Prev Max Price */
+            prev_max_price?: number | null;
+            /** Price Change */
+            price_change?: number | null;
+            /** Price Change Pct */
+            price_change_pct?: number | null;
+            /** Hira Spec */
+            hira_spec?: string | null;
+            /** Hira Unit */
+            hira_unit?: string | null;
+            /** Subst Possible Label */
+            subst_possible_label?: string | null;
+            /** Main Ingr Summary */
+            main_ingr_summary?: string | null;
+            /** Item Image */
+            item_image?: string | null;
+            /** Route */
+            route?: string | null;
+            /** Form Name */
+            form_name?: string | null;
+        };
+        /** UpdatesPricingResponse */
+        UpdatesPricingResponse: {
+            /** Data */
+            data: components["schemas"]["UpdatesPricingItem"][];
+            /** Recent Apply Dates */
+            recent_apply_dates: components["schemas"]["UpdatesApplyDateBucket"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** UpdatesSummaryResponse */
+        UpdatesSummaryResponse: {
+            /** Latest Permit Date */
+            latest_permit_date?: string | null;
+            /** Latest Cancel Date */
+            latest_cancel_date?: string | null;
+            /** Latest Change Date */
+            latest_change_date?: string | null;
+            /** Latest Price Apply Date */
+            latest_price_apply_date?: string | null;
+            /** Recent Permits 30D */
+            recent_permits_30d: number;
+            /** Recent Permits 90D */
+            recent_permits_90d: number;
+            /** Recent Cancels 90D */
+            recent_cancels_90d: number;
+            /** Recent Changes 30D */
+            recent_changes_30d: number;
+            /** Latest Price Notice Count */
+            latest_price_notice_count: number;
+            /** Expiring Exclusivity 36M */
+            expiring_exclusivity_36m: number;
+            /** Active Recall Drugs */
+            active_recall_drugs: number;
+            /** Recent Shortage Drugs */
+            recent_shortage_drugs: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -3929,6 +4891,8 @@ export interface operations {
                 safe_subst_only?: boolean;
                 /** @description 제외할 주의 첨가제 코드 (쉼표 구분: lactose,tar_color,aspartame,benzoate_paraben,sulfite,benzalkonium,benzyl_alcohol,sorbitol_fructose) */
                 exclude_additives?: string | null;
+                /** @description 특정 실제 제조소(CMO) 클러스터 필터 키 */
+                cmo_key?: string | null;
                 /** @description 페이지 번호 */
                 page?: number;
                 /** @description 페이지당 건수 (최대 50) */
@@ -4336,6 +5300,70 @@ export interface operations {
             };
         };
     };
+    get_drug_market_spectrum_api_v1_drugs__item_seq__market_spectrum_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugMarketSpectrumResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_drug_exclusivity_api_v1_drugs__item_seq__exclusivity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 품목기준코드 */
+                item_seq: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DrugExclusivityResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     search_pill_ident_api_v1_ident_search_get: {
         parameters: {
             query?: {
@@ -4617,6 +5645,303 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminDispositionListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_updates_summary_api_v1_updates_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_UpdatesSummaryResponse_"];
+                };
+            };
+        };
+    };
+    get_updates_permits_api_v1_updates_permits_get: {
+        parameters: {
+            query?: {
+                /** @description permit=신규허가, cancel=취하·취소, all=전체 */
+                kind?: "permit" | "cancel" | "all";
+                /** @description 조회 기간 일수 (0=전체 최신순) */
+                days?: number;
+                /** @description 전문의약품/일반의약품 (축약: 전문/일반) */
+                etc_otc?: string | null;
+                /** @description 신약·대조약만 보기 */
+                only_new_or_comp?: boolean;
+                /** @description 제품명·성분명·업체명 검색 */
+                q?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesPermitsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_updates_changes_api_v1_updates_changes_get: {
+        parameters: {
+            query?: {
+                /** @description 조회 기간 일수 (0=전체 최신순) */
+                days?: number;
+                /** @description 최신 변경일 기준 변경 항목 필터 */
+                category?: "all" | "efficacy" | "dosage" | "precaution" | "other";
+                /** @description 정상 유통 허가 품목만 */
+                active_only?: boolean;
+                /** @description 제품명·성분명·업체명 검색 */
+                q?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesChangesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_updates_pricing_api_v1_updates_pricing_get: {
+        parameters: {
+            query?: {
+                /** @description 특정 심평원 고시 적용일 필터 (YYYY-MM-DD) */
+                apply_date?: string | null;
+                /** @description 조회 기간 일수 (apply_date 미지정 시) */
+                days?: number;
+                /** @description 급여구분 (급여/임의불가 등) */
+                pay_type?: string | null;
+                /** @description 제품명·성분명·업체명·EDI 검색 */
+                q?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesPricingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_updates_exclusivity_api_v1_updates_exclusivity_get: {
+        parameters: {
+            query?: {
+                /** @description 만료 도래 범위 개월수 (12/36/60, 0=전체 존속) */
+                horizon_months?: number;
+                /** @description 독점 장벽 유형 필터 */
+                barrier?: "all" | "patent" | "data_protection";
+                /** @description 동일성분·함량 미진입(경쟁 0품목) 단독 오리지널만 보기 */
+                unentered_only?: boolean;
+                /** @description 제품명·성분명·업체명 검색 */
+                q?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpdatesExclusivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_companies_api_v1_companies_get: {
+        parameters: {
+            query?: {
+                /** @description 제약사명(국/영문) 또는 사업자등록번호 검색 */
+                q?: string | null;
+                /** @description 정렬 기준 (정상허가순·신약/대조약순·CMO수탁순·최근허가순·이름순) */
+                sort?: "active_desc" | "new_comp_desc" | "cmo_desc" | "recent_permits_desc" | "name_asc";
+                /** @description 타사 위탁 수탁생산(CMO) 품목 보유 업체만 보기 */
+                has_cmo?: boolean | null;
+                /** @description 신약 또는 대조약 보유 업체만 보기 */
+                has_new_or_comp?: boolean | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_detail_api_v1_companies__identifier__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 사업자등록번호, 원문 업체명 또는 정규화 업체명 */
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_CompanyDetailResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_company_drugs_api_v1_companies__identifier__drugs_get: {
+        parameters: {
+            query?: {
+                /** @description own=자사정상, flagship=신약·대조약·독점권, cmo=타사수탁생산, inactive=취하 */
+                scope?: "own" | "flagship" | "cmo" | "inactive";
+                /** @description 전문의약품/일반의약품 (축약: 전문/일반) */
+                etc_otc?: string | null;
+                /** @description 품목명·성분명·위탁사·약효군·보험코드 검색 */
+                q?: string | null;
+                /** @description 정렬 기준 */
+                sort?: "default" | "permit_desc" | "price_desc" | "price_asc" | "name_asc";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                /** @description 사업자등록번호, 원문 업체명 또는 정규화 업체명 */
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompanyDrugsResponse"];
                 };
             };
             /** @description Validation Error */

@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { FloatingTrayBar } from "./FloatingTrayBar";
 import { Footer } from "./Footer";
+import { RouteErrorBoundary } from "./RouteErrorBoundary";
 import { TopHeader } from "./TopHeader";
 
 export function AppShell() {
@@ -15,7 +16,9 @@ export function AppShell() {
     <div className="flex min-h-dvh flex-col bg-surface text-slate-900">
       <TopHeader />
       <main className="min-w-0 flex-1">
-        <Outlet />
+        <RouteErrorBoundary key={pathname}>
+          <Outlet />
+        </RouteErrorBoundary>
       </main>
       <Footer />
       <FloatingTrayBar />

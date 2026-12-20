@@ -27,6 +27,12 @@ export function Footer() {
               <Link to="/diseases" className="hover:text-slate-900">
                 상병 역검색
               </Link>
+              <Link to="/updates" className="hover:text-slate-900">
+                허가·약가 변동
+              </Link>
+              <Link to="/companies" className="hover:text-slate-900">
+                제약사·CMO
+              </Link>
               <Link to="/recalls" className="hover:text-slate-900">
                 회수·판매중지
               </Link>

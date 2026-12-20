@@ -1,5 +1,5 @@
 import { Suspense, lazy, type ReactNode } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { Skeleton } from "@/components/ui/Skeleton";
 
@@ -29,6 +29,17 @@ const ComparePage = lazy(() =>
 const DiseaseSearchPage = lazy(() =>
   import("@/pages/DiseaseSearchPage").then((m) => ({
     default: m.DiseaseSearchPage,
+  })),
+);
+const UpdatesPage = lazy(() =>
+  import("@/pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage })),
+);
+const CompaniesPage = lazy(() =>
+  import("@/pages/CompaniesPage").then((m) => ({ default: m.CompaniesPage })),
+);
+const CompanyDetailPage = lazy(() =>
+  import("@/pages/CompanyDetailPage").then((m) => ({
+    default: m.CompanyDetailPage,
   })),
 );
 const RecallsPage = lazy(() =>
@@ -118,6 +129,31 @@ export function App() {
             element={
               <LazyPage>
                 <DiseaseSearchPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="updates"
+            element={
+              <LazyPage>
+                <UpdatesPage />
+              </LazyPage>
+            }
+          />
+          <Route path="radar" element={<Navigate to="/updates" replace />} />
+          <Route
+            path="companies"
+            element={
+              <LazyPage>
+                <CompaniesPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="companies/:identifier"
+            element={
+              <LazyPage>
+                <CompanyDetailPage />
               </LazyPage>
             }
           />

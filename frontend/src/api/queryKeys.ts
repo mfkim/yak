@@ -1,12 +1,21 @@
 import type {
   AdminDispositionListQuery,
+  CompanyDrugsQuery,
+  CompanyListQuery,
   DrugAlternativesQuery,
   DrugDurComboDrugsQuery,
   DrugSearchQuery,
   PillIdentSearchQuery,
+
+
+
   RecallListQuery,
   SafetyLetterListQuery,
   SupplyShortageListQuery,
+  UpdatesChangesQuery,
+  UpdatesExclusivityQuery,
+  UpdatesPermitsQuery,
+  UpdatesPricingQuery,
 } from "./types";
 
 export const queryKeys = {
@@ -35,6 +44,10 @@ export const queryKeys = {
     alternatives: (itemSeq: string, params: DrugAlternativesQuery) =>
       ["drugs", "detail", itemSeq, "alternatives", params] as const,
     bundles: (itemSeq: string) => ["drugs", "detail", itemSeq, "bundles"] as const,
+    marketSpectrum: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "market-spectrum"] as const,
+    exclusivity: (itemSeq: string) =>
+      ["drugs", "detail", itemSeq, "exclusivity"] as const,
     patents: (itemSeq: string) => ["drugs", "detail", itemSeq, "patents"] as const,
     revaluations: (itemSeq: string) =>
       ["drugs", "detail", itemSeq, "revaluations"] as const,
@@ -93,6 +106,26 @@ export const queryKeys = {
   supplyShortages: {
     list: (params: SupplyShortageListQuery) =>
       ["supply-shortages", "list", params] as const,
+  },
+
+  companies: {
+    list: (params: CompanyListQuery) => ["companies", "list", params] as const,
+    detail: (identifier: string) =>
+      ["companies", "detail", identifier] as const,
+    drugs: (identifier: string, params: CompanyDrugsQuery) =>
+      ["companies", "detail", identifier, "drugs", params] as const,
+  },
+
+  updates: {
+    summary: () => ["updates", "summary"] as const,
+    permits: (params: UpdatesPermitsQuery) =>
+      ["updates", "permits", params] as const,
+    changes: (params: UpdatesChangesQuery) =>
+      ["updates", "changes", params] as const,
+    pricing: (params: UpdatesPricingQuery) =>
+      ["updates", "pricing", params] as const,
+    exclusivity: (params: UpdatesExclusivityQuery) =>
+      ["updates", "exclusivity", params] as const,
   },
 
   adminDispositions: {

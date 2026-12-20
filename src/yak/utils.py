@@ -326,6 +326,105 @@ _DUR_HANJA_UNITS: tuple[tuple[re.Pattern[str], str], ...] = (
 )
 
 
+_DUR_SYMBOL_MAP: tuple[tuple[str, str], ...] = (
+    ("㎎", "mg"),
+    ("㎍", "μg"),
+    ("㎏", "kg"),
+    ("㎖", "mL"),
+    ("㎕", "μL"),
+)
+
+_DUR_SHORT_UNIT_TAIL = r"(?=$|[^가-힣]|(?:을|를|이|가|은|는|의|에|에서|으로|로|씩|당|까지|만|이상|이하|미만|초과)(?=$|[^가-힣]))"
+
+_DUR_NUMERIC_UNIT_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"(\d)\s*(?:밀리그램|밀리그람|미리그램|미리그람)(?:\s*\(\s*(?:mg|㎎)\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1mg",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:마이크로그램|마이크로그람)(?:\s*\(\s*(?:μg|ug|mcg|㎍)\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1μg",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:킬로그램|킬로그람)(?:\s*\(\s*(?:kg|㎏)\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1kg",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:나노그램|나노그람)(?:\s*\(\s*ng\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1ng",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:밀리리터|밀리리타|미리리터)(?:\s*\(\s*(?:mL|ml|㎖)\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1mL",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:마이크로리터|마이크로리타)(?:\s*\(\s*(?:μL|ul|㎕)\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1μL",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*국제단위(?:\s*\(\s*(?:IU|I\.U\.)\s*\))?",
+            re.IGNORECASE,
+        ),
+        r"\1IU",
+    ),
+    (
+        re.compile(r"(\d)\s*밀리당량(?:\s*\(\s*mEq\s*\))?", re.IGNORECASE),
+        r"\1mEq",
+    ),
+    (
+        re.compile(r"(\d)\s*밀리몰(?:\s*\(\s*mmol\s*\))?", re.IGNORECASE),
+        r"\1mmol",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:그램|그람)(?:\s*\(\s*g\s*\))?" + _DUR_SHORT_UNIT_TAIL,
+            re.IGNORECASE,
+        ),
+        r"\1g",
+    ),
+    (
+        re.compile(
+            r"(\d)\s*(?:리터|리타)(?:\s*\(\s*(?:L|l|ℓ)\s*\))?" + _DUR_SHORT_UNIT_TAIL,
+            re.IGNORECASE,
+        ),
+        r"\1L",
+    ),
+)
+
+
+def normalize_dur_units(val: str | None) -> str | None:
+    """DUR 정량 기준 및 안내문 내 숫자 뒤 한글 용량 단위(2,000밀리그램 -> 2,000mg)를 표준 기호로 정규화."""
+    if val is None:
+        return None
+    s = val.strip()
+    if not s:
+        return None
+    for sym_old, sym_new in _DUR_SYMBOL_MAP:
+        s = s.replace(sym_old, sym_new)
+    for pat, repl in _DUR_NUMERIC_UNIT_RULES:
+        s = pat.sub(repl, s)
+    return s
+
+
 def clean_dur_text(val: Any) -> str | None:
     """식약처 DUR 원문의 외곽 따옴표, 마침표 공백 누락, 한자 단위(1週), 절단 어미를 정제."""
     s = clean_str(val)
@@ -339,6 +438,7 @@ def clean_dur_text(val: Any) -> str | None:
     s = _DUR_SENTENCE_DOT_RE.sub(r"\1. ", s)
     for pat, repl in _DUR_TRUNCATED_TAILS:
         s = pat.sub(repl, s)
+    s = normalize_dur_units(s) or ""
     return s or None
 
 

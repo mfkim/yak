@@ -182,6 +182,8 @@ class DrugAlternativeItem(BaseModel):
     alt_is_bioeq: bool = False
     alt_is_comp_drug: bool = False
     alt_is_same_bundle: bool = False
+    alt_cmo_key: str | None = None
+    alt_cmo_label: str | None = None
     alt_subst_possible_type: str | None = None
     alt_subst_possible_label: str | None = None
     alt_is_safe_subst: bool
