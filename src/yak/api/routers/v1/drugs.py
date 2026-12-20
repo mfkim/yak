@@ -232,7 +232,7 @@ def resolve_drug_codes(
 @router.post(
     "/compare",
     response_model=ApiResponse[DrugCompareResponse],
-    summary="다중 의약품 나란히 비교 (2~5개)",
+    summary="다중 의약품 비교 (2~5개)",
 )
 def compare_drugs(
     payload: DrugCompareRequest,

@@ -1,15 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertOctagon,
   AlertTriangle,
   Check,
+  ClipboardList,
   Copy,
   GitCompareArrows,
+  History,
   Layers,
   Pill,
-  Scissors,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -23,10 +25,10 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { BatchCodeScannerBar } from "@/features/common/BatchCodeScannerBar";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
-import { DrugQuickPicker } from "@/features/common/DrugQuickPicker";
+import { UnifiedDrugSearchBar } from "@/features/common/UnifiedDrugSearchBar";
 import { formatDate } from "@/lib/format";
+import { useDurHistoryStore } from "@/stores/useDurHistoryStore";
 import {
   MAX_COMPARE_ITEMS,
   MAX_DUR_ITEMS,
@@ -36,9 +38,7 @@ import {
 } from "@/stores/useTrayStore";
 
 function parseItemsParam(raw: string | null): string[] {
-  if (!raw) {
-    return [];
-  }
+  if (!raw) return [];
   const seen = new Set<string>();
   const out: string[] = [];
   for (const token of raw.split(",")) {
@@ -51,10 +51,26 @@ function parseItemsParam(raw: string | null): string[] {
   return out.slice(0, MAX_DUR_ITEMS);
 }
 
+function formatHistoryTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  if (sameDay) return `오늘 ${hh}:${mm}`;
+  return `${d.getMonth() + 1}.${d.getDate()} ${hh}:${mm}`;
+}
+
 export function DurCheckPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
   const [scannerResetKey, setScannerResetKey] = useState(0);
+  const [undoSnapshot, setUndoSnapshot] = useState<TrayDrugItem[] | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const durItems = useTrayStore((s) => s.durItems);
   const toggleDur = useTrayStore((s) => s.toggleDur);
@@ -63,11 +79,16 @@ export function DurCheckPage() {
   const removeDur = useTrayStore((s) => s.removeDur);
   const clearDur = useTrayStore((s) => s.clearDur);
 
+  const historyEntries = useDurHistoryStore((s) => s.entries);
+  const recordHistoryCheck = useDurHistoryStore((s) => s.recordCheck);
+  const startNewHistorySession = useDurHistoryStore((s) => s.startNewSession);
+  const removeHistoryEntry = useDurHistoryStore((s) => s.removeEntry);
+  const clearAllHistory = useDurHistoryStore((s) => s.clearHistory);
+
   function resetScanner() {
     setScannerResetKey((k) => k + 1);
   }
 
-  // 기존 DUR 점검함에 품목이 남아 있어도 ?items= 파라미터로 넘어오면 전달 목록을 최우선 표시
   const urlSeqs = parseItemsParam(searchParams.get("items"));
   const usingUrlSnapshot = urlSeqs.length > 0;
   const activeSeqs = usingUrlSnapshot
@@ -75,6 +96,7 @@ export function DurCheckPage() {
     : durItems.map((item) => item.item_seq);
 
   const selectedSet = new Set(activeSeqs);
+  const activeSignature = [...activeSeqs].sort().join(",");
 
   const checkQuery = useQuery({
     queryKey: queryKeys.dur.check(activeSeqs),
@@ -87,7 +109,6 @@ export function DurCheckPage() {
       ).data,
   });
 
-  // URL 목록에서 1개만 남았을 때도 숫자 코드가 아닌 실제 약품명을 표시하기 위한 단건 폴백
   const singleUrlSeq =
     usingUrlSnapshot && activeSeqs.length === 1 ? activeSeqs[0] : "";
   const singleUrlDrugQuery = useQuery({
@@ -102,6 +123,29 @@ export function DurCheckPage() {
   });
 
   const data = checkQuery.data;
+
+  // 점검 완료 시 최근 DUR 점검 내역 리스트에 자동 기록 (연속 스캔 중에는 상위 세트로 자동 병합)
+  useEffect(() => {
+    if (!data || data.drugs.length < 2) return;
+    recordHistoryCheck(
+      data.drugs.map((d) => ({
+        item_seq: d.item_seq,
+        item_name: d.item_name,
+        entp_name: d.entp_name,
+        etc_otc_name: d.etc_otc_name,
+        item_image: d.item_image,
+      })),
+      {
+        checkedCount: data.summary.checked_count,
+        comboCount: data.summary.combo_alert_count,
+        dupCount:
+          data.summary.efficacy_dup_count + data.summary.same_ingr_count,
+        individualCount: data.summary.individual_alert_count,
+        crushProhibitCount: data.summary.crush_prohibit_count,
+        hasCritical: data.summary.has_critical_alert,
+      },
+    );
+  }, [data, recordHistoryCheck]);
 
   const urlResolvedDrugs: TrayDrugItem[] = usingUrlSnapshot
     ? data?.drugs
@@ -125,11 +169,13 @@ export function DurCheckPage() {
         : activeSeqs.map((seq) => ({ item_seq: seq, item_name: seq }))
     : [];
 
+  const visibleTrayItems = usingUrlSnapshot ? urlResolvedDrugs : durItems;
+
   function handleAddSingle(drug: TrayDrugItem) {
+    setUndoSnapshot(null);
     if (usingUrlSnapshot) {
       if (!selectedSet.has(drug.item_seq) && activeSeqs.length < MAX_DUR_ITEMS) {
-        const nextSeqs = [...activeSeqs, drug.item_seq];
-        setSearchParams({ items: nextSeqs.join(",") });
+        setSearchParams({ items: [...activeSeqs, drug.item_seq].join(",") });
       }
       return;
     }
@@ -137,6 +183,7 @@ export function DurCheckPage() {
   }
 
   function handleAddBatch(incoming: TrayDrugItem[]): BatchAddResult {
+    setUndoSnapshot(null);
     if (usingUrlSnapshot) {
       const seen = new Set(activeSeqs);
       const nextSeqs = [...activeSeqs];
@@ -164,10 +211,24 @@ export function DurCheckPage() {
     return addManyDur(incoming);
   }
 
-  function copyShareLink() {
-    if (activeSeqs.length < 2) {
+  function handleClearAllIcon() {
+    resetScanner();
+    startNewHistorySession();
+    if (usingUrlSnapshot && durItems.length > 0) {
+      setSearchParams({});
       return;
     }
+    if (visibleTrayItems.length > 0) {
+      setUndoSnapshot(visibleTrayItems);
+    }
+    clearDur();
+    if (searchParams.has("items")) {
+      setSearchParams({});
+    }
+  }
+
+  function copyShareLink() {
+    if (activeSeqs.length < 2) return;
     const url = `${window.location.origin}/dur?items=${encodeURIComponent(activeSeqs.join(","))}`;
     void navigator.clipboard.writeText(url).then(() => {
       setCopied(true);
@@ -181,10 +242,55 @@ export function DurCheckPage() {
   const individualAlerts = data?.individual_alerts ?? [];
   const missingSeqs = data?.missing_item_seqs ?? [];
 
+  // 품목별 DUR·중복 감지 태그 집계 (종합 점검 리스트용)
+  const perDrugFlags = new Map<
+    string,
+    {
+      combo: number;
+      effDup: boolean;
+      sameIngr: boolean;
+      indivTypes: string[];
+    }
+  >();
+  if (data) {
+    for (const d of data.drugs) {
+      perDrugFlags.set(d.item_seq, {
+        combo: 0,
+        effDup: false,
+        sameIngr: false,
+        indivTypes: [],
+      });
+    }
+    for (const c of comboAlerts) {
+      const fa = perDrugFlags.get(c.item_seq_a);
+      if (fa) fa.combo += 1;
+      const fb = perDrugFlags.get(c.item_seq_b);
+      if (fb) fb.combo += 1;
+    }
+    for (const e of efficacyDupAlerts) {
+      for (const s of e.item_seqs) {
+        const f = perDrugFlags.get(s);
+        if (f) f.effDup = true;
+      }
+    }
+    for (const si of sameIngrAlerts) {
+      for (const s of si.item_seqs) {
+        const f = perDrugFlags.get(s);
+        if (f) f.sameIngr = true;
+      }
+    }
+    for (const ind of individualAlerts) {
+      const f = perDrugFlags.get(ind.item_seq);
+      const label = ind.type_name ?? ind.dur_type;
+      if (f && !f.indivTypes.includes(label)) {
+        f.indivTypes.push(label);
+      }
+    }
+  }
+
   const crushCautionCount = data
-    ? data.drugs.filter(
-        (d) => d.dispense_signal.crush_status === "caution",
-      ).length
+    ? data.drugs.filter((d) => d.dispense_signal.crush_status === "caution")
+        .length
     : 0;
 
   const nonCriticalCount = data
@@ -195,8 +301,11 @@ export function DurCheckPage() {
       crushCautionCount
     : 0;
 
+  const showHistorySection =
+    historyEntries.length > 0 && (activeSeqs.length < 2 || historyOpen);
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6">
       {/* 페이지 헤더 */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -208,20 +317,30 @@ export function DurCheckPage() {
             다제 DUR 통합 점검
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            처방전 코드 일괄 붙여넣기·바코드 스캔 또는 제품명 검색으로 2~
-            {MAX_DUR_ITEMS}개 의약품의 병용금기, 중복 투여, 산제(분쇄)·분할 가능
-            여부를 한 번에 판정합니다.
+            제품명 검색, 바코드 스캔, 처방 코드 붙여넣기를 한 창에서 입력해 2~
+            {MAX_DUR_ITEMS}개 의약품의 DUR 금기·중복 및 산제·분할 적합성을 일괄
+            판정합니다.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {activeSeqs.length >= 2 && historyEntries.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setHistoryOpen((prev) => !prev)}
+            >
+              <History className="h-3.5 w-3.5 text-brand-600" />
+              최근 점검 ({historyEntries.length})
+            </Button>
+          )}
           {activeSeqs.length >= 2 && activeSeqs.length <= MAX_COMPARE_ITEMS && (
             <Link
               to={`/compare?items=${encodeURIComponent(activeSeqs.join(","))}`}
             >
               <Button variant="secondary" size="sm">
                 <GitCompareArrows className="h-3.5 w-3.5" />
-                나란히 비교
+                비교
               </Button>
             </Link>
           )}
@@ -240,38 +359,15 @@ export function DurCheckPage() {
               )}
             </Button>
           )}
-          {(durItems.length > 0 || usingUrlSnapshot) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                resetScanner();
-                if (usingUrlSnapshot && durItems.length > 0) {
-                  setSearchParams({});
-                } else {
-                  clearDur();
-                  if (searchParams.has("items")) {
-                    setSearchParams({});
-                  }
-                }
-              }}
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {usingUrlSnapshot && durItems.length > 0
-                ? "전달 목록 닫기"
-                : "전체 비우기"}
-            </Button>
-          )}
         </div>
       </div>
 
-      {/* 의약품 선택 & 스캐너 카드 */}
+      {/* 단일 통합 입력창 & 선택 칩 카드 */}
       <Card>
         {usingUrlSnapshot && (
           <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-brand-200/80 bg-brand-50/65 px-3.5 py-2.5 text-xs text-brand-900">
             <span>
-              링크·비교함에서 전달된{" "}
-              <strong>{activeSeqs.length}개 품목</strong>을 점검 중입니다.
+              전달된 <strong>{activeSeqs.length}개 품목</strong>을 점검 중입니다.
               {durItems.length > 0
                 ? ` (기존 내 점검함 ${durItems.length}개 별도 보관 중)`
                 : ""}
@@ -304,85 +400,245 @@ export function DurCheckPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm font-bold text-slate-900">
-            점검 대상 의약품{" "}
-            <span className="text-brand-600">
-              ({activeSeqs.length}/{MAX_DUR_ITEMS})
-            </span>
-          </p>
-          <span className="text-xs text-slate-400">
-            검색 결과 카드의 체크박스 또는 핸드 바코드 스캐너로 바로 담을 수 있습니다
-          </span>
-        </div>
+        <UnifiedDrugSearchBar
+          key={scannerResetKey}
+          selectedSeqs={selectedSet}
+          maxItems={MAX_DUR_ITEMS}
+          context="dur"
+          onAddSingle={handleAddSingle}
+          onAddBatch={handleAddBatch}
+        />
 
-        <div className="mt-3 space-y-2.5">
-          <DrugQuickPicker
-            selectedSeqs={selectedSet}
-            maxItems={MAX_DUR_ITEMS}
-            onAdd={handleAddSingle}
-          />
-
-          <BatchCodeScannerBar
-            key={scannerResetKey}
-            maxItems={MAX_DUR_ITEMS}
-            currentCount={activeSeqs.length}
-            context="dur"
-            onAddBatch={handleAddBatch}
-          />
-        </div>
-
-        {/* 선택된 의약품 칩 */}
-        {activeSeqs.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(usingUrlSnapshot ? urlResolvedDrugs : durItems).map((item) => (
-              <span
-                key={item.item_seq}
-                className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900"
-              >
-                <Link
-                  to={`/drugs/${item.item_seq}`}
-                  className="hover:underline"
-                >
-                  {item.item_name}
-                </Link>
-                <button
-                  type="button"
-                  aria-label={`${item.item_name} 제거`}
-                  onClick={() => {
-                    if (usingUrlSnapshot) {
-                      const remain = activeSeqs.filter(
-                        (s) => s !== item.item_seq,
-                      );
-                      if (remain.length === 0) {
-                        resetScanner();
-                      }
-                      setSearchParams(
-                        remain.length > 0 ? { items: remain.join(",") } : {},
-                      );
-                    } else {
-                      if (durItems.length <= 1) {
-                        resetScanner();
-                      }
-                      removeDur(item.item_seq);
-                    }
-                  }}
-                  className="rounded-full p-0.5 text-brand-600 hover:bg-brand-100"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+        {/* 선택된 의약품 칩 + 바로 옆 컴팩트 비우기 아이콘 */}
+        {visibleTrayItems.length > 0 && (
+          <div className="mt-4 border-t border-slate-100 pt-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-600">
+                점검 대상 의약품{" "}
+                <span className="text-brand-600">
+                  ({visibleTrayItems.length}/{MAX_DUR_ITEMS})
+                </span>
               </span>
-            ))}
+              <button
+                type="button"
+                onClick={handleClearAllIcon}
+                title={
+                  usingUrlSnapshot && durItems.length > 0
+                    ? "전달 목록 닫기"
+                    : "선택 품목 전체 비우기"
+                }
+                aria-label="선택 품목 전체 비우기"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="mt-2 flex flex-wrap gap-2">
+              {visibleTrayItems.map((item) => (
+                <span
+                  key={item.item_seq}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50/70 px-3 py-1.5 text-xs font-semibold text-brand-900"
+                >
+                  <Link
+                    to={`/drugs/${item.item_seq}`}
+                    className="hover:underline"
+                  >
+                    {item.item_name}
+                  </Link>
+                  <button
+                    type="button"
+                    aria-label={`${item.item_name} 제거`}
+                    onClick={() => {
+                      if (usingUrlSnapshot) {
+                        const remain = activeSeqs.filter(
+                          (s) => s !== item.item_seq,
+                        );
+                        if (remain.length === 0) {
+                          resetScanner();
+                          startNewHistorySession();
+                        }
+                        setSearchParams(
+                          remain.length > 0 ? { items: remain.join(",") } : {},
+                        );
+                      } else {
+                        if (durItems.length <= 1) {
+                          resetScanner();
+                          startNewHistorySession();
+                        }
+                        removeDur(item.item_seq);
+                      }
+                    }}
+                    className="rounded-full p-0.5 text-brand-600 hover:bg-brand-100"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
           </div>
         )}
+
+        {/* 아이콘 비우기 실수 방지용 1줄 되돌리기 바 */}
+        {visibleTrayItems.length === 0 &&
+          undoSnapshot &&
+          undoSnapshot.length > 0 && (
+            <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2 text-xs text-slate-600">
+              <span>
+                선택했던 <strong>{undoSnapshot.length}개 품목</strong>을
+                비웠습니다.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    replaceDur(undoSnapshot);
+                    setUndoSnapshot(null);
+                  }}
+                  className="inline-flex items-center gap-1 font-bold text-brand-600 hover:underline"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  되돌리기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUndoSnapshot(null)}
+                  aria-label="되돌리기 안내 닫기"
+                  className="rounded p-0.5 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
       </Card>
+
+      {/* 최근 DUR 점검 내역 리스트 (비어 있을 때 기본 노출 / 점검 중에는 상단 버튼으로 토글) */}
+      {showHistorySection && (
+        <Card>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <History className="h-4 w-4 text-brand-600" />
+              <h2 className="text-sm font-bold text-slate-900">
+                최근 DUR 점검 내역
+              </h2>
+              <Badge variant="slate">{historyEntries.length}</Badge>
+            </div>
+            <button
+              type="button"
+              onClick={clearAllHistory}
+              title="최근 점검 내역 전체 비우기"
+              aria-label="최근 점검 내역 전체 비우기"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-line">
+            {historyEntries.map((entry) => {
+              const isCurrent =
+                activeSeqs.length >= 2 && entry.signature === activeSignature;
+              const leadNames = entry.drugs
+                .slice(0, 2)
+                .map((d) => d.item_name.split("(")[0].trim())
+                .join(" · ");
+              const extraCnt = Math.max(0, entry.drugs.length - 2);
+              const totalAlerts =
+                entry.summary.comboCount +
+                entry.summary.dupCount +
+                entry.summary.individualCount +
+                entry.summary.crushProhibitCount;
+
+              return (
+                <div
+                  key={entry.id}
+                  className="flex flex-col gap-2.5 px-3.5 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-bold text-slate-900">
+                        {leadNames}
+                        {extraCnt > 0 ? ` 외 ${extraCnt}종` : ""}
+                      </span>
+                      <span className="text-[11px] font-semibold text-brand-600">
+                        ({entry.drugs.length}품목)
+                      </span>
+                      <span className="font-mono text-[11px] text-slate-400">
+                        {formatHistoryTime(entry.checkedAt)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1">
+                      {entry.summary.comboCount > 0 && (
+                        <Badge variant="rose" emphasis="solid">
+                          병용금기 {entry.summary.comboCount}
+                        </Badge>
+                      )}
+                      {entry.summary.dupCount > 0 && (
+                        <Badge variant="amber">
+                          중복 {entry.summary.dupCount}
+                        </Badge>
+                      )}
+                      {entry.summary.crushProhibitCount > 0 && (
+                        <Badge variant="rose">
+                          분쇄불가 {entry.summary.crushProhibitCount}
+                        </Badge>
+                      )}
+                      {entry.summary.individualCount > 0 && (
+                        <Badge variant="slate">
+                          개별주의 {entry.summary.individualCount}
+                        </Badge>
+                      )}
+                      {totalAlerts === 0 && (
+                        <Badge variant="emerald">특이 경고 없음</Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-1.5 self-end sm:self-center">
+                    {isCurrent ? (
+                      <Badge variant="blue">현재 점검 중</Badge>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          startNewHistorySession();
+                          replaceDur(entry.drugs);
+                          if (searchParams.has("items")) {
+                            setSearchParams({});
+                          }
+                          setUndoSnapshot(null);
+                          setHistoryOpen(false);
+                        }}
+                        className="rounded-lg border border-brand-200 bg-brand-50/80 px-2.5 py-1 font-bold text-brand-700 transition hover:bg-brand-100"
+                      >
+                        불러오기
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => removeHistoryEntry(entry.id)}
+                      title="이 내역 삭제"
+                      aria-label="이 점검 내역 삭제"
+                      className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* 분석 결과 본문 */}
       {activeSeqs.length < 2 ? (
         <EmptyState
           icon={<ShieldAlert className="h-6 w-6 text-amber-500" />}
-          title="최소 2개 이상의 의약품을 선택하거나 스캔해 주세요"
-          description="보험코드(EDI) 목록 붙여넣기, 약통 바코드 연속 스캔, 또는 제품명 검색으로 2개 이상 담으면 즉시 분석합니다."
+          title="최소 2개 이상의 의약품을 담거나 스캔해 주세요"
+          description="위 통합 입력창에 처방전 보험코드 여러 줄을 바로 붙여넣거나(Ctrl+V), 약통 바코드 스캔·제품명 검색으로 2개 이상 담으면 즉시 분석합니다."
           action={
             <Link to="/drugs">
               <Button variant="primary" size="sm">
@@ -614,13 +870,13 @@ export function DurCheckPage() {
             </div>
           )}
 
-          {/* 3. 산제(가루약 분쇄) · 반알 분할 조제 적합성 일괄 점검 */}
+          {/* 3. 처방 품목별 종합 점검 리스트 (DUR · 중복 · 산제/분할 적합성 통합) */}
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
-                <Scissors className="h-4 w-4 text-brand-600" />
+                <ClipboardList className="h-4 w-4 text-brand-600" />
                 <h3 className="text-base font-bold text-slate-900">
-                  산제(가루약) · 반알 분할 조제 적합성
+                  처방 품목별 종합 점검 내역 ({data.drugs.length}품목)
                 </h3>
                 {data.summary.crush_prohibit_count > 0 && (
                   <Badge variant="rose" emphasis="solid">
@@ -632,55 +888,94 @@ export function DurCheckPage() {
                     산제 조제 주의 {crushCautionCount}품목
                   </Badge>
                 )}
-                {data.summary.crush_prohibit_count === 0 &&
-                  crushCautionCount === 0 && (
-                    <Badge variant="slate">분쇄금기 감지 없음</Badge>
-                  )}
               </div>
               <span className="text-[11px] text-slate-400">
-                식약처 DUR 분할주의 · 제형(장용/서방/연질/설하) · 낱알 분할선 기준
+                품목별 DUR 감지 현황 및 산제(가루약)·반알 분할 판정
               </span>
             </div>
 
             <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-line">
-              {data.drugs.map((d) => (
-                <div
-                  key={d.item_seq}
-                  className="flex flex-col gap-2 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Link
-                        to={`/drugs/${d.item_seq}`}
-                        className="font-bold text-slate-900 hover:text-brand-700 hover:underline"
-                      >
-                        {d.item_name}
-                      </Link>
-                      {!d.is_active_permit && (
-                        <Badge variant="rose" emphasis="solid">
-                          유통중지
-                        </Badge>
-                      )}
-                      {d.form_name && (
-                        <span className="text-[11px] text-slate-400">
-                          {d.form_name}
-                        </span>
-                      )}
-                      {d.edi_code && (
-                        <span className="font-mono text-[11px] text-slate-400">
-                          EDI {d.edi_code}
-                        </span>
-                      )}
+              {data.drugs.map((d) => {
+                const flags = perDrugFlags.get(d.item_seq);
+                const hasAnyDurFlag = Boolean(
+                  flags &&
+                    (flags.combo > 0 ||
+                      flags.effDup ||
+                      flags.sameIngr ||
+                      flags.indivTypes.length > 0),
+                );
+
+                return (
+                  <div
+                    key={d.item_seq}
+                    className="flex flex-col gap-2.5 px-4 py-3 text-xs lg:flex-row lg:items-center lg:justify-between"
+                  >
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Link
+                          to={`/drugs/${d.item_seq}`}
+                          className="font-bold text-slate-900 hover:text-brand-700 hover:underline"
+                        >
+                          {d.item_name}
+                        </Link>
+                        {!d.is_active_permit && (
+                          <Badge variant="rose" emphasis="solid">
+                            유통중지
+                          </Badge>
+                        )}
+                        {d.form_name && (
+                          <span className="text-[11px] text-slate-400">
+                            {d.form_name}
+                          </span>
+                        )}
+                        {d.edi_code && (
+                          <span className="font-mono text-[11px] text-slate-400">
+                            EDI {d.edi_code}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1">
+                        {flags && flags.combo > 0 && (
+                          <Badge variant="rose" emphasis="solid">
+                            병용금기 {flags.combo}
+                          </Badge>
+                        )}
+                        {flags?.effDup && (
+                          <Badge variant="amber">효능군 중복</Badge>
+                        )}
+                        {flags?.sameIngr && (
+                          <Badge variant="amber">동일성분 중복</Badge>
+                        )}
+                        {flags?.indivTypes.map((t) => (
+                          <Badge
+                            key={t}
+                            variant={
+                              t.includes("임부") || t.includes("연령")
+                                ? "rose"
+                                : "slate"
+                            }
+                          >
+                            {t}
+                          </Badge>
+                        ))}
+                        {!hasAnyDurFlag && (
+                          <span className="text-[11px] text-emerald-700">
+                            DUR 금기·중복 없음
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="shrink-0">
+                      <DispenseSignalBadges
+                        signal={d.dispense_signal}
+                        mode="matrix"
+                      />
                     </div>
                   </div>
-                  <div className="shrink-0">
-                    <DispenseSignalBadges
-                      signal={d.dispense_signal}
-                      mode="matrix"
-                    />
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <p className="mt-2.5 text-[11px] leading-relaxed text-slate-400">
@@ -688,11 +983,11 @@ export function DurCheckPage() {
             </p>
           </Card>
 
-          {/* 4. 개별 품목 DUR 주의사항 */}
+          {/* 4. 개별 품목 DUR 주의사항 상세 */}
           {individualAlerts.length > 0 && (
             <Card>
               <h3 className="text-base font-bold text-slate-900">
-                개별 품목 DUR 주의사항 ({individualAlerts.length}건)
+                개별 품목 DUR 주의사항 상세 ({individualAlerts.length}건)
               </h3>
               <div className="mt-3 divide-y divide-slate-100 rounded-xl border border-line">
                 {individualAlerts.map((ind, idx) => (

@@ -138,7 +138,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 다중 의약품 나란히 비교 (2~5개) */
+        /** 다중 의약품 비교 (2~5개) */
         post: operations["compare_drugs_api_v1_drugs_compare_post"];
         delete?: never;
         options?: never;
@@ -1279,7 +1279,7 @@ export interface components {
         DrugCompareRequest: {
             /**
              * Item Seqs
-             * @description 나란히 비교할 품목기준코드 목록 (2~5개)
+             * @description 비교할 품목기준코드 목록 (2~5개)
              */
             item_seqs: string[];
         };

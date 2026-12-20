@@ -166,7 +166,7 @@ class DrugCompareRequest(BaseModel):
         ...,
         min_length=2,
         max_length=5,
-        description="나란히 비교할 품목기준코드 목록 (2~5개)",
+        description="비교할 품목기준코드 목록 (2~5개)",
     )
 
 
