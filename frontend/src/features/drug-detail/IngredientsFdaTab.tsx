@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertOctagon,
+  AlertTriangle,
+  ArrowDown,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   FlaskConical,
@@ -29,6 +32,17 @@ function renderSummaryKor(raw: unknown): string | null {
     return raw.trim() || null;
   }
   return JSON.stringify(raw, null, 2);
+}
+
+function jumpToAlternativesWithExcludedAdditive(code: string) {
+  window.dispatchEvent(
+    new CustomEvent("yak:filter-alternatives", {
+      detail: { excludeAdditive: code },
+    }),
+  );
+  document
+    .getElementById("drug-alternatives-section")
+    ?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
@@ -72,7 +86,7 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
 
   return (
     <div className="space-y-5">
-      {/* 1. 국내 주성분 · 첨가제 · 원료약품 분량표 */}
+      {/* 1. 국내 주성분 · 주의 첨가제 레이더 · 원료약품 분량표 */}
       <Card>
         <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <FlaskConical className="h-4 w-4 text-brand-600" />
@@ -138,21 +152,98 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
                   )}
                 </div>
 
-                {/* 첨가제 칩 목록 */}
+                {/* 식약처 주요 주의 첨가제 레이더 */}
+                {ingrQuery.data.caution_additives.length > 0 ? (
+                  <div className="rounded-xl border border-amber-200/90 bg-amber-50/45 p-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-950">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                        <span>
+                          알레르기 · 복약주의 첨가제 감지 (
+                          {ingrQuery.data.caution_additives.length}종)
+                        </span>
+                      </div>
+                      <span className="text-[11px] text-amber-800/80">
+                        식약처 허가원문 첨가제 기재 범위 기준
+                      </span>
+                    </div>
+
+                    <div className="mt-2.5 divide-y divide-amber-200/60 rounded-lg border border-amber-200/60 bg-white">
+                      {ingrQuery.data.caution_additives.map((alert) => (
+                        <div
+                          key={alert.code}
+                          className="flex flex-col gap-2 px-3 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <Badge
+                                variant={
+                                  alert.severity === "high" ? "rose" : "amber"
+                                }
+                                emphasis={
+                                  alert.severity === "high" ? "solid" : "soft"
+                                }
+                              >
+                                {alert.label}
+                              </Badge>
+                              <span className="font-semibold text-slate-800">
+                                {alert.matched_additives.join(", ")}
+                              </span>
+                            </div>
+                            <p className="text-[11px] leading-relaxed text-slate-600">
+                              {alert.clinical_note}
+                            </p>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              jumpToAlternativesWithExcludedAdditive(alert.code)
+                            }
+                            className="no-print inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-brand-200 bg-brand-50/70 px-2.5 py-1 text-[11px] font-bold text-brand-700 transition hover:bg-brand-100 sm:self-center"
+                          >
+                            <span>{alert.label} 미기재 대체약</span>
+                            <ArrowDown className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : ingrQuery.data.has_additive_data ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                      등재된 첨가제 {ingrQuery.data.additives.length}종 중 주요 주의 첨가제(유당·아스파탐·타르색소·보존제·아황산류 등)가 감지되지 않았습니다.
+                    </span>
+                    <span className="text-[11px] text-slate-400">
+                      식약처 허가원문 첨가제 기재 기준
+                    </span>
+                  </div>
+                ) : (
+                  <div className="rounded-xl bg-slate-50 px-3.5 py-2.5 text-xs text-slate-500">
+                    식약처 허가원문에 분리 등재된 첨가제 목록이 없습니다. (무첨가를 의미하지 않으므로 아래 원료약품 분량표 또는 첨부문서를 확인해 주세요.)
+                  </div>
+                )}
+
+                {/* 전체 첨가제 칩 목록 (주의 첨가제는 amber 강조) */}
                 {ingrQuery.data.additives.length > 0 && (
                   <div>
                     <p className="mb-2 text-xs font-bold text-slate-600">
-                      첨가제 ({ingrQuery.data.additives.length}종)
+                      첨가제 전체 ({ingrQuery.data.additives.length}종)
                     </p>
                     <div className="flex flex-wrap gap-1.5">
-                      {ingrQuery.data.additives.map((add, i) => (
-                        <Badge
-                          key={`${add.raw_code ?? add.ingr_name}-${i}`}
-                          variant="slate"
-                        >
-                          {add.ingr_name ?? add.raw_code}
-                        </Badge>
-                      ))}
+                      {ingrQuery.data.additives.map((add, i) => {
+                        const isCaution =
+                          (add.caution_codes ?? []).length > 0;
+                        return (
+                          <Badge
+                            key={`${add.raw_code ?? add.ingr_name}-${i}`}
+                            variant={isCaution ? "amber" : "slate"}
+                          >
+                            {add.ingr_name ?? add.raw_code}
+                          </Badge>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -326,7 +417,7 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
                               )}
                             </button>
                             {opened && (
-                              <div className="border-t border-slate-100 bg-slate-50/40 px-4 py-3.5 text-xs leading-6 text-slate-700 whitespace-pre-line">
+                              <div className="whitespace-pre-line border-t border-slate-100 bg-slate-50/40 px-4 py-3.5 text-xs leading-6 text-slate-700">
                                 {sec.content}
                               </div>
                             )}

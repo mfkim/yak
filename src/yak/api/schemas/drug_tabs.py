@@ -133,14 +133,35 @@ class DrugPriceHistoryResponse(BaseModel):
 
 class DrugAlternativeCounts(BaseModel):
     same_ingredient: int = Field(
-        0, description="동일성분 의약품 탭 건수 (EXACT + BASE)"
+        ..., description="동일성분 의약품 탭 건수 (EXACT + BASE)"
     )
-    same_efficacy: int = Field(0, description="동일약효 의약품 탭 건수 (ATC7 + ATC4)")
-    exact_ingr: int = 0
-    base_ingr: int = 0
-    atc7: int = 0
-    atc4: int = 0
-    total: int = 0
+    same_efficacy: int = Field(..., description="동일약효 의약품 탭 건수 (ATC7 + ATC4)")
+    exact_ingr: int
+    base_ingr: int
+    atc7: int
+    atc4: int
+    total: int
+    safe_subst_total: int = Field(
+        ...,
+        description="원클릭 안심 대체조제 후보 건수 (동일성분·함량 + 급여 + 생동/대조/위수탁 + 회수·공급부족 미보고)",
+    )
+    twin_safe_total: int = Field(
+        ..., description="안심 대체조제 후보 중 동일 제조소 쌍둥이약 건수"
+    )
+    unlisted_additive_excluded: int = Field(
+        ...,
+        description="주의 첨가제 제외 필터 적용 시 원문 첨가제 미등재로 인해 안전 제외된 동일성분 품목 수",
+    )
+
+
+class DrugTwinBrief(BaseModel):
+    manuf_name: str | None = None
+    peer_total_count: int
+    safe_peer_count: int
+    cheapest_item_seq: str | None = None
+    cheapest_item_name: str | None = None
+    cheapest_max_price: int | None = None
+    cheapest_price_diff: int | None = None
 
 
 class DrugAlternativeItem(BaseModel):
@@ -161,6 +182,15 @@ class DrugAlternativeItem(BaseModel):
     alt_is_bioeq: bool = False
     alt_is_comp_drug: bool = False
     alt_is_same_bundle: bool = False
+    alt_subst_possible_type: str | None = None
+    alt_subst_possible_label: str | None = None
+    alt_is_safe_subst: bool
+    alt_has_active_recall: bool
+    alt_has_recent_supply_shortage: bool
+    alt_latest_supply_shortage_date: date | None = None
+    alt_has_additive_data: bool
+    alt_caution_additive_codes: list[str]
+    alt_caution_additive_labels: list[str]
     alt_hira_ingr_summary: str | None = None
     source_max_price: int | None = None
     price_diff: int | None = None
@@ -176,6 +206,7 @@ class DrugAlternativeItem(BaseModel):
 class DrugAlternativesResponse(BaseModel):
     data: list[DrugAlternativeItem]
     counts: DrugAlternativeCounts
+    twin_brief: DrugTwinBrief | None = None
     pagination: PaginationMeta
     meta: ResponseMeta
 
@@ -274,6 +305,9 @@ class DrugBundleMemberItem(BaseModel):
     member_is_bioeq: bool = False
     member_is_comp_drug: bool = False
     member_item_image: str | None = None
+    member_subst_possible_label: str | None = None
+    member_has_active_recall: bool = False
+    member_has_recent_supply_shortage: bool = False
 
 
 class DrugBundlesResponse(BaseModel):

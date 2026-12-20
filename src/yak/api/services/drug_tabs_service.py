@@ -6,7 +6,7 @@ from sqlalchemy.engine import Connection
 
 from yak.api.core.cache import NOT_FOUND_SENTINEL, CacheClient
 from yak.api.core.config import ApiSettings
-from yak.api.core.exceptions import DrugNotFoundError
+from yak.api.core.exceptions import DrugNotFoundError, InvalidParameterError
 from yak.api.repositories import drug_repo, drug_tabs_repo
 from yak.api.schemas.common import PaginationMeta
 from yak.api.schemas.drug_tabs import (
@@ -31,11 +31,16 @@ from yak.api.schemas.drug_tabs import (
     DrugSafetyLettersResponse,
     DrugSectionItem,
     DrugSectionsResponse,
+    DrugTwinBrief,
     FdaSpecificPopulationRef,
     MonographAttribution,
     MonographMappingInfo,
     MonographSectionItem,
     OrganDosingItem,
+)
+from yak.api.services.additive_radar import (
+    codes_to_labels,
+    parse_exclude_additive_codes,
 )
 
 _NLM_ATTRIBUTION = (
@@ -346,9 +351,24 @@ def get_drug_alternatives(
     group: str,
     sort: str,
     q: str | None = None,
+    safe_subst_only: bool = False,
+    exclude_additives: str | None = None,
     page: int = 1,
     size: int,
-) -> tuple[list[DrugAlternativeItem], DrugAlternativeCounts, PaginationMeta, bool]:
+) -> tuple[
+    list[DrugAlternativeItem],
+    DrugAlternativeCounts,
+    DrugTwinBrief | None,
+    PaginationMeta,
+    bool,
+]:
+    try:
+        excl_codes = parse_exclude_additive_codes(exclude_additives)
+    except ValueError as exc:
+        raise InvalidParameterError(
+            f"지원하지 않는 주의 첨가제 제외 코드입니다: {exc}"
+        ) from exc
+
     key = cache.build_key(
         "drug:alternatives",
         {
@@ -356,6 +376,8 @@ def get_drug_alternatives(
             "group": group,
             "sort": sort,
             "q": q.strip() if q else None,
+            "safe_subst_only": safe_subst_only,
+            "excl": excl_codes,
             "page": page,
             "size": size,
         },
@@ -366,8 +388,10 @@ def get_drug_alternatives(
     if cached is not None:
         items = [DrugAlternativeItem.model_validate(x) for x in cached["items"]]
         counts = DrugAlternativeCounts.model_validate(cached["counts"])
+        twin_raw = cached.get("twin_brief")
+        twin_brief = DrugTwinBrief.model_validate(twin_raw) if twin_raw else None
         pagination = PaginationMeta.model_validate(cached["pagination"])
-        return items, counts, pagination, True
+        return items, counts, twin_brief, pagination, True
 
     if not drug_repo.drug_exists(conn, item_seq):
         cache.set_json(key, NOT_FOUND_SENTINEL, ttl=settings.ttl_negative)
@@ -379,10 +403,15 @@ def get_drug_alternatives(
         group=group,
         sort=sort,
         q=q,
+        safe_subst_only=safe_subst_only,
+        exclude_additive_codes=excl_codes,
         page=page,
         size=size,
     )
     counts = DrugAlternativeCounts.model_validate(counts_raw)
+    twin_raw_db = drug_tabs_repo.get_drug_twin_brief_raw(conn, source_item_seq=item_seq)
+    twin_brief = DrugTwinBrief.model_validate(twin_raw_db) if twin_raw_db else None
+
     target_total = (
         counts.same_ingredient
         if group == "same_ingredient"
@@ -393,14 +422,15 @@ def get_drug_alternatives(
 
     items: list[DrugAlternativeItem] = []
     for r in rows:
-        alt_type = str(r["alt_type"])
+        row_data = dict(r)
+        alt_type = str(row_data["alt_type"])
         tab_group = (
             "same_ingredient"
             if alt_type in {"SAME_INGR_EXACT", "SAME_INGR_BASE"}
             else "same_efficacy"
         )
-        src_price = r.get("source_max_price")
-        diff = r.get("price_diff")
+        src_price = row_data.get("source_max_price")
+        diff = row_data.get("price_diff")
         diff_pct: float | None = None
         save_1x: int | None = None
         save_3x: int | None = None
@@ -409,11 +439,20 @@ def get_drug_alternatives(
             save_1x = max(0, -diff * 30)
             save_3x = max(0, -diff * 90)
 
+        additive_cnt = int(row_data.pop("alt_additive_count", 0) or 0)
+        c_codes = [str(c) for c in (row_data.get("alt_caution_additive_codes") or [])]
+        row_data["alt_caution_additive_codes"] = c_codes
+
         items.append(
             DrugAlternativeItem(
-                **r,
+                **row_data,
                 tab_group=tab_group,
-                alt_pay_type_label=_pay_label(r.get("alt_pay_type")),
+                alt_pay_type_label=_pay_label(row_data.get("alt_pay_type")),
+                alt_subst_possible_label=_format_subst_label(
+                    row_data.get("alt_subst_possible_type")
+                ),
+                alt_has_additive_data=additive_cnt > 0,
+                alt_caution_additive_labels=codes_to_labels(c_codes),
                 price_diff_pct=diff_pct,
                 monthly_saving_1x=save_1x,
                 monthly_saving_3x=save_3x,
@@ -426,11 +465,12 @@ def get_drug_alternatives(
         {
             "items": [i.model_dump(mode="json") for i in items],
             "counts": counts.model_dump(mode="json"),
+            "twin_brief": twin_brief.model_dump(mode="json") if twin_brief else None,
             "pagination": pagination.model_dump(mode="json"),
         },
         ttl=settings.ttl_detail,
     )
-    return items, counts, pagination, False
+    return items, counts, twin_brief, pagination, False
 
 
 def get_drug_diseases(
@@ -593,9 +633,12 @@ def get_drug_bundles(
     rows = drug_tabs_repo.get_drug_bundles(conn, item_seq)
     items = [
         DrugBundleMemberItem(
-            **r,
+            **{k: v for k, v in r.items() if k != "member_subst_possible_type"},
             is_self=(str(r["member_item_seq"]) == item_seq),
             member_pay_type_label=_pay_label(r.get("member_pay_type")),
+            member_subst_possible_label=_format_subst_label(
+                r.get("member_subst_possible_type")
+            ),
         )
         for r in rows
     ]

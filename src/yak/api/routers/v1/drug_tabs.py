@@ -170,25 +170,43 @@ def get_drug_alternatives(
         str | None,
         Query(max_length=80, description="대체약 품목명·제약사·보험코드 검색"),
     ] = None,
+    safe_subst_only: Annotated[
+        bool,
+        Query(
+            description="안심 대체조제 후보만 보기 (동일성분·함량 + 정상 급여 + 생동/대조/위수탁 + 활성 회수·최근 1년 공급부족 미보고)"
+        ),
+    ] = False,
+    exclude_additives: Annotated[
+        str | None,
+        Query(
+            max_length=160,
+            description="제외할 주의 첨가제 코드 (쉼표 구분: lactose,tar_color,aspartame,benzoate_paraben,sulfite,benzalkonium,benzyl_alcohol,sorbitol_fructose)",
+        ),
+    ] = None,
     page: Annotated[int, Query(ge=1, le=200, description="페이지 번호")] = 1,
     size: Annotated[
         int, Query(ge=1, le=50, description="페이지당 건수 (최대 50)")
     ] = 20,
 ) -> DrugAlternativesResponse:
-    items, counts, pagination, cached = drug_tabs_service.get_drug_alternatives(
-        conn,
-        cache=cache,
-        settings=request.app.state.settings,
-        item_seq=item_seq,
-        group=group,
-        sort=sort,
-        q=q,
-        page=page,
-        size=size,
+    items, counts, twin_brief, pagination, cached = (
+        drug_tabs_service.get_drug_alternatives(
+            conn,
+            cache=cache,
+            settings=request.app.state.settings,
+            item_seq=item_seq,
+            group=group,
+            sort=sort,
+            q=q,
+            safe_subst_only=safe_subst_only,
+            exclude_additives=exclude_additives,
+            page=page,
+            size=size,
+        )
     )
     return DrugAlternativesResponse(
         data=items,
         counts=counts,
+        twin_brief=twin_brief,
         pagination=pagination,
         meta=_build_meta(request, response, cached=cached),
     )

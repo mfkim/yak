@@ -338,6 +338,10 @@ class DrugCompareItem(BaseModel):
     is_supply_report_target: bool = False
     admin_disposition_count: int = 0
     has_active_admin_disposition: bool = False
+    has_additive_data: bool = False
+    caution_additive_labels: list[str] = Field(
+        ..., description="감지된 주요 주의 첨가제 라벨 목록"
+    )
     dispense_signal: DrugDispenseSignal
     special_flags: DrugSpecialFlags
     safety_brief: DrugSafetyBrief
@@ -410,6 +414,17 @@ class ParsedIngredientItem(BaseModel):
     raw_code: str | None = None
     ingr_name: str | None = None
     display_order: int | None = None
+    caution_codes: list[str] = Field(
+        ..., description="감지된 식약처 주의 첨가제 분류 코드"
+    )
+
+
+class CautionAdditiveAlert(BaseModel):
+    code: str
+    label: str
+    severity: Literal["high", "caution"]
+    clinical_note: str
+    matched_additives: list[str]
 
 
 class MaterialItem(BaseModel):
@@ -427,4 +442,8 @@ class DrugIngredientsResponse(BaseModel):
     main_ingrs: list[MainIngrItem]
     parsed_main_ingrs: list[ParsedIngredientItem]
     additives: list[ParsedIngredientItem]
+    has_additive_data: bool = Field(
+        ..., description="식약처 허가원문 첨가제(ADDITIVE) 등재 여부"
+    )
+    caution_additives: list[CautionAdditiveAlert]
     materials: list[MaterialItem]

@@ -11,6 +11,7 @@ from yak.api.core.exceptions import DrugNotFoundError, InvalidParameterError
 from yak.api.repositories import drug_repo
 from yak.api.schemas.common import PaginationMeta
 from yak.api.schemas.drug import (
+    CautionAdditiveAlert,
     DrugAutocompleteItem,
     DrugByCodeMatch,
     DrugByCodePackage,
@@ -31,6 +32,11 @@ from yak.api.schemas.drug import (
     MaterialItem,
     ParsedIngredientItem,
     ResolvedCodeDrugItem,
+)
+from yak.api.services.additive_radar import (
+    codes_to_labels,
+    detect_additive_caution_codes,
+    summarize_caution_additives,
 )
 from yak.api.services.dispense_logic import (
     evaluate_dispense_signal,
@@ -451,6 +457,10 @@ def compare_drugs(
                 has_active_admin_disposition=bool(
                     row.get("has_active_admin_disposition")
                 ),
+                has_additive_data=int(row.get("additive_count") or 0) > 0,
+                caution_additive_labels=codes_to_labels(
+                    list(row.get("caution_additive_codes") or [])
+                ),
                 dispense_signal=evaluate_dispense_signal(
                     item_name=row.get("item_name"),
                     route=row.get("route"),
@@ -676,15 +686,40 @@ def get_drug_ingredients(
         raise DrugNotFoundError(item_seq)
 
     raw = drug_repo.get_drug_ingredients(conn, item_seq)
-    parsed_items = [ParsedIngredientItem.model_validate(r) for r in raw["parsed"]]
-    parsed_main = [p for p in parsed_items if p.role == "MAIN"]
-    additives = [p for p in parsed_items if p.role == "ADDITIVE"]
+    parsed_main: list[ParsedIngredientItem] = []
+    additives: list[ParsedIngredientItem] = []
+    additive_names: list[str] = []
+
+    for r in raw["parsed"]:
+        role = str(r.get("role") or "")
+        ingr_name = r.get("ingr_name")
+        c_codes = detect_additive_caution_codes(ingr_name) if role == "ADDITIVE" else []
+        item_obj = ParsedIngredientItem(
+            role=role,
+            raw_code=r.get("raw_code"),
+            ingr_name=ingr_name,
+            display_order=r.get("display_order"),
+            caution_codes=c_codes,
+        )
+        if role == "MAIN":
+            parsed_main.append(item_obj)
+        elif role == "ADDITIVE":
+            additives.append(item_obj)
+            if ingr_name:
+                additive_names.append(str(ingr_name))
+
+    caution_alerts = [
+        CautionAdditiveAlert.model_validate(a)
+        for a in summarize_caution_additives(additive_names)
+    ]
 
     model = DrugIngredientsResponse(
         item_seq=item_seq,
         main_ingrs=[MainIngrItem.model_validate(r) for r in raw["main_ingrs"]],
         parsed_main_ingrs=parsed_main,
         additives=additives,
+        has_additive_data=len(additives) > 0,
+        caution_additives=caution_alerts,
         materials=[MaterialItem.model_validate(r) for r in raw["materials"]],
     )
     cache.set_json(key, model.model_dump(mode="json"), ttl=settings.ttl_detail)

@@ -52,7 +52,8 @@ _DETAIL_COLS = (
     "d.bundle_count, d.patent_count, d.reval_count, d.safety_letter_count, "
     "d.supply_shortage_count, d.has_recent_supply_shortage, d.latest_supply_shortage_date, "
     "d.is_supply_report_target, d.supply_report_year, "
-    "d.admin_disposition_count, d.has_active_admin_disposition, d.rank_score"
+    "d.admin_disposition_count, d.has_active_admin_disposition, "
+    "d.caution_additive_codes, d.rank_score"
 )
 
 _ETC_OTC_ALIASES = {

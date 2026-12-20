@@ -579,6 +579,36 @@ export function ComparePage() {
 
                 <tr>
                   <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
+                    주의 첨가제
+                  </th>
+                  {items.map((d) => {
+                    const labels = d.caution_additive_labels ?? [];
+                    return (
+                      <td key={d.item_seq} className="px-4 py-3">
+                        {labels.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {labels.map((lbl) => (
+                              <Badge key={lbl} variant="amber">
+                                {lbl}
+                              </Badge>
+                            ))}
+                          </div>
+                        ) : d.has_additive_data ? (
+                          <span className="text-emerald-700">
+                            주요 주의 첨가제 미감지
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">
+                            원문 첨가제 미등재
+                          </span>
+                        )}
+                      </td>
+                    );
+                  })}
+                </tr>
+
+                <tr>
+                  <th className="sticky left-0 z-10 bg-slate-50 px-4 py-3 font-semibold text-slate-500">
                     위수탁 묶음 · 제조원
                   </th>
                   {items.map((d) => {
