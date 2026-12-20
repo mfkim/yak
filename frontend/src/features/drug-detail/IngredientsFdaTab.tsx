@@ -18,7 +18,11 @@ import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { formatDate } from "@/lib/format";
+import {
+  formatDate,
+  formatPharmQuantity,
+  normalizePharmUnitText,
+} from "@/lib/format";
 
 interface IngredientsFdaTabProps {
   itemSeq: string;
@@ -134,8 +138,7 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
                                 {m.material_code ?? "-"}
                               </td>
                               <td className="px-3.5 py-2.5 font-semibold text-brand-700">
-                                {[m.quantity, m.unit_name].filter(Boolean).join(" ") ||
-                                  "-"}
+                                {formatPharmQuantity(m.quantity, m.unit_name)}
                               </td>
                               <td className="px-3.5 py-2.5 text-slate-500">
                                 {m.active_content_note ?? "-"}
@@ -271,13 +274,13 @@ export function IngredientsFdaTab({ itemSeq }: IngredientsFdaTabProps) {
                                 {mat.ingr_name ?? "-"}
                               </td>
                               <td className="px-3 py-2 font-mono text-slate-700">
-                                {[mat.amount, mat.unit].filter(Boolean).join(" ") || "-"}
+                                {formatPharmQuantity(mat.amount, mat.unit)}
                               </td>
                               <td className="px-3 py-2 text-slate-500">
                                 {mat.standard ?? "-"}
                               </td>
                               <td className="px-3 py-2 text-slate-500">
-                                {mat.total_qty ?? "-"}
+                                {normalizePharmUnitText(mat.total_qty) || "-"}
                               </td>
                             </tr>
                           ))}
