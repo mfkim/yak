@@ -3,7 +3,6 @@ import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 
 interface RouteErrorBoundaryProps {
-  resetKey: string;
   children: ReactNode;
 }
 
@@ -19,12 +18,6 @@ export class RouteErrorBoundary extends Component<
 
   static getDerivedStateFromError(error: Error): RouteErrorBoundaryState {
     return { error };
-  }
-
-  componentDidUpdate(prevProps: RouteErrorBoundaryProps) {
-    if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
-      this.setState({ error: null });
-    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {

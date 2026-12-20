@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useSearchParams } from "react-router-dom";
 import {
+  Activity,
   AlertOctagon,
   GitCompareArrows,
   LayoutGrid,
@@ -49,6 +50,15 @@ const TOOL_LINKS = [
     menuLabel: "안전 알림",
     desc: "회수·공급부족·처분·서한",
     icon: AlertOctagon,
+    group: "clinical",
+  },
+  {
+    to: "/radar",
+    label: "레이더",
+    menuLabel: "변동 레이더",
+    desc: "인허가·약가·독점권 브리핑",
+    icon: Activity,
+    group: "intel",
   },
 ] as const;
 
@@ -160,18 +170,47 @@ export function TopHeader() {
 
             {menuOpen && (
               <div className="absolute right-0 mt-2 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-line bg-white p-2 shadow-xl">
-                <p className="px-3 py-2 text-xs font-semibold text-slate-400">
-                  의약품 도구
+                <p className="px-3 py-1.5 text-[11px] font-bold text-slate-400">
+                  조제 · 임상 도구
                 </p>
                 <div className="space-y-0.5">
-                  {TOOL_LINKS.map((item) => {
+                  {TOOL_LINKS.filter((i) => !("group" in i && i.group === "intel")).map((item) => {
                     const Icon = item.icon;
                     return (
                       <Link
                         key={item.to}
                         to={item.to}
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition hover:bg-brand-50/70"
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-brand-50/70"
+                      >
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-slate-800">
+                            {item.menuLabel}
+                          </span>
+                          <span className="block truncate text-xs text-slate-500">
+                            {item.desc}
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+                <div className="my-1.5 border-t border-line" />
+                <p className="px-3 py-1.5 text-[11px] font-bold text-slate-400">
+                  시장 · 업계 분석
+                </p>
+                <div className="space-y-0.5">
+                  {TOOL_LINKS.filter((i) => "group" in i && i.group === "intel").map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.to}
+                        to={item.to}
+                        onClick={() => setMenuOpen(false)}
+                        className="flex items-center gap-3 rounded-xl px-3 py-2 transition hover:bg-brand-50/70"
                       >
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
                           <Icon className="h-4 w-4" />

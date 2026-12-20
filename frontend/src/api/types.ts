@@ -142,3 +142,13 @@ export type AdminDispositionListResponse = Json200<"/api/v1/admin-dispositions",
 
 export type DrugMarketSpectrumPayload = Json200<"/api/v1/drugs/{item_seq}/market-spectrum", "get">["data"];
 export type DrugExclusivityPayload = Json200<"/api/v1/drugs/{item_seq}/exclusivity", "get">["data"];
+
+export type RadarSummaryPayload = Json200<"/api/v1/radar/summary", "get">["data"];
+export type RadarPermitsQuery = QueryOf<"/api/v1/radar/permits", "get">;
+export type RadarPermitsResponse = Json200<"/api/v1/radar/permits", "get">;
+export type RadarChangesQuery = QueryOf<"/api/v1/radar/changes", "get">;
+export type RadarChangesResponse = Json200<"/api/v1/radar/changes", "get">;
+export type RadarPricingQuery = QueryOf<"/api/v1/radar/pricing", "get">;
+export type RadarPricingResponse = Json200<"/api/v1/radar/pricing", "get">;
+export type RadarExclusivityQuery = QueryOf<"/api/v1/radar/exclusivity", "get">;
+export type RadarExclusivityResponse = Json200<"/api/v1/radar/exclusivity", "get">;

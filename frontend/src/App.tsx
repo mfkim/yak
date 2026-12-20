@@ -34,6 +34,9 @@ const DiseaseSearchPage = lazy(() =>
 const RecallsPage = lazy(() =>
   import("@/pages/RecallsPage").then((m) => ({ default: m.RecallsPage })),
 );
+const RadarPage = lazy(() =>
+  import("@/pages/RadarPage").then((m) => ({ default: m.RadarPage })),
+);
 const NotFoundPage = lazy(() =>
   import("@/pages/NotFoundPage").then((m) => ({ default: m.NotFoundPage })),
 );
@@ -118,6 +121,14 @@ export function App() {
             element={
               <LazyPage>
                 <DiseaseSearchPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="radar"
+            element={
+              <LazyPage>
+                <RadarPage />
               </LazyPage>
             }
           />

@@ -16,7 +16,7 @@ export function AppShell() {
     <div className="flex min-h-dvh flex-col bg-surface text-slate-900">
       <TopHeader />
       <main className="min-w-0 flex-1">
-        <RouteErrorBoundary resetKey={pathname}>
+        <RouteErrorBoundary key={pathname}>
           <Outlet />
         </RouteErrorBoundary>
       </main>
