@@ -1,7 +1,40 @@
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { apiClient, unwrapApi } from "@/api/client";
+import { queryKeys } from "@/api/queryKeys";
+import { formatDate } from "@/lib/format";
 import { YakLogo } from "./YakLogo";
 
 export function Footer() {
+  const metaQuery = useQuery({
+    queryKey: queryKeys.metaFilters(),
+    staleTime: 10 * 60_000,
+    retry: false,
+    queryFn: async () =>
+      unwrapApi(await apiClient.GET("/api/v1/meta/filters")).data,
+  });
+
+  const meta = metaQuery.data;
+  const freshnessItems = meta
+    ? ([
+        meta.latest_permit_date
+          ? `허가 ${formatDate(meta.latest_permit_date)}`
+          : null,
+        meta.latest_price_apply_date
+          ? `약가고시 ${formatDate(meta.latest_price_apply_date)}`
+          : null,
+        meta.latest_recall_date
+          ? `회수 ${formatDate(meta.latest_recall_date)}`
+          : null,
+        meta.latest_shortage_date
+          ? `공급부족 ${formatDate(meta.latest_shortage_date)}`
+          : null,
+        meta.latest_safety_letter_date
+          ? `안전성서한 ${formatDate(meta.latest_safety_letter_date)}`
+          : null,
+      ].filter(Boolean) as string[])
+    : [];
+
   return (
     <footer className="mt-16 border-t border-line bg-white">
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
@@ -45,6 +78,13 @@ export function Footer() {
             공공데이터 출처: 식약처(MFDS) · 심평원(HIRA) · KPIS · KCD · U.S. NLM · openFDA
           </p>
         </div>
+
+        {freshnessItems.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-slate-50/90 px-3 py-2 text-[11px] text-slate-500 dark:bg-slate-800/60">
+            <span className="font-semibold text-slate-700">최신 데이터 기준</span>
+            <span className="font-mono">{freshnessItems.join(" · ")}</span>
+          </div>
+        )}
 
         <div className="mt-4 space-y-1.5 border-t border-slate-100 pt-4 text-[11px] leading-relaxed text-slate-400">
           <p>

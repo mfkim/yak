@@ -175,6 +175,7 @@ export function DrugDetailHero({
         <span className="font-mono text-[11px] text-slate-400">
           품목코드 {detail.item_seq}
           {detail.permit_date ? ` · 허가 ${formatDate(detail.permit_date)}` : ""}
+          {detail.change_date ? ` · 변경 ${formatDate(detail.change_date)}` : ""}
         </span>
       </div>
 

@@ -3692,6 +3692,26 @@ export interface components {
              * @description 최신 변경일자 기준
              */
             latest_change_date?: string | null;
+            /**
+             * Latest Price Apply Date
+             * @description 최신 심평원 약가 고시 적용일 기준
+             */
+            latest_price_apply_date?: string | null;
+            /**
+             * Latest Recall Date
+             * @description 최신 위해의약품 회수·판매중지 명령일 기준
+             */
+            latest_recall_date?: string | null;
+            /**
+             * Latest Shortage Date
+             * @description 최신 의약품 공급부족 보고일 기준
+             */
+            latest_shortage_date?: string | null;
+            /**
+             * Latest Safety Letter Date
+             * @description 최신 의약품 안전성 서한·속보 공지일 기준
+             */
+            latest_safety_letter_date?: string | null;
         };
         /** FilterOptions */
         FilterOptions: {

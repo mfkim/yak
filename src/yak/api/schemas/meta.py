@@ -33,3 +33,15 @@ class FilterMetaResponse(BaseModel):
     suggested_queries: list[str] = Field(..., description="홈 화면 예시 검색어 칩")
     latest_permit_date: date | None = Field(None, description="최신 허가일자 기준")
     latest_change_date: date | None = Field(None, description="최신 변경일자 기준")
+    latest_price_apply_date: date | None = Field(
+        None, description="최신 심평원 약가 고시 적용일 기준"
+    )
+    latest_recall_date: date | None = Field(
+        None, description="최신 위해의약품 회수·판매중지 명령일 기준"
+    )
+    latest_shortage_date: date | None = Field(
+        None, description="최신 의약품 공급부족 보고일 기준"
+    )
+    latest_safety_letter_date: date | None = Field(
+        None, description="최신 의약품 안전성 서한·속보 공지일 기준"
+    )

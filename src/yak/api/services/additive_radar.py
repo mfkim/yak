@@ -39,7 +39,7 @@ CAUTION_ADDITIVE_SPECS: tuple[CautionAdditiveSpec, ...] = (
         severity="caution",
         clinical_note="합성 타르색소 함유 — 알레르기 병력 또는 아스피린 천식 환자 과민반응 주의",
         pattern=re.compile(
-            r"(?:적색|황색|청색|녹색|등색|자색|갈색|흑색)\s*[0-9]+\s*호|타르\s*색소|타르트라진|tartrazine|"
+            r"(?:적색|황색|청색|녹색|등색|자색|갈색|흑색)\s*[0-9]+\s*호|타르\s*[색섹]소|타르트라진|tartrazine|"
             r"선셋\s*옐로|sunset\s*yellow|알루라\s*레드|allura\s*red|브릴리안트\s*블루|brilliant\s*blue|"
             r"인디고\s*카민|indigo\s*carmine|에리스로신|erythrosine|퀴놀린\s*옐로|quinoline\s*yellow|"
             r"아마란스|폰소\s*4R|ponceau\s*4r",
@@ -52,8 +52,9 @@ CAUTION_ADDITIVE_SPECS: tuple[CautionAdditiveSpec, ...] = (
         severity="caution",
         clinical_note="보존제 — 피부·점막 과민반응 가능성 및 신생아 투여 시 황달 위험 증가 주의",
         pattern=re.compile(
-            r"파라벤|paraben|파[라리]옥시\s*(?:벤조산|안식향산)|(?:^|[^A-Za-z])p-?\s*옥시\s*(?:벤조산|안식향산)|"
-            r"(?:^|[^가-힣])(?:벤조산|안식향산)|벤질\s*벤조에이트|소듐\s*벤조에이트|"
+            r"파라벤|paraben|파라하이드록시\s*벤조에이트|parahydroxybenzoate|"
+            r"파[라리]옥시\s*(?:벤조산|안식향산)|(?:^|[^A-Za-z])p-?\s*(?:옥시\s*)?(?:벤조산|안식향산)|"
+            r"(?:^|[^가-힣])(?:벤조산|안식향산)|(?:과|배산)(?:벤조산|안식향산)|벤질\s*벤조에이트|소듐\s*벤조에이트|"
             r"(?:sodium|potassium|benzyl)\s*benzoate|benzoic\s*acid",
             re.IGNORECASE,
         ),
@@ -92,7 +93,7 @@ CAUTION_ADDITIVE_SPECS: tuple[CautionAdditiveSpec, ...] = (
         severity="caution",
         clinical_note="당알코올·과당 함유 — 유전성 과당 불내증 환자 주의 및 다량 복용 시 복통·설사 가능",
         pattern=re.compile(
-            r"소르비톨|소르비틀|sorbitol|(?:^|[^가-힣])(?:고|액상|결정)?과당(?:[0-9%\s]|$|[^가-힣])|fructose",
+            r"소르비톨|소르비틀|솔비톨|sorbitol|(?:^|[^가-힣])(?:고|액상|결정)?과당(?:[0-9%\s]|$|[^가-힣])|fructose",
             re.IGNORECASE,
         ),
     ),

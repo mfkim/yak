@@ -6,7 +6,9 @@ import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
+import httpx
 from sqlalchemy import text
 
 from yak.config import get_settings
@@ -142,6 +144,52 @@ def get_last_watermark(source_name: str) -> dict[str, object] | None:
     return dict(row) if row else None
 
 
+def send_ops_alert(
+    title: str,
+    message: str,
+    *,
+    level: str = "error",
+    source: str | None = None,
+    run_mode: str | None = None,
+    webhook_url: str | None = None,
+) -> bool:
+    """배치 실패·WAP 차단 시 선택적 Webhook 알림 발송 (미설정·장애 시 Fail-Open)."""
+    url = (
+        webhook_url.strip()
+        if webhook_url is not None
+        else (get_settings().alert_webhook_url or "")
+    )
+    if not url:
+        return False
+
+    tag = "WARNING" if level == "warning" else "ERROR"
+    meta_parts = [p for p in (source, run_mode) if p]
+    meta_suffix = f" ({' / '.join(meta_parts)})" if meta_parts else ""
+    body = f"[yak:{tag}] {title}{meta_suffix}\n{message}"
+
+    is_discord = "discord.com/api/webhooks/" in url or "discordapp.com/api/webhooks/" in url
+    payload: dict[str, object]
+    if is_discord:
+        payload = {"content": body[:1900]}
+    else:
+        payload = {
+            "text": body[:3500],
+            "level": level,
+            "title": title,
+            "source": source,
+            "run_mode": run_mode,
+            "timestamp": datetime.now(UTC).isoformat(),
+        }
+
+    try:
+        resp = httpx.post(url, json=payload, timeout=5.0)
+        resp.raise_for_status()
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Ops webhook alert delivery failed (fail-open): %s", exc)
+        return False
+
+
 @contextmanager
 def etl_run(
     source_name: str,
@@ -183,9 +231,24 @@ def etl_run(
         yield ctx
     except WapViolationError as exc:
         _finish_run(ctx, status="ROLLED_BACK", error_message=str(exc))
+        send_ops_alert(
+            "WAP 무결성 가드 차단 (ROLLED_BACK)",
+            str(exc),
+            level="warning",
+            source=source_name,
+            run_mode=run_mode,
+        )
         raise
     except Exception as exc:
-        _finish_run(ctx, status="FAILED", error_message=f"{type(exc).__name__}: {exc}")
+        err_text = f"{type(exc).__name__}: {exc}"
+        _finish_run(ctx, status="FAILED", error_message=err_text)
+        send_ops_alert(
+            "ETL 배치 실행 실패 (FAILED)",
+            err_text,
+            level="error",
+            source=source_name,
+            run_mode=run_mode,
+        )
         raise
     else:
         _finish_run(ctx, status="SUCCESS", error_message=None)

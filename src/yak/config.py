@@ -23,6 +23,7 @@ class Settings:
     http_timeout: float = 30.0
     http_max_retries: int = 4
     wap_max_drop_ratio: float = 0.15
+    alert_webhook_url: str | None = None
 
 
 @lru_cache(maxsize=1)
@@ -36,4 +37,5 @@ def get_settings() -> Settings:
             os.environ.get("YAK_BRONZE_DIR", PROJECT_ROOT / "data" / "bronze")
         ),
         raw_dir=Path(os.environ.get("YAK_RAW_DIR", PROJECT_ROOT / "data" / "raw")),
+        alert_webhook_url=os.environ.get("ALERT_WEBHOOK_URL", "").strip() or None,
     )

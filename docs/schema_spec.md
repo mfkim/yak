@@ -1,6 +1,6 @@
 # yak 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-21 14:06:50 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **생성 기준:** 2026-12-21 19:59:47 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
 > **구성:** `ops` (2) · `src` (32) · `core` (8) · `gold` (보조 4 + 마트 5 + 서빙 27 = 36) — **총 78개 오브젝트 (물리 테이블 42 + 마트 5 + 뷰 31)**
 > **표기 규칙:** `NOT NULL`은 컬럼 표의 `NULL` 열에 표기하고, 제약조건에는 **PK · FK · UNIQUE · 도메인 CHECK**만 구조화해 표시합니다. (`varchar(N)` = `character varying(N)`, `timestamptz` = `timestamp with time zone`)
 
@@ -14,53 +14,53 @@
 
 | 스키마 | 오브젝트명 | 유형 | 컬럼 수 | 적재 건수 | 용량 | 역할 요약 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| `ops` | `etl_run_logs` | Table | 18 | 195 | 144 kB | ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그 |
-| `ops` | `etl_watermarks` | Table | 7 | 35 | 40 kB | 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블 |
-| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1328 kB | 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지 |
-| `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 33 MB | 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천 |
-| `src` | `hira_atc_master` | Table | 16 | 21,967 | 7776 kB | 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958) |
-| `src` | `hira_dgamt` | Table | 24 | 94,433 | 30 MB | 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력) |
-| `src` | `hira_disease_master` | Table | 19 | 44,846 | 34 MB | 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합) |
+| `ops` | `etl_run_logs` | Table | 18 | 195 | 192 kB | ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그 |
+| `ops` | `etl_watermarks` | Table | 7 | 35 | 72 kB | 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블 |
+| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1568 kB | 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지 |
+| `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 31 MB | 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천 |
+| `src` | `hira_atc_master` | Table | 16 | 21,967 | 8160 kB | 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958) |
+| `src` | `hira_dgamt` | Table | 24 | 94,433 | 31 MB | 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력) |
+| `src` | `hira_disease_master` | Table | 19 | 44,846 | 45 MB | 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합) |
 | `src` | `hira_ingr_master` | Table | 17 | 60,901 | 19 MB | 심평원 의약품 성분·약효 마스터 (15021027/getMajorCmpnNmCdList) |
-| `src` | `hira_std_code_master` | Table | 30 | 312,086 | 128 MB | 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지) |
-| `src` | `hira_supply_report_targets` | Table | 13 | 3,194 | 1240 kB | 심평원 생산·수입·공급중단 보고대상 의약품 지정 목록(공고연도·대표코드·품목기준코드) |
-| `src` | `mfds_admin_dispositions` | Table | 16 | 514 | 648 kB | 식약처 의약품 등 행정처분 정보(위반법령·처분내용·처분확정일·공개종료일) |
-| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4192 kB | 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01) |
+| `src` | `hira_std_code_master` | Table | 30 | 312,086 | 142 MB | 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지) |
+| `src` | `hira_supply_report_targets` | Table | 13 | 3,194 | 1368 kB | 심평원 생산·수입·공급중단 보고대상 의약품 지정 목록(공고연도·대표코드·품목기준코드) |
+| `src` | `mfds_admin_dispositions` | Table | 16 | 514 | 456 kB | 식약처 의약품 등 행정처분 정보(위반법령·처분내용·처분확정일·공개종료일) |
+| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4240 kB | 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01) |
 | `src` | `mfds_drug_bundles` | Table | 24 | 16,280 | 11 MB | 식약처 묶음의약품(위수탁·공동생동 동일 제조소 대표품목 ↔ 위탁품목 매핑) |
-| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1176 kB | 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04) |
-| `src` | `mfds_drug_domestic_patents` | Table | 15 | 6,045 | 2944 kB | 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자) |
+| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1200 kB | 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04) |
+| `src` | `mfds_drug_domestic_patents` | Table | 15 | 6,045 | 3584 kB | 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자) |
 | `src` | `mfds_drug_guides` | Table | 19 | 4,740 | 12 MB | 식약처 의약품개요정보 e약은요 (15075057/getDrbEasyDrugList) |
 | `src` | `mfds_drug_idents` | Table | 38 | 25,538 | 15 MB | 식약처 의약품 낱알식별 정보 (15057639/getMdcinGrnIdntfcInfoList03) |
-| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,278 | 58 MB | 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08) |
-| `src` | `mfds_drug_patents` | Table | 18 | 188,972 | 83 MB | 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일) |
+| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,278 | 60 MB | 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08) |
+| `src` | `mfds_drug_patents` | Table | 18 | 188,972 | 88 MB | 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일) |
 | `src` | `mfds_drug_prmsn_list` | Table | 26 | 42,704 | 22 MB | 식약처 의약품 제품 허가 목록 (15095677/getDrugPrdtPrmsnInq08) |
-| `src` | `mfds_drug_recalls` | Table | 21 | 970 | 720 kB | 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05) |
-| `src` | `mfds_drug_revaluations` | Table | 17 | 55,852 | 21 MB | 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일) |
-| `src` | `mfds_drugs` | Table | 49 | 42,704 | 572 MB | 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08) |
-| `src` | `mfds_dur_age` | Table | 27 | 2,899 | 2264 kB | 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03) |
-| `src` | `mfds_dur_dosage` | Table | 27 | 6,436 | 4400 kB | 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03) |
-| `src` | `mfds_dur_duration` | Table | 27 | 461 | 616 kB | 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03) |
-| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,099 | 5968 kB | 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03) |
-| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1568 kB | 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03) |
-| `src` | `mfds_dur_ingr_combo` | Table | 25 | 2,188 | 1768 kB | 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02) |
-| `src` | `mfds_dur_ingr_rules` | Table | 27 | 3,149 | 2800 kB | 식약처 DUR 성분정보 6종(임부등급·1일최대용량·최대투여기간·연령기준·노인·효능군중복) 정형 규칙 |
-| `src` | `mfds_dur_pregnancy` | Table | 27 | 22,242 | 18 MB | 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03) |
+| `src` | `mfds_drug_recalls` | Table | 21 | 970 | 744 kB | 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05) |
+| `src` | `mfds_drug_revaluations` | Table | 17 | 55,852 | 22 MB | 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일) |
+| `src` | `mfds_drugs` | Table | 49 | 42,704 | 1005 MB | 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08) |
+| `src` | `mfds_dur_age` | Table | 27 | 2,899 | 2680 kB | 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03) |
+| `src` | `mfds_dur_dosage` | Table | 27 | 6,436 | 4648 kB | 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03) |
+| `src` | `mfds_dur_duration` | Table | 27 | 461 | 424 kB | 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03) |
+| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,099 | 5944 kB | 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03) |
+| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1640 kB | 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03) |
+| `src` | `mfds_dur_ingr_combo` | Table | 25 | 2,188 | 1832 kB | 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02) |
+| `src` | `mfds_dur_ingr_rules` | Table | 27 | 3,149 | 2840 kB | 식약처 DUR 성분정보 6종(임부등급·1일최대용량·최대투여기간·연령기준·노인·효능군중복) 정형 규칙 |
+| `src` | `mfds_dur_pregnancy` | Table | 27 | 22,242 | 24 MB | 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03) |
 | `src` | `mfds_dur_split` | Table | 22 | 2,194 | 1360 kB | 식약처 DUR 서방정분할주의 (15059486/getSeobangjeongPartitnAtentInfoList03) |
-| `src` | `mfds_safety_letters` | Table | 17 | 322 | 576 kB | 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL |
-| `src` | `mfds_supply_shortages` | Table | 13 | 722 | 432 kB | 식약처 의약품 공급부족 보고 정보(품목기준코드·보고일자·표준코드 목록) |
-| `core` | `drug_admin_disposition_links` | Table | 6 | 101 | 48 kB | 국내 허가 의약품(item_seq) ↔ 식약처 행정처분(adm_disps_seq) 다중 품목코드 분해 브리지 |
-| `core` | `drug_disease_links` | Table | 8 | 167,645 | 36 MB | 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블 |
-| `core` | `drug_ingredients` | Table | 8 | 391,397 | 123 MB | 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블 |
-| `core` | `drug_materials` | Table | 11 | 94,007 | 23 MB | 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블 |
-| `core` | `drug_monograph_links` | Table | 7 | 46,908 | 11 MB | 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지 |
-| `core` | `drug_safety_letter_links` | Table | 7 | 20,682 | 4040 kB | 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지 |
-| `core` | `drug_sections` | Table | 15 | 484,744 | 971 MB | 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블 |
+| `src` | `mfds_safety_letters` | Table | 17 | 322 | 448 kB | 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL |
+| `src` | `mfds_supply_shortages` | Table | 13 | 722 | 424 kB | 식약처 의약품 공급부족 보고 정보(품목기준코드·보고일자·표준코드 목록) |
+| `core` | `drug_admin_disposition_links` | Table | 6 | 101 | 72 kB | 국내 허가 의약품(item_seq) ↔ 식약처 행정처분(adm_disps_seq) 다중 품목코드 분해 브리지 |
+| `core` | `drug_disease_links` | Table | 8 | 167,645 | 51 MB | 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블 |
+| `core` | `drug_ingredients` | Table | 8 | 391,397 | 142 MB | 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블 |
+| `core` | `drug_materials` | Table | 11 | 94,007 | 24 MB | 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블 |
+| `core` | `drug_monograph_links` | Table | 7 | 46,908 | 13 MB | 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지 |
+| `core` | `drug_safety_letter_links` | Table | 7 | 20,682 | 4392 kB | 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지 |
+| `core` | `drug_sections` | Table | 15 | 484,744 | 1278 MB | 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블 |
 | `core` | `ingr_monograph_summaries` | Table | 6 | 0 | 16 kB | OpenFDA 성분 모노그래프 국문 구조화 요약 저장 테이블 (src 원천 계층과 분리) |
 | `gold` | `mv_drug_code_packages` | MATVIEW | 20 | 312,086 | 81 MB | [마트] 포장 단위 표준바코드(KD)·보험코드(EDI)·약가 결합 마트 |
 | `gold` | `mv_drug_dur_combo` | MATVIEW | 12 | 90,808 | 35 MB | [마트] 품목 기준 병용금기 성분 쌍 (양방향 전개·remark 우선) |
-| `gold` | `mv_drug_flags` | MATVIEW | 24 | 42,653 | 8472 kB | [마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단) |
-| `gold` | `mv_drug_master` | MATVIEW | 79 | 42,653 | 74 MB | [마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약) |
-| `gold` | `mv_dur_ingr_drugs` | MATVIEW | 2 | 17,141 | 2304 kB | [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용) |
+| `gold` | `mv_drug_flags` | MATVIEW | 24 | 42,653 | 8648 kB | [마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단) |
+| `gold` | `mv_drug_master` | MATVIEW | 79 | 42,653 | 76 MB | [마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약) |
+| `gold` | `mv_dur_ingr_drugs` | MATVIEW | 2 | 17,141 | 2424 kB | [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용) |
 | `gold` | `v_admin_dispositions` | VIEW | 14 | - | - | [서빙 뷰] 식약처 의약품 행정처분 전체 목록 및 연결 의약품 요약 |
 | `gold` | `v_disease_master` | VIEW | 13 | - | - | [보조 뷰] 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용) |
 | `gold` | `v_drug_admin_dispositions` | VIEW | 13 | - | - | [서빙 뷰] 품목별 연관 식약처 의약품 행정처분 이력 |
@@ -97,7 +97,7 @@
 
 ## `ops` 스키마 상세 (2개)
 
-### `ops.etl_run_logs` (Table · 195건 · 144 kB)
+### `ops.etl_run_logs` (Table · 195건 · 192 kB)
 
 - **역할:** ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그
 - **PK:** `run_id`
@@ -131,7 +131,7 @@
 | 17 | `status` | `varchar(20)` | NOT NULL | 'RUNNING' | - |
 | 18 | `error_message` | `text` | NULL | - | - |
 
-### `ops.etl_watermarks` (Table · 35건 · 40 kB)
+### `ops.etl_watermarks` (Table · 35건 · 72 kB)
 
 - **역할:** 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블
 - **PK:** `source_name`
@@ -156,7 +156,7 @@
 
 ## `src` 스키마 상세 (32개)
 
-### `src.ext_ingr_global_map` (Table · 3,872건 · 1328 kB)
+### `src.ext_ingr_global_map` (Table · 3,872건 · 1568 kB)
 
 - **역할:** 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지
 - **PK:** `raw_ingr_norm`
@@ -185,7 +185,7 @@
 | 15 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 16 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.ext_ingr_monographs` (Table · 1,249건 · 33 MB)
+### `src.ext_ingr_monographs` (Table · 1,249건 · 31 MB)
 
 - **역할:** 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천
 - **PK:** `monograph_key`
@@ -238,7 +238,7 @@
 | 41 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 42 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.hira_atc_master` (Table · 21,967건 · 7776 kB)
+### `src.hira_atc_master` (Table · 21,967건 · 8160 kB)
 
 - **역할:** 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958)
 - **PK:** `edi_code, atc_code`
@@ -264,7 +264,7 @@
 | 15 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 16 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.hira_dgamt` (Table · 94,433건 · 30 MB)
+### `src.hira_dgamt` (Table · 94,433건 · 31 MB)
 
 - **역할:** 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력)
 - **PK:** `edi_code, apply_start_date`
@@ -300,7 +300,7 @@
 | 23 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 24 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.hira_disease_master` (Table · 44,846건 · 34 MB)
+### `src.hira_disease_master` (Table · 44,846건 · 45 MB)
 
 - **역할:** 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합)
 - **PK:** `disease_code`
@@ -357,7 +357,7 @@
 | 16 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 17 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.hira_std_code_master` (Table · 312,086건 · 128 MB)
+### `src.hira_std_code_master` (Table · 312,086건 · 142 MB)
 
 - **역할:** 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지)
 - **PK:** `kd_barcode`
@@ -398,7 +398,7 @@
 | 29 | `deleted_at` | `timestamptz` | NULL | - | - |
 | 30 | `is_safety_otc` | `boolean` | NOT NULL | false | - |
 
-### `src.hira_supply_report_targets` (Table · 3,194건 · 1240 kB)
+### `src.hira_supply_report_targets` (Table · 3,194건 · 1368 kB)
 
 - **역할:** 심평원 생산·수입·공급중단 보고대상 의약품 지정 목록(공고연도·대표코드·품목기준코드)
 - **PK:** `target_key`
@@ -422,7 +422,7 @@
 | 12 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 13 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_admin_dispositions` (Table · 514건 · 648 kB)
+### `src.mfds_admin_dispositions` (Table · 514건 · 456 kB)
 
 - **역할:** 식약처 의약품 등 행정처분 정보(위반법령·처분내용·처분확정일·공개종료일)
 - **PK:** `adm_disps_seq`
@@ -448,7 +448,7 @@
 | 15 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 16 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_bioeq` (Table · 12,053건 · 4192 kB)
+### `src.mfds_drug_bioeq` (Table · 12,053건 · 4240 kB)
 
 - **역할:** 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01)
 - **PK:** `item_seq`
@@ -506,7 +506,7 @@
 | 23 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 24 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_comp` (Table · 3,345건 · 1176 kB)
+### `src.mfds_drug_comp` (Table · 3,345건 · 1200 kB)
 
 - **역할:** 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04)
 - **PK:** `item_seq`
@@ -529,7 +529,7 @@
 | 12 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 13 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_domestic_patents` (Table · 6,045건 · 2944 kB)
+### `src.mfds_drug_domestic_patents` (Table · 6,045건 · 3584 kB)
 
 - **역할:** 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자)
 - **PK:** `dom_patent_key`
@@ -632,7 +632,7 @@
 | 37 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 38 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_main_ingrs` (Table · 125,278건 · 58 MB)
+### `src.mfds_drug_main_ingrs` (Table · 125,278건 · 60 MB)
 
 - **역할:** 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08)
 - **PK:** `ingr_key`
@@ -662,7 +662,7 @@
 | 18 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 19 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_patents` (Table · 188,972건 · 83 MB)
+### `src.mfds_drug_patents` (Table · 188,972건 · 88 MB)
 
 - **역할:** 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일)
 - **PK:** `patent_key`
@@ -728,7 +728,7 @@
 | 25 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 26 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_recalls` (Table · 970건 · 720 kB)
+### `src.mfds_drug_recalls` (Table · 970건 · 744 kB)
 
 - **역할:** 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05)
 - **PK:** `recall_key`
@@ -760,7 +760,7 @@
 | 20 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 21 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drug_revaluations` (Table · 55,852건 · 21 MB)
+### `src.mfds_drug_revaluations` (Table · 55,852건 · 22 MB)
 
 - **역할:** 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일)
 - **PK:** `reval_key`
@@ -788,7 +788,7 @@
 | 16 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 17 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_drugs` (Table · 42,704건 · 572 MB)
+### `src.mfds_drugs` (Table · 42,704건 · 1005 MB)
 
 - **역할:** 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08)
 - **PK:** `item_seq`
@@ -852,7 +852,7 @@
 | 48 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 49 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_age` (Table · 2,899건 · 2264 kB)
+### `src.mfds_dur_age` (Table · 2,899건 · 2680 kB)
 
 - **역할:** 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03)
 - **PK:** `rule_key`
@@ -890,7 +890,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_dosage` (Table · 6,436건 · 4400 kB)
+### `src.mfds_dur_dosage` (Table · 6,436건 · 4648 kB)
 
 - **역할:** 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03)
 - **PK:** `rule_key`
@@ -928,7 +928,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_duration` (Table · 461건 · 616 kB)
+### `src.mfds_dur_duration` (Table · 461건 · 424 kB)
 
 - **역할:** 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03)
 - **PK:** `rule_key`
@@ -966,7 +966,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_efficacy_dup` (Table · 7,099건 · 5968 kB)
+### `src.mfds_dur_efficacy_dup` (Table · 7,099건 · 5944 kB)
 
 - **역할:** 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03)
 - **PK:** `rule_key`
@@ -1011,7 +1011,7 @@
 | 33 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 34 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_elderly` (Table · 2,299건 · 1568 kB)
+### `src.mfds_dur_elderly` (Table · 2,299건 · 1640 kB)
 
 - **역할:** 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03)
 - **PK:** `rule_key`
@@ -1049,7 +1049,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_ingr_combo` (Table · 2,188건 · 1768 kB)
+### `src.mfds_dur_ingr_combo` (Table · 2,188건 · 1832 kB)
 
 - **역할:** 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02)
 - **PK:** `combo_key`
@@ -1085,7 +1085,7 @@
 | 24 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 25 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_ingr_rules` (Table · 3,149건 · 2800 kB)
+### `src.mfds_dur_ingr_rules` (Table · 3,149건 · 2840 kB)
 
 - **역할:** 식약처 DUR 성분정보 6종(임부등급·1일최대용량·최대투여기간·연령기준·노인·효능군중복) 정형 규칙
 - **PK:** `ingr_rule_key`
@@ -1124,7 +1124,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_dur_pregnancy` (Table · 22,242건 · 18 MB)
+### `src.mfds_dur_pregnancy` (Table · 22,242건 · 24 MB)
 
 - **역할:** 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03)
 - **PK:** `rule_key`
@@ -1195,7 +1195,7 @@
 | 21 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 22 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_safety_letters` (Table · 322건 · 576 kB)
+### `src.mfds_safety_letters` (Table · 322건 · 448 kB)
 
 - **역할:** 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL
 - **PK:** `letter_no`
@@ -1222,7 +1222,7 @@
 | 16 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 17 | `deleted_at` | `timestamptz` | NULL | - | - |
 
-### `src.mfds_supply_shortages` (Table · 722건 · 432 kB)
+### `src.mfds_supply_shortages` (Table · 722건 · 424 kB)
 
 - **역할:** 식약처 의약품 공급부족 보고 정보(품목기준코드·보고일자·표준코드 목록)
 - **PK:** `shortage_key`
@@ -1251,7 +1251,7 @@
 
 ## `core` 스키마 상세 (8개)
 
-### `core.drug_admin_disposition_links` (Table · 101건 · 48 kB)
+### `core.drug_admin_disposition_links` (Table · 101건 · 72 kB)
 
 - **역할:** 국내 허가 의약품(item_seq) ↔ 식약처 행정처분(adm_disps_seq) 다중 품목코드 분해 브리지
 - **PK:** `item_seq, adm_disps_seq`
@@ -1268,7 +1268,7 @@
 | 5 | `loaded_at` | `timestamptz` | NOT NULL | now() | - |
 | 6 | `updated_at` | `timestamptz` | NOT NULL | now() | - |
 
-### `core.drug_disease_links` (Table · 167,645건 · 36 MB)
+### `core.drug_disease_links` (Table · 167,645건 · 51 MB)
 
 - **역할:** 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블
 - **PK:** `item_seq, disease_code`
@@ -1288,7 +1288,7 @@
 | 7 | `loaded_at` | `timestamptz` | NOT NULL | now() | - |
 | 8 | `updated_at` | `timestamptz` | NOT NULL | now() | - |
 
-### `core.drug_ingredients` (Table · 391,397건 · 123 MB)
+### `core.drug_ingredients` (Table · 391,397건 · 142 MB)
 
 - **역할:** 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블
 - **PK:** `item_seq, role, raw_code, ingr_name`
@@ -1308,7 +1308,7 @@
 | 7 | `loaded_at` | `timestamptz` | NOT NULL | now() | - |
 | 8 | `updated_at` | `timestamptz` | NOT NULL | now() | - |
 
-### `core.drug_materials` (Table · 94,007건 · 23 MB)
+### `core.drug_materials` (Table · 94,007건 · 24 MB)
 
 - **역할:** 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블
 - **PK:** `item_seq, seq_no`
@@ -1330,7 +1330,7 @@
 | 10 | `loaded_at` | `timestamptz` | NOT NULL | now() | - |
 | 11 | `updated_at` | `timestamptz` | NOT NULL | now() | - |
 
-### `core.drug_monograph_links` (Table · 46,908건 · 11 MB)
+### `core.drug_monograph_links` (Table · 46,908건 · 13 MB)
 
 - **역할:** 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지
 - **PK:** `item_seq, monograph_key`
@@ -1348,7 +1348,7 @@
 | 6 | `loaded_at` | `timestamptz` | NOT NULL | now() | - |
 | 7 | `updated_at` | `timestamptz` | NOT NULL | now() | - |
 
-### `core.drug_safety_letter_links` (Table · 20,682건 · 4040 kB)
+### `core.drug_safety_letter_links` (Table · 20,682건 · 4392 kB)
 
 - **역할:** 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지
 - **PK:** `item_seq, letter_no`
@@ -1366,7 +1366,7 @@
 | 6 | `loaded_at` | `timestamptz` | NOT NULL | now() | - |
 | 7 | `updated_at` | `timestamptz` | NOT NULL | now() | - |
 
-### `core.drug_sections` (Table · 484,744건 · 971 MB)
+### `core.drug_sections` (Table · 484,744건 · 1278 MB)
 
 - **역할:** 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블
 - **PK:** `item_seq, doc_type, section_seq`
@@ -1464,7 +1464,7 @@
 | 11 | `remark` | `text` | NULL | - | - |
 | 12 | `notice_date` | `date` | NULL | - | - |
 
-### `gold.mv_drug_flags` (MATVIEW · 42,653건 · 8472 kB)
+### `gold.mv_drug_flags` (MATVIEW · 42,653건 · 8648 kB)
 
 - **역할:** [마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단)
 - **보조 인덱스 (6):**
@@ -1502,7 +1502,7 @@
 | 23 | `has_active_admin_disposition` | `boolean` | NULL | - | - |
 | 24 | `caution_additive_codes` | `text[]` | NULL | - | - |
 
-### `gold.mv_drug_master` (MATVIEW · 42,653건 · 74 MB)
+### `gold.mv_drug_master` (MATVIEW · 42,653건 · 76 MB)
 
 - **역할:** [마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약)
 - **보조 인덱스 (26):**
@@ -1615,7 +1615,7 @@
 | 78 | `has_dur_split` | `boolean` | NULL | - | - |
 | 79 | `rank_score` | `float8` | NULL | - | - |
 
-### `gold.mv_dur_ingr_drugs` (MATVIEW · 17,141건 · 2304 kB)
+### `gold.mv_dur_ingr_drugs` (MATVIEW · 17,141건 · 2424 kB)
 
 - **역할:** [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용)
 - **보조 인덱스 (2):** `idx_gold_mv_dur_ingr_drugs_item` (`item_seq, dur_ingr_code`) · `idx_gold_mv_dur_ingr_drugs_pk` [UNIQUE] (`dur_ingr_code, item_seq`)

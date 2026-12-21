@@ -30,8 +30,23 @@ def fetch_filter_meta(conn: Connection) -> dict[str, Any]:
                    COUNT(*) FILTER (WHERE has_monograph) AS with_monograph,
                    COUNT(*) FILTER (WHERE has_active_recall) AS with_active_recall,
                    MAX(permit_date) AS latest_permit_date,
-                   MAX(change_date) AS latest_change_date
+                   MAX(change_date) AS latest_change_date,
+                   MAX(price_apply_date) AS latest_price_apply_date
             FROM gold.v_drug_master
+            """
+            )
+        )
+        .mappings()
+        .one()
+    )
+
+    safety_dates_row = (
+        conn.execute(
+            text(
+                """
+            SELECT (SELECT MAX(command_date) FROM gold.v_drug_recalls) AS latest_recall_date,
+                   (SELECT MAX(report_date) FROM gold.v_drug_supply_shortages) AS latest_shortage_date,
+                   (SELECT MAX(notice_date) FROM gold.v_safety_letters) AS latest_safety_letter_date
             """
             )
         )
@@ -181,4 +196,8 @@ def fetch_filter_meta(conn: Connection) -> dict[str, Any]:
         "suggested_queries": list(SUGGESTED_QUERIES),
         "latest_permit_date": counts_row["latest_permit_date"],
         "latest_change_date": counts_row["latest_change_date"],
+        "latest_price_apply_date": counts_row["latest_price_apply_date"],
+        "latest_recall_date": safety_dates_row["latest_recall_date"],
+        "latest_shortage_date": safety_dates_row["latest_shortage_date"],
+        "latest_safety_letter_date": safety_dates_row["latest_safety_letter_date"],
     }

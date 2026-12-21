@@ -1,0 +1,11 @@
+[Unit]
+Description=Run yak weekly ETL sync on Sunday 04:00 KST
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00 Asia/Seoul
+RandomizedDelaySec=180
+Persistent=true
+Unit=yak-sync@weekly.service
+
+[Install]
+WantedBy=timers.target
