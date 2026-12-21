@@ -22,18 +22,32 @@ _NON_ORAL_FORM_RE = re.compile(
     r"주사|수액|프리필드|바이알|앰플|펜주|키트주|점적|정주|근주|동결건조|"
     r"점안|점비|점이|안연고|안약|흡입|분무|스프레이|에어로솔|네뷸|"
     r"패취|패치|카타플라스마|첩부|플라스타|경피흡수|"
-    r"크림|연고|겔제|젤리|로션|외용|좌제|질정|가글|관장|관류|이식"
+    r"크림|연고|겔제|젤리|로션|외용|좌제|질정|질좌제|질캡슐|가글|관장|관류|이식"
+)
+# 품목명 기반 비경구 판별 (route 미기재 시 사용):
+# - 도네페질정·세프프로질정·마스질정·뉴돈피질정 등 경구 정제의 '질정' 오탐 방지
+# - 반젤리스정 등 경구 정제의 '젤리' 오탐 방지
+_NON_ORAL_NAME_RE = re.compile(
+    r"주사|수액|프리필드|바이알|앰플|펜주|키트주|점적|정주|근주|동결건조|"
+    r"점안|점비|점이|안연고|안약|흡입|분무|스프레이|에어로솔|네뷸|"
+    r"패취|패치|카타플라스마|첩부|플라스타|경피흡수|"
+    r"크림|연고|로션|외용|좌제|(?<![페피])(?<!프로)(?<!마스)질정|질좌제|질캡슐|가글|관장|관류|이식"
 )
 _INJECTION_NAME_RE = re.compile(
     r"(?:주사액|주사제|프리필드시린지|펜주|바이알|앰플|주\d|주$|주\(|\d+밀리그램주)"
 )
-_SOLID_PILL_RE = re.compile(r"정|캡슐|캅셀|트로키|환|필름")
+_SOLID_PILL_FORM_RE = re.compile(r"정제|나정|필름코팅정|당의정|서방정|장용정|저작정|발포정|설하정|구강붕해정|캡슐|캅셀|트로키|환제|필름")
+_SOLID_PILL_NAME_RE = re.compile(
+    r"(?:정|캡슐|캅셀|트로키|필름|환)(?:$|\d|제|\s|밀리|마이크로|mg|mcg|g|%)",
+    re.IGNORECASE,
+)
 _POWDER_LIQUID_FORM_RE = re.compile(
-    r"산제|과립|세립|시럽|현탁|엘릭서|드링크|내용액|액제|내복액"
+    r"산제|과립|세립|시럽|현탁|엘릭서|드링크|내용액|액제|내복액|겔제|젤리"
 )
 _POWDER_LIQUID_NAME_RE = re.compile(
-    r"(?:산제|과립|세립|시럽|현탁액|내복액|엘릭서|드링크)$"
+    r"(?:산제|과립제?|세립제?|분말|시럽제?|현탁액|현탁용분말|현탁용산|내복액|내용액|액제|겔액|젤리|엘릭서|드링크|엑스산|혼합산|[가-힣]산|[가-힣]액)(?:$|\d|\s|밀리|마이크로|mg|mcg|mL|ml|g|%)"
 )
+_HIRA_SUSPENSION_GROUP_RE = re.compile(r"현탁액용정제")
 _SUSTAINED_KOR_RE = re.compile(
     r"서방|(?:이알|엑스알|씨알|에스알|오로스|엘에이|엠알)(?:정|캡슐|캅셀|과립)"
 )
@@ -200,12 +214,17 @@ def evaluate_dispense_signal(
     has_line, line_label, line_side_desc = _normalize_score_line(line_front, line_back)
 
     # 1) 비경구(주사·외용·점안·흡입·패취·좌제 등) 제외
-    if (
-        r in {"주사", "외용"}
-        or _NON_ORAL_FORM_RE.search(f)
-        or _NON_ORAL_FORM_RE.search(base_name)
-        or _INJECTION_NAME_RE.search(name)
-    ):
+    #    단, 투여경로가 명시적으로 내복/경구인 품목(도네페질정·반젤리스정·경구젤리 등)은 비경구로 오분류하지 않음
+    is_explicit_oral = r in {"내복", "경구"}
+    is_non_oral = r in {"주사", "외용"} or (
+        not is_explicit_oral
+        and (
+            bool(_NON_ORAL_FORM_RE.search(f))
+            or bool(_NON_ORAL_NAME_RE.search(base_name))
+            or bool(_INJECTION_NAME_RE.search(name))
+        )
+    )
+    if is_non_oral:
         return DrugDispenseSignal(
             is_oral_solid=False,
             has_score_line=False,
@@ -241,9 +260,18 @@ def evaluate_dispense_signal(
     # 심평원 표준 제형명 "정제, 저작정" 오분류 방지를 위해 품목명·성상에서만 저작정 감지
     is_chewable = bool(_CHEWABLE_NAME_RE.search(f"{base_name} {app}"))
 
-    is_pill_solid = bool(_SOLID_PILL_RE.search(f"{f} {base_name}"))
-    is_powder_or_liquid = not is_pill_solid and bool(
-        _POWDER_LIQUID_FORM_RE.search(f) or _POWDER_LIQUID_NAME_RE.search(base_name)
+    # 심평원 묶음 제형명("현탁액제,현탁액용정제,현탁액용산제")의 '현탁액용정제'가
+    # 현탁액·현탁용분말 품목을 일반 정제로 오분류하지 않도록 품목명 기준 우선 판별
+    cleaned_form_for_solid = _HIRA_SUSPENSION_GROUP_RE.sub("", f)
+    name_is_solid_pill = bool(_SOLID_PILL_NAME_RE.search(base_name))
+    name_is_powder_liquid = not name_is_solid_pill and bool(
+        _POWDER_LIQUID_NAME_RE.search(base_name)
+    )
+    form_is_solid_pill = bool(_SOLID_PILL_FORM_RE.search(cleaned_form_for_solid))
+    form_is_powder_liquid = bool(_POWDER_LIQUID_FORM_RE.search(f))
+
+    is_powder_or_liquid = name_is_powder_liquid or (
+        not name_is_solid_pill and not form_is_solid_pill and form_is_powder_liquid
     )
 
     # 2) 원제형이 산제·과립·시럽·액제인 경우 (단, 장용·서방 과립은 막자 분쇄 금지!)
@@ -395,6 +423,8 @@ def evaluate_dispense_signal(
         )
 
     if is_odt:
+        is_odf = "필름" in f"{f} {base_name}"
+        odt_title = "구강붕해필름" if is_odf else "구강붕해정"
         return DrugDispenseSignal(
             is_oral_solid=True,
             has_score_line=has_line,
@@ -404,7 +434,7 @@ def evaluate_dispense_signal(
             crush_status="caution",
             crush_label="분쇄 주의 (구강붕해)",
             reasons=[
-                "구강붕해정 — 습기에 매우 취약하여 일반 산제 포장과 혼합 분쇄 시 변질 주의 (소량 물 붕해 현탁은 허가사항 확인)"
+                f"{odt_title} — 습기에 매우 취약하여 일반 산제 포장과 혼합 분쇄 시 변질 주의 (소량 물 붕해 현탁은 허가사항 확인)"
             ],
         )
 

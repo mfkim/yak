@@ -11,7 +11,7 @@
 </p>
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 14:06:50 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
+> **최종 동기화:** 2026-12-21 19:59:47 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
 <!-- SYNC:META:END -->
 
 백엔드 FastAPI OpenAPI 스키마(`src/api/schema.d.ts`)와 `openapi-fetch`로 1:1 정적 타입 결합된 YAK 웹 클라이언트입니다.

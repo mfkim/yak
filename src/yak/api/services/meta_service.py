@@ -14,7 +14,7 @@ def get_filter_meta(
     cache: CacheClient,
     settings: ApiSettings,
 ) -> tuple[FilterMetaResponse, bool]:
-    key = cache.build_key("meta", "filters")
+    key = cache.build_key("meta", "filters_v2")
     cached_payload = cache.get_json(key)
     if cached_payload is not None:
         return FilterMetaResponse.model_validate(cached_payload), True

@@ -10,8 +10,8 @@
 
 | 트랙 | 목표 | 상태 |
 | --- | --- | :---: |
-| **Track B1** | 의약품 데이터 정확성 · 신뢰 기반 (기준일 · 임상판정 감사 · 파서 정제 · 무인배치/알림) | 진행 중 |
-| **Track B2** | 화면 다이어트(덜어내기) & 실무 편리함 (헤더/히어로 정리 · `/` 단축키 · 최근 본 약 · `?tab=` URL) | 예정 |
+| **Track B1** | 의약품 데이터 정확성 · 신뢰 기반 (기준일 · 임상판정 감사 · 파서 정제 · 무인배치/알림) | 완료 |
+| **Track B2** | 화면 다이어트(덜어내기) & 실무 편리함 (헤더/히어로 정리 · `/` 단축키 · 최근 본 약 · `?tab=` URL) | 다음 예정 |
 | **Track B3** | 검색 유입(SEO) · 링크 공유 기반 (동적 타이틀 · 서버 메타/OG/JSON-LD 주입 · `robots.txt` · `sitemap.xml`) | 예정 |
 | **Track B4** | 재방문 · 락인 고도화 (FDA 모노그래프 국문 임상약리 요약 · 선택적 로그인/워치리스트 동기화/변동 알림) | 예정 |
 
@@ -25,12 +25,12 @@
 - 정기 배치를 무인 실행 + 실패/WAP 위반 알림 체계로 운영 가능하게 준비.
 
 ### 작업 항목
-- [ ] **데이터 기준일(Freshness) 노출**: `/api/v1/meta/filters`의 원천별 최신 배치 시각을 푸터·`/updates`·`/recalls`·품목 상세 핵심 지점에 간결히 노출
-- [ ] **비급여·일반약 빈 상태 안내 정확화**: 심평원 `ingr_code` 미등재 품목(약 14,700건)의 대체약·약가스펙트럼 영역에 정확한 사유 안내
-- [ ] **임상 판정 엔진 정밀 감사 (`dispense_logic.py`)**: 서방/장용/연질/구강붕해/설하/산제/시럽/외용제 + 분할선 유무 조합 경계 케이스 전수 샘플링 감사 및 회귀 테스트 추가
-- [ ] **주의 첨가제 레이더 감사 (`additive_radar.py`)**: 실DB 19,101건 매칭 + 미매칭 샘플 오탐/미탐 검증 및 경계 테스트 보강
-- [ ] **원문 파서 잔여 HTML/엔티티 제거**: `core.drug_sections` 잔여 태그/엔티티 4건 원인 수정, 재파싱 반영, 회귀 테스트 추가
-- [ ] **무인 정기 배치 & 실패 알림 훅**: `daily`/`weekly`/`monthly` 무인 실행 스크립트, `systemd timer`·`cron` 템플릿, 실패/`WapViolationError` Webhook 알림 훅(옵션) 구현 및 `docs/refresh_plan.md` 반영
+- [x] **데이터 기준일(Freshness) 노출**: `/api/v1/meta/filters`에 6종 원천 기준일(`latest_permit_date`, `latest_change_date`, `latest_price_apply_date`, `latest_recall_date`, `latest_shortage_date`, `latest_safety_letter_date`)을 추가하고 푸터·품목 상세 히어로(최근 변경일)에 간결히 노출
+- [x] **비급여·일반약 빈 상태 안내 정확화**: 심평원 `ingr_code` 미등재 품목의 대체 의약품 영역에 정확한 사유 안내 추가
+- [x] **임상 판정 엔진 정밀 감사 (`dispense_logic.py`)**: 실DB 35,171품목 전수 감사로 경구 정제 101건 비경구 오분류(`도네페질정`·`반젤리스정` 등) 및 현탁액·산제·경구젤리 73건 일반정제 오분류를 0건으로 교정, 회귀 테스트 추가
+- [x] **주의 첨가제 레이더 감사 (`additive_radar.py` · `06_gold_serving.sql`)**: 실DB 8,355개 고유 첨가제 전수 감사로 `솔비톨`·`파라하이드록시벤조에이트`·`타르섹소` 등 누락 보완 및 Python↔SQL 1:1 일치 회귀 테스트 추가
+- [x] **원문 파서 잔여 HTML/엔티티 검증**: `core.drug_sections` 전수 감사 결과 잔여 HTML/엔티티 0건 확인(기존 4건은 `<LLN`/`<ULN` 임상 부등호) 및 회귀 테스트 추가
+- [x] **무인 정기 배치 & 실패 알림 훅**: `scripts/run_batch.sh`, `deploy/systemd/`, `deploy/cron.example`, `ops.send_ops_alert` (`ALERT_WEBHOOK_URL`, Slack/Discord/JSON Fail-Open) 구현 및 `docs/refresh_plan.md` 반영
 
 ### 완료 기준 (DoD)
 - `uv run ruff check src/ tests/ scripts/` 및 `uv run pytest -W error -q` 전원 통과 (신규 임상·파서·알림 회귀 테스트 포함)

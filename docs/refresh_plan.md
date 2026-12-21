@@ -1,7 +1,7 @@
 # yak 운영 데이터 갱신계획서 (Refresh Plan & Runbook)
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 14:06:50 KST · 물리 테이블 42종 + 마트 5종 = 47종 무중단 배치 검증 완료
+> **최종 동기화:** 2026-12-21 19:59:47 KST · 물리 테이블 42종 + 마트 5종 = 47종 무중단 배치 검증 완료
 <!-- SYNC:META:END -->
 
 ---
@@ -62,6 +62,13 @@ uv run yak sync external --retry-errors --workers 4
 ```
 
 > **장애 대응 원칙:** `WapViolationError`가 발생하면 기존 `src`/`gold` 데이터는 그대로 보호됩니다. `ops.etl_run_logs`의 `error_message`와 `data/bronze/` 원본 JSONL.gz를 먼저 확인해 공공 API 장애인지 스키마 변경인지 판별한 뒤 재실행합니다.
+
+### 무인 스케줄러 & 장애 알림 연동
+- **공용 실행 래퍼:** `scripts/run_batch.sh <daily|weekly|monthly|external>` — `logs/batch_<mode>_YYYYMMDD_HHMMSS.log` 기록 및 30일 초과 로그 자동 정리.
+- **스케줄러 템플릿:**
+  - `systemd timer`: `deploy/systemd/yak-sync@.service` + `yak-sync-{daily,weekly,monthly}.timer`
+  - `cron`: `deploy/cron.example`
+- **실패 / WAP 차단 알림 (옵션):** `.env`에 `ALERT_WEBHOOK_URL`(Slack · Discord · 범용 JSON Webhook)을 설정하면 `etl_run`이 `ROLLED_BACK`(WAP 급감 차단) 또는 `FAILED` 발생 시 자동 알림을 발송합니다(미설정·네트워크 장애 시 Fail-Open).
 
 ---
 

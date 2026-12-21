@@ -952,12 +952,12 @@ ingr_agg AS (
            ARRAY_REMOVE(ARRAY[
                CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '유당|(?:^|[^가-힣])(?:셀)?락토(?:오[스즈]|스)|(?:^|[^A-Za-z])(?:cellactose|lactose)(?:$|[^A-Za-z])') THEN 'lactose' END,
                CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '아스파탐|aspartame') THEN 'aspartame' END,
-               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '(?:적색|황색|청색|녹색|등색|자색|갈색|흑색)\s*[0-9]+\s*호|타르\s*색소|타르트라진|tartrazine|선셋\s*옐로|sunset\s*yellow|알루라\s*레드|allura\s*red|브릴리안트\s*블루|brilliant\s*blue|인디고\s*카민|indigo\s*carmine|에리스로신|erythrosine|퀴놀린\s*옐로|quinoline\s*yellow|아마란스|폰소\s*4R|ponceau\s*4r') THEN 'tar_color' END,
-               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '파라벤|paraben|파[라리]옥시\s*(?:벤조산|안식향산)|(?:^|[^A-Za-z])p-?\s*옥시\s*(?:벤조산|안식향산)|(?:^|[^가-힣])(?:벤조산|안식향산)|벤질\s*벤조에이트|소듐\s*벤조에이트|(?:sodium|potassium|benzyl)\s*benzoate|benzoic\s*acid') THEN 'benzoate_paraben' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '(?:적색|황색|청색|녹색|등색|자색|갈색|흑색)\s*[0-9]+\s*호|타르\s*[색섹]소|타르트라진|tartrazine|선셋\s*옐로|sunset\s*yellow|알루라\s*레드|allura\s*red|브릴리안트\s*블루|brilliant\s*blue|인디고\s*카민|indigo\s*carmine|에리스로신|erythrosine|퀴놀린\s*옐로|quinoline\s*yellow|아마란스|폰소\s*4R|ponceau\s*4r') THEN 'tar_color' END,
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '파라벤|paraben|파라하이드록시\s*벤조에이트|parahydroxybenzoate|파[라리]옥시\s*(?:벤조산|안식향산)|(?:^|[^A-Za-z])p-?\s*(?:옥시\s*)?(?:벤조산|안식향산)|(?:^|[^가-힣])(?:벤조산|안식향산)|(?:과|배산)(?:벤조산|안식향산)|벤질\s*벤조에이트|소듐\s*벤조에이트|(?:sodium|potassium|benzyl)\s*benzoate|benzoic\s*acid') THEN 'benzoate_paraben' END,
                CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '아황산|중아황산|메타중아황산|피로아황산|차아황산|(?:bi|meta|pyro|hydro)?sulfite|metabisulfite|bisulphite|metabisulphite') THEN 'sulfite' END,
                CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '벤잘코늄|benzalkonium') THEN 'benzalkonium' END,
                CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '벤질\s*알코올|벤질\s*알콜|benzyl\s*alcohol') THEN 'benzyl_alcohol' END,
-               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '소르비톨|소르비틀|sorbitol|(?:^|[^가-힣])(?:고|액상|결정)?과당(?:[0-9%\s]|$|[^가-힣])|fructose') THEN 'sorbitol_fructose' END
+               CASE WHEN BOOL_OR(role = 'ADDITIVE' AND ingr_name ~* '소르비톨|소르비틀|솔비톨|sorbitol|(?:^|[^가-힣])(?:고|액상|결정)?과당(?:[0-9%\s]|$|[^가-힣])|fructose') THEN 'sorbitol_fructose' END
            ], NULL)::TEXT[]                                   AS caution_additive_codes
     FROM core.drug_ingredients
     WHERE item_seq IS NOT NULL

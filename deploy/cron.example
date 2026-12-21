@@ -1,0 +1,17 @@
+# yak 정기 무인 배치 crontab 예시 (Asia/Seoul 기준)
+# 적용 전 /path/to/yak 및 uv PATH를 환경에 맞게 수정하세요.
+SHELL=/bin/bash
+TZ=Asia/Seoul
+PATH=/usr/local/bin:/usr/bin:/bin:~/.local/bin
+
+# 일간 증분 (매일 03:00)
+0 3 * * * /path/to/yak/scripts/run_batch.sh daily
+
+# 주간 정합성 대조 (매주 일요일 04:00)
+0 4 * * 0 /path/to/yak/scripts/run_batch.sh weekly
+
+# 월간 심평원 6종 갱신 (매월 2일 05:00)
+0 5 2 * * /path/to/yak/scripts/run_batch.sh monthly
+
+# 해외 RxNorm / OpenFDA 재검증 (매월 첫 토요일 02:00)
+0 2 1-7 * 6 /path/to/yak/scripts/run_batch.sh external
