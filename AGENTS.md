@@ -49,9 +49,9 @@
    - `TopHeader` 중복 메뉴 제거, `DrugDetailHero` 배지/액션 다이어트, 검색창 `mode=smart` 마찰 완화, 최근 본 약/검색어(`useRecentStore`), `/`·`Ctrl/Cmd+K` 단축키, 상세 `?tab=` URL 동기화, 홈 실무 진입점 정비, 복약요약 복사·A4 인쇄 개선 완료.
 3. **Track B3 — 검색 유입(SEO) · 링크 공유 기반 구축 (완료)**
    - 라우트별 동적 `<title>`/`description`(`usePageMeta`), 크롤러·메신저(카카오톡·슬랙·네이버·구글)용 경량 서버 HTML 메타/OG/JSON-LD(`Drug`·`Organization`·`WebSite`) 주입, `/robots.txt` · 분할 `/sitemap.xml` 완료.
-4. **Track B4 — 재방문 · 락인(Retention) 고도화 (다음 예정)**
-   - `core.ingr_monograph_summaries` 다빈도 성분 FDA 국문 임상약리 요약 파이프라인.
-   - 선택적 로그인 · `WatchlistSnapshotV1` 클라우드 동기화 · 관심 품목 변동 알림 (**주의:** 기존 `yak_api` read-only `gold` Role과 반드시 분리된 별도 쓰기 스키마/Role 사용).
+4. **Track B4 — 재방문 · 락인(Retention) 고도화 (설계 확정 · [`docs/track_b4_design.md`](docs/track_b4_design.md))**
+   - **B4-1 (우선):** `core.ingr_monograph_summaries` 상위 200~300 다빈도 성분 Gemini Structured JSON 국문 임상약리 요약 파이프라인(5중 환각 차단 가드 + `row_hash` 멱등성 + `FdaKoreanSummaryCard` UI).
+   - **B4-2 (후속):** 선택적 이메일 매직링크 로그인 · `WatchlistSnapshotV1` 클라우드 동기화 · 일간/주간 이메일·Webhook 변동 알림 (**주의:** 기존 `yak_api` read-only `gold` Role과 완전 분리된 `app` 스키마/`yak_app_rw` Role 사용).
    - (`pgvector` 확장 활성화 상태 — 추후 시맨틱 검색 고도화 확장 포인트 유지)
 
 ---

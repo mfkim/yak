@@ -66,5 +66,7 @@
 
 ## Track B4. 재방문 · 락인(Retention) 고도화
 
-- [ ] **FDA 모노그래프 국문 임상약리 요약 (`core.ingr_monograph_summaries`)**: 매핑된 26,272개 활성 품목(1,249개 모노그래프) 중 다빈도 상위 200~300성분부터 구조화 국문 요약(신·간장애, 특수환자군, 핵심 이상반응, 주요 상호작용 + 원문 근거/면책 고지) 생성·검수 파이프라인 구축
-- [ ] **선택적 로그인 · 워치리스트 클라우드 동기화 · 변동 알림**: 비로그인 즉시 사용 원칙을 100% 유지하면서, `yak_api`(read-only `gold`)와 완전 분리된 별도 쓰기 스키마/Role 기반으로 `yak-watchlist-v1` 클라우드 동기화 및 관심 품목 회수/공급부족/약가/허가변경 일간·주간 다이제스트 알림 제공
+> **상세 설계서:** [`docs/track_b4_design.md`](track_b4_design.md) (B4-1 먼저 → B4-2 순차 진행 확정)
+
+- [ ] **B4-1 · FDA 모노그래프 국문 임상약리 요약 (`core.ingr_monograph_summaries`):** 매핑된 26,272개 활성 품목(1,216개 연동 모노그래프) 중 다빈도 상위 200~300성분(활성 품목 79.6~86.9% 커버)부터 Gemini API Structured JSON 배치 생성 + 5중 환각 차단 가드 + `row_hash` 멱등성 + `FdaKoreanSummaryCard` 구조화 UI 구현
+- [ ] **B4-2 · 선택적 이메일 매직링크 로그인 · 워치리스트 동기화 · 변동 알림:** 비로그인 즉시 사용 원칙을 100% 유지하면서, `yak_api`(read-only `gold`)와 완전 분리된 `app` 스키마/`yak_app_rw` Role 기반으로 비밀번호 없는 이메일 매직링크 로그인, `yak-watchlist-v1` 합집합 자동 동기화, 일간/주간 이메일·Webhook(Slack/Discord) 다이제스트 알림 제공
