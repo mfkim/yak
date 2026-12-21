@@ -44,6 +44,16 @@ ACTIVE_CORE_LOG_SOURCES = frozenset(
     }
 )
 
+_PG_CAST_RE = re.compile(
+    r"::(?:character varying(?:\(\d+\))?|text|numeric|integer|smallint|bigint|double precision|date|boolean)(?:\[\])?"
+)
+_PG_ANY_ARRAY_RE = re.compile(r"=\s*ANY\s*\(\s*ARRAY\[([^\]]+)\]\s*\)")
+_PG_ANY_PAREN_ARRAY_RE = re.compile(r"=\s*ANY\s*\(\s*\(ARRAY\[([^\]]+)\]\)\s*\)")
+_INDEX_HEADER_RE = re.compile(
+    r"^CREATE\s+(UNIQUE\s+)?INDEX\s+\S+\s+ON\s+\S+\s+USING\s+(\w+)\s*\(",
+    re.IGNORECASE,
+)
+
 
 def _load_existing_roles(schema_spec_path: Path) -> dict[str, str]:
     """기존 docs/schema_spec.md 인덱스 표의 유의미한 역할 요약을 추출."""
@@ -68,6 +78,208 @@ def _escape_md(val: object) -> str:
         return "-"
     s = str(val).replace("\r\n", " ").replace("\n", " ").replace("|", "\\|").strip()
     return s or "-"
+
+
+def _unwrap_outer_parens(expr: str) -> str:
+    """식 전체를 감싸는 불필요한 최외곽 괄호만 안전하게 제거."""
+    s = expr.strip()
+    while s.startswith("(") and s.endswith(")"):
+        depth = 0
+        balanced_whole = True
+        for idx, ch in enumerate(s):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0 and idx < len(s) - 1:
+                    balanced_whole = False
+                    break
+        if balanced_whole and depth == 0:
+            s = s[1:-1].strip()
+        else:
+            break
+    return s
+
+
+def _clean_pg_expr(expr: str) -> str:
+    """PostgreSQL 내부 캐스팅·ARRAY 문법을 읽기 쉬운 SQL 표현으로 정제."""
+    s = expr.strip()
+    for _ in range(3):
+        s = _PG_CAST_RE.sub("", s)
+        s = re.sub(r"(?<![A-Za-z0-9_])\(\s*'([^']*)'\s*\)", r"'\1'", s)
+        s = re.sub(r"(?<![A-Za-z0-9_])\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)", r"\1", s)
+        s = re.sub(r"(?<![A-Za-z0-9_])\(\s*(\d+)\s*\)", r"\1", s)
+
+    s = _PG_ANY_PAREN_ARRAY_RE.sub(lambda m: f"IN ({m.group(1).strip()})", s)
+    s = _PG_ANY_ARRAY_RE.sub(lambda m: f"IN ({m.group(1).strip()})", s)
+    s = _unwrap_outer_parens(s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _format_type(data_type: str) -> str:
+    s = data_type.strip()
+    if s.startswith("character varying"):
+        return s.replace("character varying", "varchar", 1)
+    if s == "timestamp with time zone":
+        return "timestamptz"
+    if s == "double precision":
+        return "float8"
+    return s
+
+
+def _format_default(val: object) -> str:
+    if val is None:
+        return "-"
+    s = str(val).strip()
+    if not s:
+        return "-"
+    if s.startswith("nextval("):
+        return "IDENTITY / SEQ"
+    cleaned = _clean_pg_expr(s)
+    cleaned = cleaned.replace('"left"(', "left(")
+    return _escape_md(cleaned)
+
+
+def _format_openapi_schema_name(raw: str) -> str:
+    """FastAPI 제네릭 스키마명(ApiResponse_X_)을 읽기 쉬운 제네릭 표기로 변환."""
+    if not raw or raw == "-":
+        return "-"
+    if raw.startswith("ApiResponse_Union_") and raw.endswith("__NoneType__"):
+        inner = raw[len("ApiResponse_Union_") : -len("__NoneType__")]
+        return f"ApiResponse<Optional[{inner}]>"
+    if raw.startswith("ApiResponse_list_") and raw.endswith("__"):
+        inner = raw[len("ApiResponse_list_") : -len("__")]
+        return f"ApiResponse<list[{inner}]>"
+    if raw.startswith("ApiResponse_") and raw.endswith("_"):
+        inner = raw[len("ApiResponse_") : -1]
+        return f"ApiResponse<{inner}>"
+    return raw
+
+
+def _format_constraints_lines(constraints: list[dict[str, object]]) -> list[str]:
+    """PK · FK · UNIQUE · CHECK를 유형별로 분리해 깔끔한 마크다운 목록으로 정리."""
+    pks: list[str] = []
+    fks: list[str] = []
+    uniques: list[str] = []
+    boilerplate_checks: list[str] = []
+    domain_checks: list[tuple[str, str]] = []
+
+    for c in constraints:
+        ctype = str(c["contype"])
+        cname = str(c["conname"])
+        cdef = str(c["condef"])
+
+        if ctype == "p":
+            m = re.match(r"^PRIMARY KEY\s*\((.+)\)$", cdef, re.IGNORECASE)
+            pks.append(m.group(1) if m else cdef)
+        elif ctype == "f":
+            m = re.match(
+                r"^FOREIGN KEY\s*\((.+?)\)\s*REFERENCES\s+(\S+\(.+?\))(.*)$",
+                cdef,
+                re.IGNORECASE,
+            )
+            if m:
+                tail = f" ({m.group(3).strip()})" if m.group(3).strip() else ""
+                fks.append(f"`{m.group(1)}` → `{m.group(2)}`{tail}")
+            else:
+                fks.append(f"`{cname}` ({cdef})")
+        elif ctype == "u":
+            m = re.match(r"^UNIQUE\s*\((.+)\)$", cdef, re.IGNORECASE)
+            cols = m.group(1) if m else cdef
+            uniques.append(f"`{cname}` (`{cols}`)")
+        elif ctype == "c":
+            body = re.sub(r"^CHECK\s*", "", cdef, flags=re.IGNORECASE).strip()
+            cleaned = _clean_pg_expr(body)
+            if "row_hash" in cleaned and "^[0-9a-f]{64}$" in cleaned:
+                if "SHA-256 `row_hash`" not in boilerplate_checks:
+                    boilerplate_checks.append("SHA-256 `row_hash`")
+            elif "is_deleted" in cleaned and "deleted_at" in cleaned:
+                if "Soft Delete 정합성" not in boilerplate_checks:
+                    boilerplate_checks.append("Soft Delete 정합성")
+            else:
+                domain_checks.append((cname, cleaned))
+
+    lines: list[str] = []
+    if pks:
+        lines.append(f"- **PK:** {', '.join(f'`{p}`' for p in pks)}")
+    if fks:
+        lines.append(f"- **FK:** {' · '.join(fks)}")
+    if uniques:
+        lines.append(f"- **UNIQUE:** {' · '.join(uniques)}")
+    if boilerplate_checks or domain_checks:
+        summary_parts: list[str] = []
+        if boilerplate_checks:
+            summary_parts.append(f"공통({' · '.join(boilerplate_checks)})")
+        if domain_checks:
+            summary_parts.append(f"도메인 규칙 {len(domain_checks)}건")
+        lines.append(f"- **CHECK:** {' + '.join(summary_parts)}")
+        for cname, expr in domain_checks:
+            lines.append(f"  - `{cname}`: `{expr}`")
+    return lines
+
+
+def _parse_index_def(idef: str) -> tuple[bool, str, str, str | None] | None:
+    """CREATE [UNIQUE] INDEX ... USING method (cols) [WHERE pred]를 괄호 균형 기준으로 안전 파싱."""
+    m = _INDEX_HEADER_RE.match(idef)
+    if not m:
+        return None
+    is_unique = bool(m.group(1))
+    method = m.group(2).upper()
+    start = m.end()
+    depth = 1
+    end = -1
+    for i in range(start, len(idef)):
+        ch = idef[i]
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                end = i
+                break
+    if end == -1:
+        return None
+    cols = idef[start:end].strip()
+    rest = idef[end + 1 :].strip()
+    where_clause: str | None = None
+    if rest.upper().startswith("WHERE "):
+        where_clause = _clean_pg_expr(rest[6:].strip())
+    return is_unique, method, cols, where_clause
+
+
+def _format_indexes_lines(indexes: list[dict[str, object]]) -> list[str]:
+    """PK 인덱스를 제외한 보조 인덱스를 유형(UNIQUE/GIN/B-tree)과 대상 컬럼 중심으로 요약."""
+    items: list[str] = []
+    for idx in indexes:
+        name = str(idx["index_name"])
+        if name.endswith("_pkey"):
+            continue
+        parsed = _parse_index_def(str(idx["index_def"]))
+        if parsed is None:
+            items.append(f"`{name}`")
+            continue
+        is_unique, method, raw_cols, where_clause = parsed
+        cols = raw_cols.replace(" gin_trgm_ops", "")
+
+        tags: list[str] = []
+        if is_unique:
+            tags.append("UNIQUE")
+        if method != "BTREE":
+            tags.append("GIN/trgm" if "gin_trgm_ops" in raw_cols else method)
+        if where_clause:
+            tags.append("PARTIAL")
+        tag_str = f" [{' · '.join(tags)}]" if tags else ""
+        items.append(f"`{name}`{tag_str} (`{cols}`)")
+
+    if not items:
+        return []
+    if len(items) <= 4:
+        return [f"- **보조 인덱스 ({len(items)}):** {' · '.join(items)}"]
+    out = [f"- **보조 인덱스 ({len(items)}):**"]
+    for item in items:
+        out.append(f"  - {item}")
+    return out
 
 
 def replace_sync_block(content: str, block_name: str, new_body: str) -> str:
@@ -174,6 +386,7 @@ def collect_db_metadata() -> dict[str, object]:
             .all()
         )
 
+        # PostgreSQL 18의 자동 생성 NOT NULL 제약(contype = 'n')은 컬럼 표의 NULL 열과 중복되므로 제외
         cons_raw = (
             conn.execute(
                 text(
@@ -183,13 +396,16 @@ def collect_db_metadata() -> dict[str, object]:
                        contype,
                        pg_catalog.pg_get_constraintdef(oid) AS condef
                 FROM pg_catalog.pg_constraint
-                WHERE conrelid IN (
+                WHERE contype <> 'n'
+                  AND conrelid IN (
                     SELECT c.oid
                     FROM pg_catalog.pg_class c
                     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                     WHERE n.nspname IN ('ops', 'src', 'core', 'gold')
                 )
-                ORDER BY conrelid, contype, conname
+                ORDER BY conrelid,
+                         array_position(ARRAY['p','f','u','c'], contype::text),
+                         conname
                 """
                 )
             )
@@ -311,7 +527,6 @@ def collect_db_metadata() -> dict[str, object]:
 
     engine.dispose()
 
-    # 현존하지 않는 폐기 테이블의 과거 ETL 로그는 스냅샷에서 제외
     latest_runs = [
         dict(r)
         for r in latest_runs_raw
@@ -361,7 +576,7 @@ def collect_openapi_endpoints() -> list[dict[str, object]]:
                 .get("schema", {})
             )
             ref = resp_200.get("$ref", "")
-            resp_schema = ref.split("/")[-1] if ref else resp_200.get("type", "-")
+            raw_schema = ref.split("/")[-1] if ref else resp_200.get("type", "-")
             endpoints.append(
                 {
                     "method": method.upper(),
@@ -369,7 +584,7 @@ def collect_openapi_endpoints() -> list[dict[str, object]]:
                     "tag": (op.get("tags") or ["system"])[0],
                     "summary": op.get("summary") or op.get("operationId") or "-",
                     "params": ", ".join(params) if params else "-",
-                    "response": resp_schema,
+                    "response": _format_openapi_schema_name(raw_schema),
                 }
             )
     endpoints.sort(
@@ -397,7 +612,11 @@ def write_schema_spec(meta: dict[str, object], now_str: str) -> None:
         "",
         f"> **생성 기준:** {now_str} · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출",
         f"> **구성:** `ops` ({len(by_schema['ops'])}) · `src` ({len(by_schema['src'])}) · `core` ({len(by_schema['core'])}) · `gold` (보조 {gold_helper_n} + 마트 {n_mv} + 서빙 {gold_serving_n} = {len(by_schema['gold'])}) — **총 {len(objs)}개 오브젝트 (물리 테이블 {n_tbl} + 마트 {n_mv} + 뷰 {n_view})**",
-        "> **원천 원칙:** 수동 CSV·웹 크롤링·제3자 독점 라이선스 배제 — **정식 공공 REST API 무인 파이프라인**",
+        "> **표기 규칙:** `NOT NULL`은 컬럼 표의 `NULL` 열에 표기하고, 제약조건에는 **PK · FK · UNIQUE · 도메인 CHECK**만 구조화해 표시합니다. (`varchar(N)` = `character varying(N)`, `timestamptz` = `timestamp with time zone`)",
+        "",
+        "## 빠른 이동",
+        "",
+        f"- [`ops` 스키마 ({len(by_schema['ops'])}개)](#ops-스키마-상세-{len(by_schema['ops'])}개) · [`src` 스키마 ({len(by_schema['src'])}개)](#src-스키마-상세-{len(by_schema['src'])}개) · [`core` 스키마 ({len(by_schema['core'])}개)](#core-스키마-상세-{len(by_schema['core'])}개) · [`gold` 스키마 ({len(by_schema['gold'])}개)](#gold-스키마-상세-{len(by_schema['gold'])}개)",
         "",
         "---",
         "",
@@ -421,14 +640,8 @@ def write_schema_spec(meta: dict[str, object], now_str: str) -> None:
             lines.append(f"### `{o['full']}` ({o['kind']} · {rc} · {o['size']})")
             lines.append("")
             lines.append(f"- **역할:** {_escape_md(o['role'])}")
-            if o["constraints"]:
-                con_str = " · ".join(
-                    f"`{c['conname']}` ({c['condef']})" for c in o["constraints"]
-                )
-                lines.append(f"- **제약조건:** {con_str}")
-            if o["indexes"]:
-                idx_names = ", ".join(f"`{i['index_name']}`" for i in o["indexes"])
-                lines.append(f"- **인덱스:** {idx_names}")
+            lines.extend(_format_constraints_lines(o["constraints"]))  # type: ignore[arg-type]
+            lines.extend(_format_indexes_lines(o["indexes"]))  # type: ignore[arg-type]
             lines.extend(
                 [
                     "",
@@ -439,7 +652,7 @@ def write_schema_spec(meta: dict[str, object], now_str: str) -> None:
             for c in o["columns"]:
                 null_s = "NOT NULL" if c["not_null"] else "NULL"
                 lines.append(
-                    f"| {c['attnum']} | `{c['col_name']}` | `{c['data_type']}` | {null_s} | {_escape_md(c['default_val'])} | {_escape_md(c['col_comment'])} |"
+                    f"| {c['attnum']} | `{c['col_name']}` | `{_format_type(str(c['data_type']))}` | {null_s} | {_format_default(c['default_val'])} | {_escape_md(c['col_comment'])} |"
                 )
             lines.append("")
 
@@ -464,7 +677,7 @@ def sync_table_structure_guide(meta: dict[str, object], now_str: str) -> None:
     )
 
     dep_lines = [
-        f"## 2. `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 자동 추출 · {len(by_schema['gold'])}개 오브젝트)",
+        f"## 4. `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 자동 추출 · {len(by_schema['gold'])}개 오브젝트)",
         "",
         "| 대상 오브젝트 (`gold.*`) | 유형 | 직접 참조 원천 (`pg_depend`) |",
         "| --- | --- | --- |",
@@ -497,7 +710,7 @@ def sync_api_spec(
     )
 
     ep_lines = [
-        f"## 2. 전체 {len(endpoints)}개 엔드포인트 계약 목록",
+        f"## 4. 전체 {len(endpoints)}개 엔드포인트 계약 목록",
         "",
         "| 태그 | 메서드 | 경로 | 파라미터 | 응답 스키마 | 설명 |",
         "| --- | :---: | --- | --- | --- | --- |",
@@ -523,7 +736,7 @@ def sync_refresh_plan(meta: dict[str, object], now_str: str) -> None:
     meta_block = f"> **최종 동기화:** {now_str} · 물리 테이블 {n_tbl}종 + 마트 {n_mv}종 = {n_tbl + n_mv}종 무중단 배치 검증 완료"
 
     snap_lines = [
-        f"## 3. 최근 성공 배치 스냅샷 (`ops.etl_run_logs` 기준 · {len(latest_runs)}개 활성 소스)",
+        f"## 4. 최근 성공 배치 스냅샷 (`ops.etl_run_logs` 기준 · {len(latest_runs)}개 활성 소스)",
         "",
         "| 스키마 | 소스명 | 모드 | 최근 완료 시각 (KST) | 수집 | 신규 | 갱신 |",
         "| --- | --- | --- | --- | ---: | ---: | ---: |",

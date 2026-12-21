@@ -1,10 +1,22 @@
 # yak Frontend — React 19 의약품 조제 · 시장 인텔리전스 SPA
 
+<p align="left">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 7" />
+  <img src="https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 8" />
+  <img src="https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS v4" />
+  <img src="https://img.shields.io/badge/TanStack_Query-v5-FF4154?style=flat-square&logo=reactquery&logoColor=white" alt="TanStack Query v5" />
+  <img src="https://img.shields.io/badge/Zustand-5-443E38?style=flat-square" alt="Zustand 5" />
+  <img src="https://img.shields.io/badge/Oxlint-0_Warnings-22C55E?style=flat-square" alt="Oxlint" />
+</p>
+
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 12:06:48 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
+> **최종 동기화:** 2026-12-21 12:21:21 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
 <!-- SYNC:META:END -->
 
-백엔드 FastAPI OpenAPI 스키마(`src/api/schema.d.ts`)와 1:1 정적 타입으로 결합된 YAK 웹 클라이언트입니다.
+백엔드 FastAPI OpenAPI 스키마(`src/api/schema.d.ts`)와 `openapi-fetch`로 1:1 정적 타입 결합된 YAK 웹 클라이언트입니다.
+
+---
 
 ## 1. 주요 라우트 구성 (`src/App.tsx`)
 
@@ -21,22 +33,37 @@
 | `/companies`, `/companies/:identifier` | `CompaniesPage`, `CompanyDetailPage` | 사업자등록번호 통합 제약사·CMO 디렉터리, 자사 허가 vs 타사 수탁(CMO) 파이프라인·주력 약효군·4개년 허가 추세·규제 리포트 |
 | `/recalls` 외 3개 경로 | `RecallsPage` | 회수·판매중지, 공급부족 보고(`/supply-shortages`), 행정처분(`/admin-dispositions`), 안전성 서한(`/safety-letters`) 통합 안전 알림 센터 |
 
-## 2. 핵심 공통 모듈
+---
 
-- `src/api/schema.d.ts` & `src/api/types.ts`: `openapi-typescript@7.13.0` 자동 생성 스키마 및 엔드포인트별 입출력 타입 별칭
-- `src/features/common/UnifiedDrugSearchBar.tsx` & `CameraBarcodeDialog.tsx` & `src/lib/barcodeDecoder.ts`: 자동완성·다중 코드 붙여넣기·USB 스캐너·실시간 카메라/사진 바코드(브라우저 `BarcodeDetector` + 자체 EAN-13 스캔라인 디코더 폴백) 통합 입력기
-- `src/features/common/DispenseSignalBadges.tsx`: 경구 고형제 반알 분할·산제 분쇄 임상 신호등 배지
-- `src/features/drug-detail/MarketSpectrumCard.tsx` & `ExclusivityTimelineBox.tsx`: 성분 약가 분포·제조소(CMO) 클릭 필터 및 독점권 만료 D-Day 타임라인
-- `src/components/ui/DrugThumb.tsx` & `src/components/layout/RouteErrorBoundary.tsx`: `/mfds-img/` 비율 스마트 피팅·404 재깜빡임 방지 썸네일 및 라우트 단위 런타임 오류 복구 경계
+## 2. 디렉터리 구조 및 상태 관리 원칙
+
+```text
+frontend/src/
+├── api/          # schema.d.ts(자동 생성), types.ts, client.ts(openapi-fetch + RFC 9457), queryKeys.ts
+├── pages/        # 라우트별 Lazy-loaded 페이지 컴포넌트 13종
+├── features/     # 도메인 기능 모듈 (common · search · drug-detail)
+├── components/   # 공용 레이아웃(AppShell · TopHeader · FloatingTrayBar · RouteErrorBoundary) 및 UI 원자 컴포넌트
+├── stores/       # Zustand 클라이언트 영속 상태 (useTrayStore: 비교함/DUR함 · useDurHistoryStore: 최근 점검 내역)
+├── lib/          # 바코드 디코더(barcodeDecoder.ts), 식약처/심평원 URL·라벨 정규화(mfds.ts, hira.ts, company.ts)
+└── hooks/        # 공용 훅 (useDebounce 등)
+```
+
+### 핵심 공통 모듈 및 UX 정책
+- **서버 상태 vs 클라이언트 상태 분리:** 모든 API 응답은 TanStack Query v5(`queryKeys.ts`)로 캐싱하고, 브라우저 영속 상태(비교함 최대 5품목 · DUR 점검함 최대 20품목 · 최근 점검 이력 · 라이트/다크 테마)만 Zustand/localStorage로 관리합니다.
+- **통합 바코드/코드 입력 (`UnifiedDrugSearchBar.tsx`, `CameraBarcodeDialog.tsx`, `barcodeDecoder.ts`):** 브라우저 `BarcodeDetector` API를 우선 사용하고, 미지원 브라우저(Safari 등)에서는 자체 EAN-13 스캔라인 디코더로 자동 폴백합니다.
+- **이미지 · PDF 프록시 (`DrugThumb.tsx`, `MfdsPdfDialog.tsx`, `lib/mfds.ts`):** 모든 식약처 이미지(`/mfds-img/`)와 공식 PDF(`/mfds-pdf/view/`, `/mfds-pdf/download/`)는 Nginx(개발 시 Vite 프록시)를 경유해 교차 사이트 쿠키 경고·429·CORS를 차단합니다.
+- **임상 신호등 & 인텔리전스 카드:** `DispenseSignalBadges.tsx`(분할/분쇄 분리 판정), `MarketSpectrumCard.tsx`(성분 약가 분포 · CMO 클릭 필터), `ExclusivityTimelineBox.tsx`(독점권 만료 D-Day).
+
+---
 
 ## 3. 개발 서버 실행 및 검증 명령
 
 ```bash
-# 로컬 개발 서버 (:5173)
+# 로컬 개발 서버 (:5173, /api · /mfds-img · /mfds-pdf 자동 프록시)
 npm run dev
 
-# OpenAPI 스키마 변경 시 타입 동기화 (프로젝트 루트 기준)
-npx --yes openapi-typescript@7.13.0 ./openapi.tmp.json -o src/api/schema.d.ts
+# OpenAPI 스키마 변경 시 타입 동기화 (로컬 API 기동 상태 기준)
+npm run gen:api
 
 # 린트(Oxlint 경고 0건) · 타입체크 · 프로덕션 빌드 검증
 npm run lint

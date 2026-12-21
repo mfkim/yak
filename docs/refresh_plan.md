@@ -1,28 +1,72 @@
-# yak 운영 데이터 갱신계획서 (Refresh Plan)
+# yak 운영 데이터 갱신계획서 (Refresh Plan & Runbook)
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 12:06:48 KST · 물리 테이블 42종 + 마트 5종 = 47종 무중단 배치 검증 완료
+> **최종 동기화:** 2026-12-21 12:21:21 KST · 물리 테이블 42종 + 마트 5종 = 47종 무중단 배치 검증 완료
 <!-- SYNC:META:END -->
 
-## 1. 정기 무인 배치 스케줄
+---
+
+## 1. 정기 무인 배치 스케줄 및 실행 흐름
+
+```mermaid
+flowchart LR
+    LOCK["PG Advisory Lock<br/>pg_try_advisory_lock"] --> FETCH["공공 API 수집<br/>Bronze JSONL.gz 저장"]
+    FETCH --> GUARD["4중 무결성 가드<br/>WAP · 95% 완수 · 50% 변환 · List-Diff"]
+    GUARD --> UPSERT["src Hash-Diff Upsert<br/>Zero-WAL · Soft Delete"]
+    UPSERT --> CORE["core 파생 5단계<br/>파싱 · KCD · 서한 · 처분 · FDA"]
+    CORE --> MV1["gold Step 1 CONCURRENTLY<br/>master · dur_combo · packages"]
+    MV1 --> MV2["gold Step 2 CONCURRENTLY<br/>dur_ingr_drugs · flags"]
+    MV2 --> CACHE["Redis yak:cache:ver INCR<br/>O(1) 캐시 무효화"]
+```
 
 | 계층 | CLI 명령어 | 권장 시각 (KST) | 수집 · 갱신 범위 |
 | --- | --- | --- | --- |
-| 일간 (`daily`) | `uv run yak sync daily` | 매일 03:00 | 허가 변경·신규 증분 + 단건 주성분 + 회수·판매중지 + 공급부족 보고 + 안전성 서한(+브리지) + 부분 파싱/매핑 + `gold` 마트 갱신 |
-| 주간 (`weekly`) | `uv run yak sync weekly` | 매주 일 04:00 | 허가목록 `List-Diff` + 부가 4종 + 품목 DUR 7종 + 성분 병용금기 + 성분 DUR 정량규칙 6종 + 회수·공급부족·행정처분(+브리지)·서한·묶음·특허·재평가 + `gold` 마트 갱신 |
-| 월간 (`monthly`) | `uv run yak sync monthly` | 매월 2일 05:00 | 심평원 약가(SCD2) + 성분약효 + ATC + 상병마스터 + 의약품표준코드 + 생산·수입·공급중단 보고대상(odcloud 최신 UDDI 자동 탐색) + 전체 상병 재매핑 + `gold` 마트 갱신 |
+| 일간 (`daily`) | `uv run yak sync daily` | 매일 03:00 | 허가 변경·신규 증분(`lookback=2일`) + 단건 주성분 + 회수·판매중지 + 공급부족 보고 + 안전성 서한(+브리지) + 변경 품목 부분 파싱/매핑 + `gold` 마트 갱신 |
+| 주간 (`weekly`) | `uv run yak sync weekly` | 매주 일 04:00 | 허가목록 `List-Diff` + 주성분 30일 누락 백필 + 부가 4종 + 품목 DUR 7종 + 성분 병용금기 + 성분 DUR 정량규칙 6종 + 회수·공급부족·행정처분(+브리지)·서한·묶음·특허·재평가 + `gold` 마트 갱신 |
+| 월간 (`monthly`) | `uv run yak sync monthly` | 매월 2일 05:00 | 심평원 약가(SCD2) + 성분약효 + ATC + 상병마스터 + 의약품표준코드 + 생산·수입·공급중단 보고대상(`odcloud` 최신 UDDI 자동 탐색) + 전체 상병 재매핑 + `gold` 마트 갱신 |
 | 해외 (`external`) | `uv run yak sync external --workers 4 --refresh-days 180` | 매월 첫 토 02:00 | NIH RxNorm(비독점) + FDA openFDA 19섹션 모노그래프 증분/재검증 + `gold` 마트 갱신 |
-| 파생 재구축 (`core`) | `uv run yak sync core` | 로직 변경 시 | 비정형 허가 파싱 + KCD-8 상병 매핑 + 안전성 서한·행정처분·모노그래프 링크 + `gold` 마트 갱신 |
+| 파생 재구축 (`core`) | `uv run yak sync core` | 로직 변경 시 | 비정형 허가 파싱 + KCD-8 상병 매핑 + 안전성 서한·행정처분·모노그래프 링크 5단계 전체 재구축 + `gold` 마트 갱신 |
 
-## 2. 데이터 무결성 4중 가드 & 마트 갱신 규칙
+---
 
-- **WAP 급감 가드:** `ops.etl_watermarks` 직전 성공 건수 대비 비정상 급감 시 적재·삭제를 차단합니다.
-- **Zero-Transform 가드:** API 응답이 0건이거나 파싱 결과가 0건이면 기존 데이터를 보호합니다.
-- **주간 List-Diff 안전장치:** 삭제 후보 상한(500건) + 단건 허가 상세 API 재확인 후 Soft Delete 처리합니다.
-- **2단계 무중단 마트 갱신:** PostgreSQL Advisory Lock(`pg_try_advisory_lock`, `yak.ops.pipeline_lock`) 상호 배타 실행 하에 Step 1(`mv_drug_master`, `mv_drug_dur_combo`, `mv_drug_code_packages`) → Step 2(`mv_dur_ingr_drugs`, `mv_drug_flags`) 순으로 `REFRESH MATERIALIZED VIEW CONCURRENTLY` 수행 후 Redis `yak:cache:ver`를 `INCR`합니다.
+## 2. 데이터 무결성 4중 가드 & 동시 실행 차단
+
+| 보호 계층 | 적용 위치 | 동작 기준 및 차단 효과 |
+| --- | --- | --- |
+| **1. WAP 급감 가드** | `yak.ops.RunContext.assert_wap_safe` | `ops.etl_watermarks.last_api_total` 대비 허용치(`wap_max_drop_ratio`) 초과 급감 시 `ROLLED_BACK` 기록 후 적재·삭제 즉시 중단 |
+| **2. 수집 완수율 · Zero-Transform 가드** | `yak.etl.runner.run_datagokr_full` | API `totalCount` 대비 실수집 95% 미만 또는 원본 대비 변환 통과 50% 미만(응답 스키마 변경 의심) 시 Soft Delete 차단 |
+| **3. 주간 List-Diff 안전장치** | `yak.etl.mfds_permit.sync_drugs_list_diff` | 삭제 후보 상한(500건) 검증 + 단건 허가 상세 API 재확인 후 확정된 품목만 Soft Delete |
+| **4. Advisory Lock + 2단계 무중단 갱신** | `yak.ops.pipeline_lock` · `yak.cli.refresh_matviews` | PostgreSQL 세션 단위 `pg_try_advisory_lock`(동일 프로세스 재진입 허용, 외부 프로세스 동시 실행 즉시 `PipelineLockError` 차단) 하에 Step 1 → Step 2 `CONCURRENTLY` 갱신 후 Redis `yak:cache:ver` `INCR` |
+
+---
+
+## 3. 운영 · 장애 복구 런북 (Runbook)
+
+```bash
+# 1) 현재 적재 상태 및 최근 배치 이상 여부 확인
+uv run yak status
+
+# 2) 특정 원천만 재수집하거나 특정 소스를 제외하고 국내 전량 실행
+uv run yak sync full-domestic --only mfds_drug_recalls,mfds_admin_dispositions
+uv run yak sync full-domestic --skip mfds_drugs,mfds_drug_patents
+
+# 3) 파싱·매핑 로직 변경 후 core 5단계만 재구축 (+ gold 자동 갱신)
+uv run yak sync core
+
+# 4) gold DDL 수정 반영 후 권한 복원 및 캐시 무효화
+uv run yak init-db
+uv run yak refresh --quiet
+
+# 5) 외부 API 일시 오류(ERROR) 상태의 해외 모노그래프 토큰만 재시도
+uv run yak sync external --retry-errors --workers 4
+```
+
+> **장애 대응 원칙:** `WapViolationError`가 발생하면 기존 `src`/`gold` 데이터는 그대로 보호됩니다. `ops.etl_run_logs`의 `error_message`와 `data/bronze/` 원본 JSONL.gz를 먼저 확인해 공공 API 장애인지 스키마 변경인지 판별한 뒤 재실행합니다.
+
+---
 
 <!-- SYNC:BATCH_SNAPSHOT:START -->
-## 3. 최근 성공 배치 스냅샷 (`ops.etl_run_logs` 기준 · 36개 활성 소스)
+## 4. 최근 성공 배치 스냅샷 (`ops.etl_run_logs` 기준 · 36개 활성 소스)
 
 | 스키마 | 소스명 | 모드 | 최근 완료 시각 (KST) | 수집 | 신규 | 갱신 |
 | --- | --- | --- | --- | ---: | ---: | ---: |
