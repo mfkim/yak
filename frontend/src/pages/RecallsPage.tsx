@@ -496,11 +496,6 @@ export function RecallsPage() {
               )}
             />
             <span>관심</span>
-            {watchlistTotal > 0 && (
-              <span className="font-mono text-[11px] opacity-80">
-                {watchlistTotal}
-              </span>
-            )}
           </button>
 
           {activeTab === "recalls" && (

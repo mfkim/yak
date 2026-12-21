@@ -216,7 +216,7 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
                 내 관심 목록
               </h2>
               <p className="text-[11px] text-slate-500">
-                브라우저 자동 저장 · 총 {totalCount}건
+                브라우저 자동 저장
               </p>
             </div>
           </div>

@@ -93,9 +93,10 @@ export function TopHeader() {
     document.documentElement.classList.contains("dark"),
   );
   const menuRef = useRef<HTMLDivElement>(null);
-  const watchlistTotal = useWatchlistStore(
-    (s) => s.drugs.length + s.ingredients.length + s.companies.length,
-  );
+  const drugsCount = useWatchlistStore((s) => s.drugs.length);
+  const ingredientsCount = useWatchlistStore((s) => s.ingredients.length);
+  const companiesCount = useWatchlistStore((s) => s.companies.length);
+  const hasWatchlist = drugsCount + ingredientsCount + companiesCount > 0;
 
   useEffect(() => {
     function openDrawer() {
@@ -191,21 +192,24 @@ export function TopHeader() {
           <button
             type="button"
             onClick={() => setWatchlistOpen(true)}
-            aria-label={`내 관심 목록 열기 (${watchlistTotal}건)`}
-            title="내 관심 목록 (★)"
-            className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-amber-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+            aria-label={
+              hasWatchlist
+                ? `내 관심 목록 열기 (품목 ${drugsCount} · 성분 ${ingredientsCount} · 제약사 ${companiesCount})`
+                : "내 관심 목록 열기"
+            }
+            title={
+              hasWatchlist
+                ? `내 관심 목록 (품목 ${drugsCount} · 성분 ${ingredientsCount} · 제약사 ${companiesCount})`
+                : "내 관심 목록"
+            }
+            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-amber-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
           >
             <Star
               className={cn(
                 "h-4 w-4",
-                watchlistTotal > 0 && "fill-amber-500 text-amber-500",
+                hasWatchlist && "fill-amber-500 text-amber-500",
               )}
             />
-            {watchlistTotal > 0 && (
-              <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold leading-none text-white">
-                {watchlistTotal > 99 ? "99+" : watchlistTotal}
-              </span>
-            )}
           </button>
 
           <button
