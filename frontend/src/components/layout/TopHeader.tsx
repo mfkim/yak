@@ -131,14 +131,15 @@ export function TopHeader() {
   const intelLinks = TOOL_LINKS.filter((i) => i.group === "intel");
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-40 border-b transition-colors",
-        isHome
-          ? "border-transparent bg-white/85 backdrop-blur-xl dark:border-line"
-          : "border-line bg-white/95 backdrop-blur-xl",
-      )}
-    >
+    <>
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b transition-colors",
+          isHome
+            ? "border-transparent bg-white/85 backdrop-blur-xl dark:border-line"
+            : "border-line bg-white/95 backdrop-blur-xl",
+        )}
+      >
       <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6 md:flex-nowrap md:py-0">
         <Link
           to="/"
@@ -293,10 +294,11 @@ export function TopHeader() {
           </div>
         </div>
       </div>
+      </header>
       <WatchlistDrawer
         open={watchlistOpen}
         onClose={() => setWatchlistOpen(false)}
       />
-    </header>
+    </>
   );
 }

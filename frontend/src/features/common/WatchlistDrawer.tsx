@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   Activity,
@@ -62,8 +63,13 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") onClose();
     }
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
@@ -186,7 +192,7 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
         ? ingredients.length
         : companies.length;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
@@ -194,11 +200,11 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
       aria-label="내 관심 목록"
     >
       <div
-        className="fixed inset-0 bg-slate-950/35 backdrop-blur-[1px] transition-opacity"
+        className="fixed inset-0 bg-slate-950/45 backdrop-blur-[2px] transition-opacity"
         onClick={onClose}
       />
 
-      <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-line bg-white shadow-2xl">
+      <aside className="relative z-10 flex h-dvh w-full max-w-md flex-col border-l border-line bg-surface-card shadow-2xl">
         {/* 헤더 */}
         <div className="flex items-center justify-between border-b border-line px-4 py-3.5">
           <div className="flex items-center gap-2">
@@ -485,15 +491,15 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
               className="flex items-center justify-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-brand-700"
             >
               <Activity className="h-3.5 w-3.5" />
-              관심 변동 보기
+              변동 보기
             </Link>
             <Link
               to="/recalls?watch=1"
               onClick={onClose}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-card px-3 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-100"
             >
               <AlertOctagon className="h-3.5 w-3.5 text-rose-600" />
-              관심 안전 알림
+              안전 알림
             </Link>
           </div>
 
@@ -553,6 +559,7 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
           </div>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body,
   );
 }

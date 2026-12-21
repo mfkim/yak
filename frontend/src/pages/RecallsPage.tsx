@@ -480,6 +480,7 @@ export function RecallsPage() {
           <button
             type="button"
             aria-pressed={watchOnly}
+            title="내 관심 목록 항목만 보기"
             onClick={() => update({ watch: watchOnly ? null : "1" })}
             className={cn(
               "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition",
@@ -494,10 +495,12 @@ export function RecallsPage() {
                 watchOnly ? "fill-amber-500 text-amber-500" : "text-slate-400",
               )}
             />
-            <span>내 관심만</span>
-            <span className="font-mono text-[11px] opacity-80">
-              {watchlistTotal}
-            </span>
+            <span>관심</span>
+            {watchlistTotal > 0 && (
+              <span className="font-mono text-[11px] opacity-80">
+                {watchlistTotal}
+              </span>
+            )}
           </button>
 
           {activeTab === "recalls" && (
