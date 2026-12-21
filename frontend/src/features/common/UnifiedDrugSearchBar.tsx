@@ -30,7 +30,7 @@ import type { BatchAddResult, TrayDrugItem } from "@/stores/useTrayStore";
 interface UnifiedDrugSearchBarProps {
   selectedSeqs: ReadonlySet<string>;
   maxItems: number;
-  context: "dur" | "compare";
+  context: "dur" | "compare" | "watchlist";
   onAddSingle: (drug: TrayDrugItem) => void;
   onAddBatch: (drugs: TrayDrugItem[]) => BatchAddResult;
 }

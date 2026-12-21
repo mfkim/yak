@@ -20,6 +20,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { DrugThumb } from "@/components/ui/DrugThumb";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
+import { WatchlistButton } from "@/features/common/WatchlistButton";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
 import { toCompanyPath } from "@/lib/company";
@@ -465,6 +466,20 @@ export function DrugDetailHero({
 
           {/* 우측 액션: 한 줄 컴팩트 툴바 (짧은 토글 2개 + 아이콘 버튼 3개) */}
           <div className="no-print flex shrink-0 items-center gap-1.5 self-end sm:self-start">
+            <WatchlistButton
+              variant="pill"
+              target={{
+                kind: "drug",
+                item_seq: detail.item_seq,
+                item_name: detail.item_name,
+                entp_name: detail.entp_name,
+                edi_code: detail.edi_code,
+                ingr_code: detail.ingr_code,
+                etc_otc_name: detail.etc_otc_name,
+              }}
+              onNotice={(msg) => setNotice(msg)}
+            />
+
             <button
               type="button"
               aria-pressed={inCompare}
@@ -564,11 +579,28 @@ export function DrugDetailHero({
         <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-3.5 border-t border-slate-100 pt-4 text-xs lg:grid-cols-3">
           <div>
             <dt className="text-[11px] font-medium text-slate-400">주성분</dt>
-            <dd className="mt-0.5 break-words font-semibold text-slate-800">
-              {detail.hira_ingr_summary ??
-                detail.main_ingr_eng ??
-                detail.main_ingr_kor ??
-                "-"}
+            <dd className="mt-0.5 flex items-center gap-1.5 break-words font-semibold text-slate-800">
+              <span>
+                {detail.hira_ingr_summary ??
+                  detail.main_ingr_eng ??
+                  detail.main_ingr_kor ??
+                  "-"}
+              </span>
+              {detail.ingr_code && (
+                <WatchlistButton
+                  target={{
+                    kind: "ingredient",
+                    ingr_code: detail.ingr_code,
+                    label:
+                      detail.hira_ingr_summary ??
+                      detail.main_ingr_kor ??
+                      detail.main_ingr_eng ??
+                      detail.ingr_code,
+                  }}
+                  onNotice={(msg) => setNotice(msg)}
+                  className="no-print h-6 w-6"
+                />
+              )}
             </dd>
           </div>
 

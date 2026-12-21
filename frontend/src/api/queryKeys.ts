@@ -16,6 +16,8 @@ import type {
   UpdatesExclusivityQuery,
   UpdatesPermitsQuery,
   UpdatesPricingQuery,
+  WatchlistSafetyRequest,
+  WatchlistUpdatesRequest,
 } from "./types";
 
 export const queryKeys = {
@@ -131,5 +133,12 @@ export const queryKeys = {
   adminDispositions: {
     list: (params: AdminDispositionListQuery) =>
       ["admin-dispositions", "list", params] as const,
+  },
+
+  watchlist: {
+    updates: (body: WatchlistUpdatesRequest) =>
+      ["watchlist", "updates", body] as const,
+    safety: (body: WatchlistSafetyRequest) =>
+      ["watchlist", "safety", body] as const,
   },
 } as const;

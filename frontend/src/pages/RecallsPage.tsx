@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Link,
@@ -15,9 +15,11 @@ import {
   Gavel,
   Megaphone,
   Search,
+  Star,
 } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
+import type { WatchlistSafetyRequest } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -28,6 +30,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber, formatPrice } from "@/lib/format";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 
 type SafetyCenterTab =
   | "recalls"
@@ -62,6 +65,20 @@ export function RecallsPage() {
   >({});
 
   const activeTab = resolveTab(location.pathname, searchParams.get("tab"));
+  const watchOnly = searchParams.get("watch") === "1";
+
+  const watchDrugs = useWatchlistStore((s) => s.drugs);
+  const watchIngredients = useWatchlistStore((s) => s.ingredients);
+  const watchCompanies = useWatchlistStore((s) => s.companies);
+  const toApiScope = useWatchlistStore((s) => s.toApiScope);
+
+  const watchlistTotal =
+    watchDrugs.length + watchIngredients.length + watchCompanies.length;
+  const watchlistScope = useMemo(
+    () => toApiScope(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [watchDrugs, watchIngredients, watchCompanies, toApiScope],
+  );
 
   const q = searchParams.get("q") ?? "";
   const activeOnly = searchParams.get("active_only") !== "0";
@@ -99,7 +116,7 @@ export function RecallsPage() {
 
   const recallsQuery = useQuery({
     queryKey: queryKeys.recalls.list(recallParams),
-    enabled: activeTab === "recalls",
+    enabled: !watchOnly && activeTab === "recalls",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -111,7 +128,7 @@ export function RecallsPage() {
 
   const shortagesQuery = useQuery({
     queryKey: queryKeys.supplyShortages.list(shortageParams),
-    enabled: activeTab === "supply-shortages",
+    enabled: !watchOnly && activeTab === "supply-shortages",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -123,7 +140,7 @@ export function RecallsPage() {
 
   const adminDispsQuery = useQuery({
     queryKey: queryKeys.adminDispositions.list(adminDispParams),
-    enabled: activeTab === "admin-dispositions",
+    enabled: !watchOnly && activeTab === "admin-dispositions",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -135,7 +152,7 @@ export function RecallsPage() {
 
   const safetyLettersQuery = useQuery({
     queryKey: queryKeys.safetyLetters.list(letterParams),
-    enabled: activeTab === "safety-letters",
+    enabled: !watchOnly && activeTab === "safety-letters",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -145,9 +162,33 @@ export function RecallsPage() {
       ),
   });
 
+  const watchlistSafetyBody: WatchlistSafetyRequest = {
+    scope: watchlistScope,
+    tab: activeTab,
+    active_only: activeOnly,
+    recent_only: activeOnly,
+    drugs_only: drugsOnly,
+    q: debouncedQ || null,
+    page,
+    size: 20,
+  };
+
+  const watchlistSafetyQuery = useQuery({
+    queryKey: queryKeys.watchlist.safety(watchlistSafetyBody),
+    enabled: watchOnly && watchlistTotal > 0,
+    placeholderData: (prev) => prev,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.POST("/api/v1/watchlist/safety", {
+          body: watchlistSafetyBody,
+        }),
+      ),
+  });
+
   // 상단 탭 배지용 경량 카운트 쿼리
   const recallTotalQuery = useQuery({
     queryKey: queryKeys.recalls.list({ active_only: true, page: 1, size: 1 }),
+    enabled: !watchOnly,
     staleTime: 5 * 60_000,
     queryFn: async () =>
       unwrapApi(
@@ -163,6 +204,7 @@ export function RecallsPage() {
       page: 1,
       size: 1,
     }),
+    enabled: !watchOnly,
     staleTime: 5 * 60_000,
     queryFn: async () =>
       unwrapApi(
@@ -179,6 +221,7 @@ export function RecallsPage() {
       page: 1,
       size: 1,
     }),
+    enabled: !watchOnly,
     staleTime: 5 * 60_000,
     queryFn: async () =>
       unwrapApi(
@@ -192,6 +235,7 @@ export function RecallsPage() {
 
   const letterTotalQuery = useQuery({
     queryKey: queryKeys.safetyLetters.list({ page: 1, size: 1 }),
+    enabled: !watchOnly,
     staleTime: 5 * 60_000,
     queryFn: async () =>
       unwrapApi(
@@ -211,7 +255,7 @@ export function RecallsPage() {
       "admin-dispositions": "/admin-dispositions",
       "safety-letters": "/safety-letters",
     };
-    navigate(routeMap[nextTab]);
+    navigate(`${routeMap[nextTab]}${watchOnly ? "?watch=1" : ""}`);
   }
 
   function update(updates: Record<string, string | null>, resetPage = true) {
@@ -260,17 +304,57 @@ export function RecallsPage() {
     },
   };
 
-  const recallItems = recallsQuery.data?.data ?? [];
-  const recallPagination = recallsQuery.data?.pagination;
+  const watchCounts = watchlistSafetyQuery.data?.counts;
+  const recallBadgeCount = watchOnly
+    ? watchlistTotal === 0
+      ? 0
+      : watchCounts?.recalls
+    : recallTotalQuery.data?.pagination.total;
+  const shortageBadgeCount = watchOnly
+    ? watchlistTotal === 0
+      ? 0
+      : watchCounts?.supply_shortages
+    : shortageTotalQuery.data?.pagination.total;
+  const adminDispBadgeCount = watchOnly
+    ? watchlistTotal === 0
+      ? 0
+      : watchCounts?.admin_dispositions
+    : adminDispTotalQuery.data?.pagination.total;
+  const letterBadgeCount = watchOnly
+    ? watchlistTotal === 0
+      ? 0
+      : watchCounts?.safety_letters
+    : letterTotalQuery.data?.pagination.total;
 
-  const shortageItems = shortagesQuery.data?.data ?? [];
-  const shortagePagination = shortagesQuery.data?.pagination;
+  const recallItems = watchOnly
+    ? (watchlistSafetyQuery.data?.recalls ?? [])
+    : (recallsQuery.data?.data ?? []);
+  const recallPagination = watchOnly
+    ? watchlistSafetyQuery.data?.pagination
+    : recallsQuery.data?.pagination;
 
-  const adminDispItems = adminDispsQuery.data?.data ?? [];
-  const adminDispPagination = adminDispsQuery.data?.pagination;
+  const shortageItems = watchOnly
+    ? (watchlistSafetyQuery.data?.supply_shortages ?? [])
+    : (shortagesQuery.data?.data ?? []);
+  const shortagePagination = watchOnly
+    ? watchlistSafetyQuery.data?.pagination
+    : shortagesQuery.data?.pagination;
 
-  const letterItems = safetyLettersQuery.data?.data ?? [];
-  const letterPagination = safetyLettersQuery.data?.pagination;
+  const adminDispItems = watchOnly
+    ? (watchlistSafetyQuery.data?.admin_dispositions ?? [])
+    : (adminDispsQuery.data?.data ?? []);
+  const adminDispPagination = watchOnly
+    ? watchlistSafetyQuery.data?.pagination
+    : adminDispsQuery.data?.pagination;
+
+  const letterItems = watchOnly
+    ? (watchlistSafetyQuery.data?.safety_letters ?? [])
+    : (safetyLettersQuery.data?.data ?? []);
+  const letterPagination = watchOnly
+    ? watchlistSafetyQuery.data?.pagination
+    : safetyLettersQuery.data?.pagination;
+
+  const watchEmpty = watchOnly && watchlistTotal === 0;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
@@ -307,12 +391,12 @@ export function RecallsPage() {
         >
           <AlertOctagon className="h-4 w-4" />
           <span>회수·판매중지</span>
-          {recallTotalQuery.data !== undefined && (
+          {recallBadgeCount !== undefined && (
             <Badge
               variant={activeTab === "recalls" ? "rose" : "slate"}
               emphasis={activeTab === "recalls" ? "solid" : "soft"}
             >
-              {formatNumber(recallTotalQuery.data.pagination.total)}
+              {formatNumber(recallBadgeCount)}
             </Badge>
           )}
         </button>
@@ -331,12 +415,12 @@ export function RecallsPage() {
         >
           <AlertTriangle className="h-4 w-4" />
           <span>공급부족 보고</span>
-          {shortageTotalQuery.data !== undefined && (
+          {shortageBadgeCount !== undefined && (
             <Badge
               variant={activeTab === "supply-shortages" ? "amber" : "slate"}
               emphasis={activeTab === "supply-shortages" ? "solid" : "soft"}
             >
-              최근 {formatNumber(shortageTotalQuery.data.pagination.total)}
+              최근 {formatNumber(shortageBadgeCount)}
             </Badge>
           )}
         </button>
@@ -355,12 +439,12 @@ export function RecallsPage() {
         >
           <Gavel className="h-4 w-4" />
           <span>행정처분</span>
-          {adminDispTotalQuery.data !== undefined && (
+          {adminDispBadgeCount !== undefined && (
             <Badge
               variant={activeTab === "admin-dispositions" ? "rose" : "slate"}
               emphasis={activeTab === "admin-dispositions" ? "solid" : "soft"}
             >
-              {formatNumber(adminDispTotalQuery.data.pagination.total)}
+              {formatNumber(adminDispBadgeCount)}
             </Badge>
           )}
         </button>
@@ -379,12 +463,12 @@ export function RecallsPage() {
         >
           <Megaphone className="h-4 w-4" />
           <span>안전성 서한</span>
-          {letterTotalQuery.data !== undefined && (
+          {letterBadgeCount !== undefined && (
             <Badge
               variant={activeTab === "safety-letters" ? "amber" : "slate"}
               emphasis={activeTab === "safety-letters" ? "solid" : "soft"}
             >
-              {formatNumber(letterTotalQuery.data.pagination.total)}
+              {formatNumber(letterBadgeCount)}
             </Badge>
           )}
         </button>
@@ -392,110 +476,135 @@ export function RecallsPage() {
 
       {/* 필터 & 검색 바 */}
       <Card className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {activeTab === "recalls" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => update({ active_only: null })}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            aria-pressed={watchOnly}
+            onClick={() => update({ watch: watchOnly ? null : "1" })}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-bold transition",
+              watchOnly
+                ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                : "border-slate-200 bg-white text-slate-600 hover:border-amber-300 hover:text-amber-700",
+            )}
+          >
+            <Star
               className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
-                activeOnly
-                  ? "border-rose-600 bg-rose-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                "h-3.5 w-3.5",
+                watchOnly ? "fill-amber-500 text-amber-500" : "text-slate-400",
               )}
-            >
-              활성 회수만
-            </button>
-            <button
-              type="button"
-              onClick={() => update({ active_only: "0" })}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
-                !activeOnly
-                  ? "border-brand-600 bg-brand-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              전체 이력
-            </button>
-          </div>
-        )}
+            />
+            <span>내 관심만</span>
+            <span className="font-mono text-[11px] opacity-80">
+              {watchlistTotal}
+            </span>
+          </button>
 
-        {activeTab === "supply-shortages" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => update({ active_only: null })}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
-                activeOnly
-                  ? "border-amber-600 bg-amber-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              최근 1년 보고만
-            </button>
-            <button
-              type="button"
-              onClick={() => update({ active_only: "0" })}
-              className={cn(
-                "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
-                !activeOnly
-                  ? "border-brand-600 bg-brand-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              전체 누적 이력
-            </button>
-          </div>
-        )}
+          {activeTab === "recalls" && (
+            <>
+              <button
+                type="button"
+                onClick={() => update({ active_only: null })}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                  activeOnly
+                    ? "border-rose-600 bg-rose-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                활성 회수만
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ active_only: "0" })}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                  !activeOnly
+                    ? "border-brand-600 bg-brand-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                전체 이력
+              </button>
+            </>
+          )}
 
-        {activeTab === "admin-dispositions" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => update({ active_only: null })}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-bold transition",
-                activeOnly
-                  ? "border-rose-600 bg-rose-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              공개 진행 중
-            </button>
-            <button
-              type="button"
-              onClick={() => update({ active_only: "0" })}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-bold transition",
-                !activeOnly
-                  ? "border-brand-600 bg-brand-600 text-white"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
-              )}
-            >
-              전체 처분
-            </button>
-            <button
-              type="button"
-              onClick={() => update({ drugs_only: drugsOnly ? "0" : null })}
-              className={cn(
-                "rounded-full border px-3 py-1.5 text-xs font-bold transition",
-                drugsOnly
-                  ? "border-brand-500 bg-brand-50 text-brand-700"
-                  : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
-              )}
-            >
-              허가 의약품만
-            </button>
-          </div>
-        )}
+          {activeTab === "supply-shortages" && (
+            <>
+              <button
+                type="button"
+                onClick={() => update({ active_only: null })}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                  activeOnly
+                    ? "border-amber-600 bg-amber-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                최근 1년 보고만
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ active_only: "0" })}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-xs font-bold transition",
+                  !activeOnly
+                    ? "border-brand-600 bg-brand-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                전체 누적 이력
+              </button>
+            </>
+          )}
 
-        {activeTab === "safety-letters" && (
-          <p className="text-xs font-medium text-slate-500">
-            성분명·제품명·부작용 키워드로 발령 서한을 검색하고 원문 첨부파일을 내려받을 수 있습니다.
-          </p>
-        )}
+          {activeTab === "admin-dispositions" && (
+            <>
+              <button
+                type="button"
+                onClick={() => update({ active_only: null })}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                  activeOnly
+                    ? "border-rose-600 bg-rose-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                공개 진행 중
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ active_only: "0" })}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                  !activeOnly
+                    ? "border-brand-600 bg-brand-600 text-white"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50",
+                )}
+              >
+                전체 처분
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ drugs_only: drugsOnly ? "0" : null })}
+                className={cn(
+                  "rounded-full border px-3 py-1.5 text-xs font-bold transition",
+                  drugsOnly
+                    ? "border-brand-500 bg-brand-50 text-brand-700"
+                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50",
+                )}
+              >
+                허가 의약품만
+              </button>
+            </>
+          )}
+
+          {activeTab === "safety-letters" && (
+            <span className="ml-1 text-xs font-medium text-slate-500">
+              성분명·제품명·부작용 키워드로 발령 서한을 검색할 수 있습니다.
+            </span>
+          )}
+        </div>
 
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -509,14 +618,41 @@ export function RecallsPage() {
         </div>
       </Card>
 
+      {watchEmpty ? (
+        <EmptyState
+          icon={<Star className="h-6 w-6 text-amber-500" />}
+          title="저장된 관심 목록이 없습니다"
+          description="관심 품목·성분·제약사를 등록하면 해당 범위의 회수·공급부족·행정처분·안전성 서한만 모아볼 수 있습니다."
+          action={
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent("yak:open-watchlist-drawer"))
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-700"
+            >
+              <Star className="h-3.5 w-3.5" />
+              관심 목록 열기
+            </button>
+          }
+        />
+      ) : null}
+
       {/* 1. 회수·판매중지 목록 */}
-      {activeTab === "recalls" &&
-        (recallsQuery.isError ? (
+      {!watchEmpty &&
+        activeTab === "recalls" &&
+        ((watchOnly ? watchlistSafetyQuery.isError : recallsQuery.isError) ? (
           <ErrorBanner
-            error={recallsQuery.error}
-            onRetry={() => void recallsQuery.refetch()}
+            error={watchOnly ? watchlistSafetyQuery.error : recallsQuery.error}
+            onRetry={() =>
+              void (watchOnly
+                ? watchlistSafetyQuery.refetch()
+                : recallsQuery.refetch())
+            }
           />
-        ) : recallsQuery.isPending ? (
+        ) : (
+            watchOnly ? watchlistSafetyQuery.isPending : recallsQuery.isPending
+          ) ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-28 rounded-2xl" />
@@ -614,13 +750,24 @@ export function RecallsPage() {
         ))}
 
       {/* 2. 공급부족 보고 목록 */}
-      {activeTab === "supply-shortages" &&
-        (shortagesQuery.isError ? (
+      {!watchEmpty &&
+        activeTab === "supply-shortages" &&
+        ((watchOnly ? watchlistSafetyQuery.isError : shortagesQuery.isError) ? (
           <ErrorBanner
-            error={shortagesQuery.error}
-            onRetry={() => void shortagesQuery.refetch()}
+            error={
+              watchOnly ? watchlistSafetyQuery.error : shortagesQuery.error
+            }
+            onRetry={() =>
+              void (watchOnly
+                ? watchlistSafetyQuery.refetch()
+                : shortagesQuery.refetch())
+            }
           />
-        ) : shortagesQuery.isPending ? (
+        ) : (
+            watchOnly
+              ? watchlistSafetyQuery.isPending
+              : shortagesQuery.isPending
+          ) ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-24 rounded-2xl" />
@@ -734,13 +881,24 @@ export function RecallsPage() {
         ))}
 
       {/* 3. 행정처분 목록 */}
-      {activeTab === "admin-dispositions" &&
-        (adminDispsQuery.isError ? (
+      {!watchEmpty &&
+        activeTab === "admin-dispositions" &&
+        ((watchOnly ? watchlistSafetyQuery.isError : adminDispsQuery.isError) ? (
           <ErrorBanner
-            error={adminDispsQuery.error}
-            onRetry={() => void adminDispsQuery.refetch()}
+            error={
+              watchOnly ? watchlistSafetyQuery.error : adminDispsQuery.error
+            }
+            onRetry={() =>
+              void (watchOnly
+                ? watchlistSafetyQuery.refetch()
+                : adminDispsQuery.refetch())
+            }
           />
-        ) : adminDispsQuery.isPending ? (
+        ) : (
+            watchOnly
+              ? watchlistSafetyQuery.isPending
+              : adminDispsQuery.isPending
+          ) ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-28 rounded-2xl" />
@@ -838,13 +996,26 @@ export function RecallsPage() {
         ))}
 
       {/* 4. 안전성 서한 목록 */}
-      {activeTab === "safety-letters" &&
-        (safetyLettersQuery.isError ? (
+      {!watchEmpty &&
+        activeTab === "safety-letters" &&
+        ((
+          watchOnly ? watchlistSafetyQuery.isError : safetyLettersQuery.isError
+        ) ? (
           <ErrorBanner
-            error={safetyLettersQuery.error}
-            onRetry={() => void safetyLettersQuery.refetch()}
+            error={
+              watchOnly ? watchlistSafetyQuery.error : safetyLettersQuery.error
+            }
+            onRetry={() =>
+              void (watchOnly
+                ? watchlistSafetyQuery.refetch()
+                : safetyLettersQuery.refetch())
+            }
           />
-        ) : safetyLettersQuery.isPending ? (
+        ) : (
+            watchOnly
+              ? watchlistSafetyQuery.isPending
+              : safetyLettersQuery.isPending
+          ) ? (
           <div className="space-y-3">
             {Array.from({ length: 5 }).map((_, i) => (
               <Skeleton key={i} className="h-32 rounded-2xl" />

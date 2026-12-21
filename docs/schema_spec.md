@@ -1,6 +1,6 @@
 # yak 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-21 12:21:21 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **생성 기준:** 2026-12-21 14:06:50 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
 > **구성:** `ops` (2) · `src` (32) · `core` (8) · `gold` (보조 4 + 마트 5 + 서빙 27 = 36) — **총 78개 오브젝트 (물리 테이블 42 + 마트 5 + 뷰 31)**
 > **표기 규칙:** `NOT NULL`은 컬럼 표의 `NULL` 열에 표기하고, 제약조건에는 **PK · FK · UNIQUE · 도메인 CHECK**만 구조화해 표시합니다. (`varchar(N)` = `character varying(N)`, `timestamptz` = `timestamp with time zone`)
 

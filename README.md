@@ -16,7 +16,7 @@
 </p>
 
 <!-- SYNC:METRICS:START -->
-> **최종 동기화:** 2026-12-21 12:21:21 KST · 정상 유통 **35,171품목** (전체 허가 42,653품목) · **DB 78개 오브젝트** · **API 46개** · **백엔드 회귀 테스트 89건**
+> **최종 동기화:** 2026-12-21 14:06:50 KST · 정상 유통 **35,171품목** (전체 허가 42,653품목) · **DB 78개 오브젝트** · **API 48개** · **백엔드 회귀 테스트 92건**
 <!-- SYNC:METRICS:END -->
 
 수동 CSV 업로드·웹 크롤링·제3자 독점 라이선스를 배제하고, **식약처(MFDS) · 심평원(HIRA) · 통계청(KCD-8) · 미국 NIH NLM RxNorm(비독점) · FDA openFDA** 정식 REST API만으로 구축한 의약품 통합 검색 · 조제/DUR 검수 · 제약 시장 인텔리전스 플랫폼입니다.
@@ -30,10 +30,10 @@ flowchart LR
     API_SRC["공공 REST API<br/>MFDS · HIRA · KCD-8<br/>RxNorm · openFDA"] -->|ETL + WAP 4중 가드<br/>Advisory Lock| DB_SRC["PostgreSQL 18<br/>ops(2) · src(32)"]
     DB_SRC -->|XML 파싱 · KCD Trie<br/>서한/처분/FDA 브리지| DB_CORE["core(8)"]
     DB_CORE -->|2단계 CONCURRENTLY| DB_GOLD["gold(36)<br/>마트 5 + 뷰 31"]
-    DB_GOLD -->|yak_api 읽기 전용<br/>statement_timeout 10s| BACKEND["FastAPI<br/>46개 엔드포인트"]
+    DB_GOLD -->|yak_api 읽기 전용<br/>statement_timeout 10s| BACKEND["FastAPI<br/>48개 엔드포인트"]
     REDIS["Redis 8.2<br/>yak:cache:ver O(1)"] <--> BACKEND
     BACKEND <--> NGINX["Nginx :8080<br/>API · /mfds-img · /mfds-pdf<br/>Rate Limit · CSP"]
-    NGINX <--> FRONTEND["React 19 SPA<br/>조제(Phase 1) · 시장(Phase 2)"]
+    NGINX <--> FRONTEND["React 19 SPA<br/>조제 · 시장 · 워치리스트/CSV"]
 ```
 
 ### 공공 데이터 원천 (100% 정식 REST API)
@@ -61,6 +61,12 @@ flowchart LR
 - **허가 · 약가 · 특허 변동 현황 보드 (`/updates`):** 신규 허가/취하, 문장 내 슬래시 보존 날짜 정규식 기반 허가사항 변경 타임라인, 심평원 약가 고시 적용일별 등락, 향후 1·3·5년 독점권 만료 예정(단독 품목 필터) 탐색
 - **제약사 · CMO 포트폴리오 및 규제 리포트 (`/companies`, `/companies/:identifier`):** 사업자등록번호(`biz_reg_no`) 기준 복수 업허가(`entp_no`) 통합, 자사 허가 vs 타사 수탁생산(CMO) 분리, 주력 약효군, 최근 4개년 인허가 추세, 활성/종료 분리 규제 현황
 
+### 실무 워치리스트 · CSV 내보내기 · 대체조제 통보 (Track A)
+- **비로그인 Local-First ★ 관심 목록 (`useWatchlistStore` · `WatchlistDrawer`):** 품목(최대 300건)·성분(50건)·제약사(50건)를 브라우저 `localStorage`(`yak-watchlist-v1`)에 저장하고, 보험코드(EDI)·표준바코드 다중 붙여넣기 일괄 등록 및 JSON 백업/병합 복원(향후 로그인 동기화 확장 가능 스키마)을 제공합니다.
+- **`/updates` · `/recalls` `[★ 내 관심만]` 서버 필터 (`POST /api/v1/watchlist/updates`, `/safety`):** `yak_api` 읽기 전용 구조를 유지한 채 워치리스트 범위 기준 정확한 탭별 카운트와 교차 페이지네이션을 서버에서 필터링합니다.
+- **MS Excel 완벽 호환 원클릭 CSV 내보내기 (`lib/csv.ts` · `CsvExportButton`):** UTF-8 BOM(`\uFEFF`)·코드값 지수/0 소실 방지(`="064890013"`)·수식 인젝션 방어·분당/일일 추출 빈도 제한을 적용하며, 화면 성격별 한도를 분리합니다(탐색 목록 상위 100건 + 안내 토스트 / 내 워치리스트 최대 300건 / `/compare` 비교 품목 전체).
+- **대체조제 사후통보 문구 원클릭 복사 (`lib/substNotice.ts`):** 대체 의약품 카드에서 원 처방약·대체 의약품·보험코드(EDI)·상한가 차액을 포함한 표준 대체조제 사후통보 문구를 클릭 한 번으로 복사합니다.
+
 ### 상세 7탭 · 안전 알림 센터 · 이미지/PDF 정책
 - **의약품 상세 7탭:** 허가사항(공식 PDF 인라인 미리보기/저장 프록시) · 복약/식별 · 성분/FDA · DUR/금기(허가원문 금기/상호작용 참고 포함) · 급여/포장(단일 고시 압축 · 구코드 전환 · 포장 환산 약가 · 바코드 복사) · 상병코드(KCD-8 계층형 세부코드) · 규제/특허/수급(3장 압축 카드)
 - **안전 알림 센터 4탭:** 위해의약품 회수·판매중지(`/recalls`) · 공급부족 보고(`/supply-shortages`) · 행정처분(`/admin-dispositions`) · 안전성 서한(`/safety-letters`)
@@ -78,7 +84,7 @@ yak/
 ├── src/yak/
 │   ├── ops.py                # ETL 실행 로그 · WAP 품질 게이트 · PG Advisory Lock(pipeline_lock)
 │   ├── etl/                  # 식약처·심평원·해외 API 수집, XML 파싱, KCD-8 Trie 매핑, sync 오케스트레이터
-│   └── api/                  # FastAPI 라우터(/api/v1/* 44개), 서비스, 리포지토리, Pydantic 스키마
+│   └── api/                  # FastAPI 라우터(/api/v1/* 46개), 서비스, 리포지토리, Pydantic 스키마
 ├── frontend/                 # React 19 SPA (schema.d.ts 자동 생성, /dur · /compare · /updates · /companies 등)
 ├── tests/                    # pytest 회귀 테스트 (실DB 연동 포함)
 ├── scripts/sync_docs.py      # 실DB(pg_catalog/pg_depend) · OpenAPI 기반 문서 6종 마커 자동 동기화
@@ -129,7 +135,7 @@ uv run python scripts/sync_docs.py
 | 문서 | 역할 | 동기화 방식 |
 | --- | --- | --- |
 | [`README.md`](README.md) | 프로젝트 개요, 아키텍처, Phase 1·2 기능, 디렉터리 구조, 실행·검증 가이드 | 핵심 지표 자동 동기화 |
-| [`docs/api_spec.md`](docs/api_spec.md) | 백엔드 46개 엔드포인트 계약, 응답/에러(RFC 9457)·캐시 TTL·도메인 규약 | FastAPI OpenAPI 자동 동기화 |
+| [`docs/api_spec.md`](docs/api_spec.md) | 백엔드 48개 엔드포인트 계약, 응답/에러(RFC 9457)·캐시 TTL·도메인 규약 | FastAPI OpenAPI 자동 동기화 |
 | [`docs/table_structure_guide.md`](docs/table_structure_guide.md) | 4계층 아키텍처, ER 조인 허브, 마트/인덱스 전략, `pg_depend` 의존성 매트릭스 | `pg_depend` 자동 동기화 |
 | [`docs/schema_spec.md`](docs/schema_spec.md) | PostgreSQL 18 실DB 78개 오브젝트 전체 컬럼·PK/FK/CHECK·보조 인덱스 명세서 | `pg_catalog` 전수 자동 추출 |
 | [`docs/refresh_plan.md`](docs/refresh_plan.md) | 정기 배치 스케줄, 4중 무결성 가드·Advisory Lock, 장애 복구 런북, 배치 스냅샷 | `ops.etl_run_logs` 자동 동기화 |

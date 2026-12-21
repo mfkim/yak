@@ -9,11 +9,14 @@ import {
   Moon,
   Pill,
   ShieldAlert,
+  Star,
   Stethoscope,
   Sun,
 } from "lucide-react";
+import { WatchlistDrawer } from "@/features/common/WatchlistDrawer";
 import { SearchAutocompleteBox } from "@/features/search/SearchAutocompleteBox";
 import { cn } from "@/lib/cn";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { YakLogo } from "./YakLogo";
 
 const TOOL_LINKS = [
@@ -85,10 +88,23 @@ export function TopHeader() {
   const urlSmart = isSearchPage ? searchParams.get("mode") === "smart" : false;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains("dark"),
   );
   const menuRef = useRef<HTMLDivElement>(null);
+  const watchlistTotal = useWatchlistStore(
+    (s) => s.drugs.length + s.ingredients.length + s.companies.length,
+  );
+
+  useEffect(() => {
+    function openDrawer() {
+      setWatchlistOpen(true);
+    }
+    window.addEventListener("yak:open-watchlist-drawer", openDrawer);
+    return () =>
+      window.removeEventListener("yak:open-watchlist-drawer", openDrawer);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -170,6 +186,26 @@ export function TopHeader() {
               </NavLink>
             ))}
           </nav>
+
+          <button
+            type="button"
+            onClick={() => setWatchlistOpen(true)}
+            aria-label={`내 관심 목록 열기 (${watchlistTotal}건)`}
+            title="내 관심 목록 (★)"
+            className="relative flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-amber-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
+            <Star
+              className={cn(
+                "h-4 w-4",
+                watchlistTotal > 0 && "fill-amber-500 text-amber-500",
+              )}
+            />
+            {watchlistTotal > 0 && (
+              <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-amber-500 px-1 text-[9px] font-extrabold leading-none text-white">
+                {watchlistTotal > 99 ? "99+" : watchlistTotal}
+              </span>
+            )}
+          </button>
 
           <button
             type="button"
@@ -257,6 +293,10 @@ export function TopHeader() {
           </div>
         </div>
       </div>
+      <WatchlistDrawer
+        open={watchlistOpen}
+        onClose={() => setWatchlistOpen(false)}
+      />
     </header>
   );
 }

@@ -13,6 +13,7 @@ from yak.api.routers.v1.recalls import router as recalls_router
 from yak.api.routers.v1.safety_letters import router as safety_letters_router
 from yak.api.routers.v1.supply_admin import router as supply_admin_router
 from yak.api.routers.v1.updates import router as updates_router
+from yak.api.routers.v1.watchlist import router as watchlist_router
 
 api_v1_router = APIRouter()
 api_v1_router.include_router(meta_router)
@@ -26,3 +27,4 @@ api_v1_router.include_router(safety_letters_router)
 api_v1_router.include_router(supply_admin_router)
 api_v1_router.include_router(updates_router)
 api_v1_router.include_router(companies_router)
+api_v1_router.include_router(watchlist_router)

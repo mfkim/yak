@@ -22,9 +22,11 @@ import { DrugThumb } from "@/components/ui/DrugThumb";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CsvExportButton } from "@/features/common/CsvExportButton";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { UnifiedDrugSearchBar } from "@/features/common/UnifiedDrugSearchBar";
 import { toCompanyPath } from "@/lib/company";
+import { downloadCsv } from "@/lib/csv";
 import { formatDate, formatPrice } from "@/lib/format";
 import {
   MAX_COMPARE_ITEMS,
@@ -52,6 +54,7 @@ function parseItemsParam(raw: string | null): string[] {
 export function ComparePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [copied, setCopied] = useState(false);
+  const [csvNotice, setCsvNotice] = useState<string | null>(null);
   const [scannerResetKey, setScannerResetKey] = useState(0);
   const [undoSnapshot, setUndoSnapshot] = useState<TrayDrugItem[] | null>(null);
 
@@ -169,8 +172,53 @@ export function ComparePage() {
               )}
             </Button>
           )}
+          {items.length >= 2 && (
+            <CsvExportButton
+              totalCount={items.length}
+              maxRows={items.length}
+              onExport={() => {
+                downloadCsv(
+                  "yak_compare",
+                  [
+                    { header: "품목기준코드", value: (d) => d.item_seq, asCode: true },
+                    { header: "제품명", value: (d) => d.item_name },
+                    { header: "업체명", value: (d) => d.entp_name },
+                    { header: "전문/일반", value: (d) => d.etc_otc_name },
+                    { header: "허가상태", value: (d) => (d.is_active_permit ? "정상" : "취하·취소") },
+                    { header: "주성분", value: (d) => d.main_ingr_summary },
+                    { header: "보험코드(EDI)", value: (d) => d.edi_code, asCode: true },
+                    { header: "급여구분", value: (d) => d.pay_type_label },
+                    { header: "상한가(원)", value: (d) => d.max_price },
+                    { header: "제형", value: (d) => d.form_name },
+                    { header: "반알분할", value: (d) => d.dispense_signal.split_label },
+                    { header: "산제분쇄", value: (d) => d.dispense_signal.crush_label },
+                    { header: "생동성", value: (d) => d.special_flags.is_bioeq },
+                    { header: "대조약", value: (d) => d.special_flags.is_comp_drug },
+                    { header: "묶음제조소", value: (d) => d.bundle_manuf_name },
+                    { header: "주의첨가제", value: (d) => (d.caution_additive_labels ?? []).join(" · ") },
+                    { header: "DUR규칙건수", value: (d) => d.safety_brief.dur_rule_count },
+                    { header: "병용금기건수", value: (d) => d.safety_brief.dur_combo_count },
+                    { header: "활성회수", value: (d) => d.safety_brief.has_active_recall },
+                    { header: "특허건수", value: (d) => d.patent_count },
+                  ],
+                  items,
+                );
+                return items.length;
+              }}
+              onNotice={(msg) => {
+                setCsvNotice(msg);
+                window.setTimeout(() => setCsvNotice(null), 3000);
+              }}
+            />
+          )}
         </div>
       </div>
+
+      {csvNotice && (
+        <p className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-medium text-emerald-800">
+          {csvNotice}
+        </p>
+      )}
 
       {/* 추가 피커 */}
       <Card>

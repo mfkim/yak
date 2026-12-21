@@ -3,6 +3,7 @@ import { Check, GitCompareArrows, ShieldAlert } from "lucide-react";
 import type { DrugSearchItem } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { DrugThumb } from "@/components/ui/DrugThumb";
+import { WatchlistButton } from "@/features/common/WatchlistButton";
 import { cn } from "@/lib/cn";
 import { toCompanyPath } from "@/lib/company";
 import { formatPrice } from "@/lib/format";
@@ -206,6 +207,19 @@ export function DrugResultCard({ drug, onTrayNotice }: DrugResultCardProps) {
       </div>
 
       <div className="flex shrink-0 items-center gap-1 self-center">
+        <WatchlistButton
+          target={{
+            kind: "drug",
+            item_seq: drug.item_seq,
+            item_name: drug.item_name,
+            entp_name: drug.entp_name,
+            edi_code: drug.edi_code,
+            etc_otc_name: drug.etc_otc_name,
+          }}
+          onNotice={onTrayNotice}
+          className="h-8 w-8"
+        />
+
         <button
           type="button"
           onClick={handleCompareToggle}

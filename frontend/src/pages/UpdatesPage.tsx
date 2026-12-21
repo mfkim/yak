@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -11,16 +11,22 @@ import {
   Lock,
   RotateCcw,
   Search,
+  Star,
   TrendingDown,
   TrendingUp,
 } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import type {
+  UpdatesChangeItem,
   UpdatesChangesQuery,
+  UpdatesExclusivityItem,
   UpdatesExclusivityQuery,
+  UpdatesPermitItem,
   UpdatesPermitsQuery,
+  UpdatesPricingItem,
   UpdatesPricingQuery,
+  WatchlistUpdatesRequest,
 } from "@/api/types";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
@@ -30,14 +36,22 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CsvExportButton } from "@/features/common/CsvExportButton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
+import {
+  CSV_EXPLORE_MAX_ROWS,
+  CSV_WATCHLIST_MAX_ROWS,
+  downloadCsv,
+  type CsvColumn,
+} from "@/lib/csv";
 import {
   formatDate,
   formatNumber,
   formatPrice,
   formatSignedPrice,
 } from "@/lib/format";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 
 type UpdatesTabKey = "permits" | "changes" | "pricing" | "exclusivity";
 type PermitKind = NonNullable<UpdatesPermitsQuery["kind"]>;
@@ -65,9 +79,79 @@ function changeBadgeTone(
   return "slate";
 }
 
+const PERMIT_CSV_COLUMNS: readonly CsvColumn<UpdatesPermitItem>[] = [
+  { header: "구분", value: (r) => (r.event_type === "permit" ? "신규 허가" : (r.cancel_status ?? "취하·취소")) },
+  { header: "변동일", value: (r) => r.event_date ?? "" },
+  { header: "품목기준코드", value: (r) => r.item_seq, asCode: true },
+  { header: "제품명", value: (r) => r.item_name },
+  { header: "업체명", value: (r) => r.entp_name ?? "" },
+  { header: "전문/일반", value: (r) => r.etc_otc_name ?? "" },
+  { header: "주성분", value: (r) => r.main_ingr_summary ?? "" },
+  { header: "분류", value: (r) => r.class_name ?? "" },
+  { header: "급여구분", value: (r) => r.pay_type_label },
+  { header: "상한금액(원)", value: (r) => r.max_price ?? "" },
+  { header: "신약", value: (r) => r.is_new_drug },
+  { header: "대조약", value: (r) => r.is_comp_drug },
+  { header: "생동", value: (r) => r.is_bioeq },
+];
+
+const CHANGE_CSV_COLUMNS: readonly CsvColumn<UpdatesChangeItem>[] = [
+  { header: "최근변경일", value: (r) => r.change_date ?? "" },
+  { header: "변경항목", value: (r) => r.latest_categories.join(" / ") },
+  { header: "품목기준코드", value: (r) => r.item_seq, asCode: true },
+  { header: "제품명", value: (r) => r.item_name },
+  { header: "업체명", value: (r) => r.entp_name ?? "" },
+  { header: "주성분", value: (r) => r.main_ingr_summary ?? "" },
+  { header: "전문/일반", value: (r) => r.etc_otc_name ?? "" },
+];
+
+const PRICING_CSV_COLUMNS: readonly CsvColumn<UpdatesPricingItem>[] = [
+  { header: "고시적용일", value: (r) => r.apply_start_date ?? "" },
+  { header: "품목기준코드", value: (r) => r.item_seq, asCode: true },
+  { header: "보험코드(EDI)", value: (r) => r.edi_code ?? "", asCode: true },
+  { header: "제품명", value: (r) => r.item_name },
+  { header: "업체명", value: (r) => r.entp_name ?? "" },
+  { header: "주성분", value: (r) => r.main_ingr_summary ?? "" },
+  { header: "급여구분", value: (r) => r.pay_type_label },
+  { header: "상한금액(원)", value: (r) => r.max_price ?? "" },
+  { header: "전고시대비(원)", value: (r) => r.price_change ?? "" },
+  { header: "변동률(%)", value: (r) => r.price_change_pct ?? "" },
+  { header: "규격", value: (r) => (r.hira_unit ? `${r.hira_spec ?? "1"}${r.hira_unit}` : "") },
+  { header: "대체조제", value: (r) => r.subst_possible_label ?? "" },
+];
+
+const EXCLUSIVITY_CSV_COLUMNS: readonly CsvColumn<UpdatesExclusivityItem>[] = [
+  { header: "D-Day", value: (r) => r.d_day_label },
+  { header: "1차만료일", value: (r) => r.next_expiry_date ?? "" },
+  { header: "최종만료일", value: (r) => r.final_expiry_date ?? "" },
+  { header: "독점장벽", value: (r) => r.barrier_labels.join(" / ") },
+  { header: "품목기준코드", value: (r) => r.item_seq, asCode: true },
+  { header: "제품명", value: (r) => r.item_name },
+  { header: "업체명", value: (r) => r.entp_name ?? "" },
+  { header: "주성분", value: (r) => r.main_ingr_summary ?? "" },
+  { header: "동일성분경쟁수", value: (r) => r.same_ingr_peer_count },
+  { header: "상한금액(원)", value: (r) => r.max_price ?? "" },
+  { header: "신약", value: (r) => r.is_new_drug },
+  { header: "대조약", value: (r) => r.is_comp_drug },
+];
+
 export function UpdatesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = parseTabParam(searchParams.get("tab"));
+  const watchOnly = searchParams.get("watch") === "1";
+
+  const watchDrugs = useWatchlistStore((s) => s.drugs);
+  const watchIngredients = useWatchlistStore((s) => s.ingredients);
+  const watchCompanies = useWatchlistStore((s) => s.companies);
+  const toApiScope = useWatchlistStore((s) => s.toApiScope);
+
+  const watchlistTotal =
+    watchDrugs.length + watchIngredients.length + watchCompanies.length;
+  const watchlistScope = useMemo(
+    () => toApiScope(),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [watchDrugs, watchIngredients, watchCompanies, toApiScope],
+  );
 
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q.trim(), 220);
@@ -88,10 +172,35 @@ export function UpdatesPage() {
   const [unenteredOnly, setUnenteredOnly] = useState(false);
 
   const [page, setPage] = useState(1);
+  const [csvNotice, setCsvNotice] = useState<{
+    message: string;
+    tone: "info" | "warn";
+  } | null>(null);
+
+  function showCsvNotice(message: string, tone: "info" | "warn" = "info") {
+    setCsvNotice({ message, tone });
+    window.setTimeout(() => {
+      setCsvNotice((prev) => (prev?.message === message ? null : prev));
+    }, 5000);
+  }
 
   function selectTab(next: UpdatesTabKey) {
     setPage(1);
-    setSearchParams(next === "permits" ? {} : { tab: next });
+    const params: Record<string, string> = {};
+    if (next !== "permits") params.tab = next;
+    if (watchOnly) params.watch = "1";
+    setSearchParams(params);
+  }
+
+  function toggleWatchOnly() {
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (watchOnly) {
+      next.delete("watch");
+    } else {
+      next.set("watch", "1");
+    }
+    setSearchParams(next, { replace: true });
   }
 
   const summaryQuery = useQuery({
@@ -112,7 +221,7 @@ export function UpdatesPage() {
   };
   const permitsQuery = useQuery({
     queryKey: queryKeys.updates.permits(permitsParams),
-    enabled: activeTab === "permits",
+    enabled: !watchOnly && activeTab === "permits",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -132,7 +241,7 @@ export function UpdatesPage() {
   };
   const changesQuery = useQuery({
     queryKey: queryKeys.updates.changes(changesParams),
-    enabled: activeTab === "changes",
+    enabled: !watchOnly && activeTab === "changes",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -152,7 +261,7 @@ export function UpdatesPage() {
   };
   const pricingQuery = useQuery({
     queryKey: queryKeys.updates.pricing(pricingParams),
-    enabled: activeTab === "pricing",
+    enabled: !watchOnly && activeTab === "pricing",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -172,7 +281,7 @@ export function UpdatesPage() {
   };
   const exclusivityQuery = useQuery({
     queryKey: queryKeys.updates.exclusivity(exclusivityParams),
-    enabled: activeTab === "exclusivity",
+    enabled: !watchOnly && activeTab === "exclusivity",
     placeholderData: (prev) => prev,
     queryFn: async () =>
       unwrapApi(
@@ -182,11 +291,63 @@ export function UpdatesPage() {
       ),
   });
 
+  const watchlistUpdatesBody: WatchlistUpdatesRequest = {
+    scope: watchlistScope,
+    tab: activeTab,
+    kind: permitKind,
+    days:
+      activeTab === "permits"
+        ? permitDays
+        : activeTab === "changes"
+          ? changeDays
+          : activeTab === "pricing"
+            ? selectedApplyDate
+              ? 0
+              : 120
+            : 90,
+    etc_otc: permitEtcOtc || null,
+    only_new_or_comp: onlyNewOrComp,
+    category: changeCategory,
+    active_only: true,
+    apply_date: selectedApplyDate || null,
+    pay_type: pricingPayType || null,
+    horizon_months: horizonMonths,
+    barrier: barrierType,
+    unentered_only: unenteredOnly,
+    q: debouncedQ || null,
+    page,
+    size: 15,
+  };
+
+  const watchlistUpdatesQuery = useQuery({
+    queryKey: queryKeys.watchlist.updates(watchlistUpdatesBody),
+    enabled: watchOnly && watchlistTotal > 0,
+    placeholderData: (prev) => prev,
+    queryFn: async () =>
+      unwrapApi(
+        await apiClient.POST("/api/v1/watchlist/updates", {
+          body: watchlistUpdatesBody,
+        }),
+      ),
+  });
+
   const summary = summaryQuery.data;
-  const permitList = permitsQuery.data?.data ?? [];
-  const changeList = changesQuery.data?.data ?? [];
-  const pricingList = pricingQuery.data?.data ?? [];
-  const exclusivityList = exclusivityQuery.data?.data ?? [];
+  const watchCounts = watchlistUpdatesQuery.data?.counts;
+  const permitList = watchOnly
+    ? (watchlistUpdatesQuery.data?.permits ?? [])
+    : (permitsQuery.data?.data ?? []);
+  const changeList = watchOnly
+    ? (watchlistUpdatesQuery.data?.changes ?? [])
+    : (changesQuery.data?.data ?? []);
+  const pricingList = watchOnly
+    ? (watchlistUpdatesQuery.data?.pricing ?? [])
+    : (pricingQuery.data?.data ?? []);
+  const recentApplyDates = watchOnly
+    ? (watchlistUpdatesQuery.data?.recent_apply_dates ?? [])
+    : (pricingQuery.data?.recent_apply_dates ?? []);
+  const exclusivityList = watchOnly
+    ? (watchlistUpdatesQuery.data?.exclusivity ?? [])
+    : (exclusivityQuery.data?.data ?? []);
 
   const summaryCards: ReadonlyArray<{
     key: UpdatesTabKey;
@@ -194,59 +355,270 @@ export function UpdatesPage() {
     icon: typeof FileCheck2;
     metric: string;
     sub: string;
-  }> = [
-    {
-      key: "permits",
-      label: "인허가 변동",
-      icon: FileCheck2,
-      metric: summary
-        ? `90일 허가 ${formatNumber(summary.recent_permits_90d)}건`
-        : "…",
-      sub: summary
-        ? `30일 ${formatNumber(summary.recent_permits_30d)}건 · 취하 ${formatNumber(summary.recent_cancels_90d)}건`
-        : "집계 중",
-    },
-    {
-      key: "changes",
-      label: "허가사항 변경",
-      icon: History,
-      metric: summary
-        ? `30일 ${formatNumber(summary.recent_changes_30d)}품목`
-        : "…",
-      sub: summary?.latest_change_date
-        ? `최근 변경 ${formatDate(summary.latest_change_date)}`
-        : "집계 중",
-    },
-    {
-      key: "pricing",
-      label: "약가 · 급여 고시",
-      icon: TrendingDown,
-      metric: summary
-        ? `최신 고시 ${formatNumber(summary.latest_price_notice_count)}품목`
-        : "…",
-      sub: summary?.latest_price_apply_date
-        ? `적용일 ${formatDate(summary.latest_price_apply_date)}`
-        : "집계 중",
-    },
-    {
-      key: "exclusivity",
-      label: "특허 · 독점 만료",
-      icon: Lock,
-      metric: summary
-        ? `3년 내 ${formatNumber(summary.expiring_exclusivity_36m)}품목`
-        : "…",
-      sub: "등재특허 · 의약품 자료보호",
-    },
-  ];
+  }> = watchOnly
+    ? [
+        {
+          key: "permits",
+          label: "인허가 변동",
+          icon: FileCheck2,
+          metric:
+            watchlistTotal === 0
+              ? "0건"
+              : watchCounts
+                ? `90일 허가 ${formatNumber(watchCounts.recent_permits_90d)}건`
+                : "…",
+          sub:
+            watchlistTotal === 0
+              ? "관심 항목 미등록"
+              : watchCounts
+                ? `내 관심 취하 ${formatNumber(watchCounts.recent_cancels_90d)}건`
+                : "관심 범위 집계 중",
+        },
+        {
+          key: "changes",
+          label: "허가사항 변경",
+          icon: History,
+          metric:
+            watchlistTotal === 0
+              ? "0품목"
+              : watchCounts
+                ? `30일 ${formatNumber(watchCounts.recent_changes_30d)}품목`
+                : "…",
+          sub: "내 관심 품목·성분·제약사 기준",
+        },
+        {
+          key: "pricing",
+          label: "약가 · 급여 고시",
+          icon: TrendingDown,
+          metric:
+            watchlistTotal === 0
+              ? "0품목"
+              : watchCounts
+                ? `120일 ${formatNumber(watchCounts.recent_pricing_120d)}품목`
+                : "…",
+          sub: "내 관심 약가 고시 이력",
+        },
+        {
+          key: "exclusivity",
+          label: "특허 · 독점 만료",
+          icon: Lock,
+          metric:
+            watchlistTotal === 0
+              ? "0품목"
+              : watchCounts
+                ? `3년 내 ${formatNumber(watchCounts.expiring_exclusivity_36m)}품목`
+                : "…",
+          sub: "내 관심 등재특허 · 자료보호",
+        },
+      ]
+    : [
+        {
+          key: "permits",
+          label: "인허가 변동",
+          icon: FileCheck2,
+          metric: summary
+            ? `90일 허가 ${formatNumber(summary.recent_permits_90d)}건`
+            : "…",
+          sub: summary
+            ? `30일 ${formatNumber(summary.recent_permits_30d)}건 · 취하 ${formatNumber(summary.recent_cancels_90d)}건`
+            : "집계 중",
+        },
+        {
+          key: "changes",
+          label: "허가사항 변경",
+          icon: History,
+          metric: summary
+            ? `30일 ${formatNumber(summary.recent_changes_30d)}품목`
+            : "…",
+          sub: summary?.latest_change_date
+            ? `최근 변경 ${formatDate(summary.latest_change_date)}`
+            : "집계 중",
+        },
+        {
+          key: "pricing",
+          label: "약가 · 급여 고시",
+          icon: TrendingDown,
+          metric: summary
+            ? `최신 고시 ${formatNumber(summary.latest_price_notice_count)}품목`
+            : "…",
+          sub: summary?.latest_price_apply_date
+            ? `적용일 ${formatDate(summary.latest_price_apply_date)}`
+            : "집계 중",
+        },
+        {
+          key: "exclusivity",
+          label: "특허 · 독점 만료",
+          icon: Lock,
+          metric: summary
+            ? `3년 내 ${formatNumber(summary.expiring_exclusivity_36m)}품목`
+            : "…",
+          sub: "등재특허 · 의약품 자료보호",
+        },
+      ];
 
-  const activePagination =
-    activeTab === "permits"
+  const activePagination = watchOnly
+    ? watchlistUpdatesQuery.data?.pagination
+    : activeTab === "permits"
       ? permitsQuery.data?.pagination
       : activeTab === "changes"
         ? changesQuery.data?.pagination
         : activeTab === "pricing"
           ? pricingQuery.data?.pagination
           : exclusivityQuery.data?.pagination;
+
+  const activeIsError = watchOnly
+    ? watchlistUpdatesQuery.isError
+    : activeTab === "permits"
+      ? permitsQuery.isError
+      : activeTab === "changes"
+        ? changesQuery.isError
+        : activeTab === "pricing"
+          ? pricingQuery.isError
+          : exclusivityQuery.isError;
+
+  const activeError = watchOnly
+    ? watchlistUpdatesQuery.error
+    : activeTab === "permits"
+      ? permitsQuery.error
+      : activeTab === "changes"
+        ? changesQuery.error
+        : activeTab === "pricing"
+          ? pricingQuery.error
+          : exclusivityQuery.error;
+
+  const activeIsPending = watchOnly
+    ? watchlistTotal > 0 && watchlistUpdatesQuery.isPending
+    : activeTab === "permits"
+      ? permitsQuery.isPending
+      : activeTab === "changes"
+        ? changesQuery.isPending
+        : activeTab === "pricing"
+          ? pricingQuery.isPending
+          : exclusivityQuery.isPending;
+
+  function refetchActive() {
+    if (watchOnly) {
+      void watchlistUpdatesQuery.refetch();
+    } else if (activeTab === "permits") {
+      void permitsQuery.refetch();
+    } else if (activeTab === "changes") {
+      void changesQuery.refetch();
+    } else if (activeTab === "pricing") {
+      void pricingQuery.refetch();
+    } else {
+      void exclusivityQuery.refetch();
+    }
+  }
+
+  async function handleExportCsv(): Promise<number> {
+    const prefixBase = watchOnly
+      ? `yak_watchlist_updates_${activeTab}`
+      : `yak_updates_${activeTab}`;
+
+    if (watchOnly) {
+      const res = unwrapApi(
+        await apiClient.POST("/api/v1/watchlist/updates", {
+          body: {
+            ...watchlistUpdatesBody,
+            page: 1,
+            size: CSV_WATCHLIST_MAX_ROWS,
+          },
+        }),
+      );
+      if (activeTab === "permits") {
+        const rows = res.permits ?? [];
+        downloadCsv(prefixBase, PERMIT_CSV_COLUMNS, rows);
+        return rows.length;
+      }
+      if (activeTab === "changes") {
+        const rows = res.changes ?? [];
+        downloadCsv(prefixBase, CHANGE_CSV_COLUMNS, rows);
+        return rows.length;
+      }
+      if (activeTab === "pricing") {
+        const rows = res.pricing ?? [];
+        downloadCsv(prefixBase, PRICING_CSV_COLUMNS, rows);
+        return rows.length;
+      }
+      const rows = res.exclusivity ?? [];
+      downloadCsv(prefixBase, EXCLUSIVITY_CSV_COLUMNS, rows);
+      return rows.length;
+    }
+
+    if (activeTab === "permits") {
+      const p1 = unwrapApi(
+        await apiClient.GET("/api/v1/updates/permits", {
+          params: { query: { ...permitsParams, page: 1, size: 50 } },
+        }),
+      );
+      let rows = [...p1.data];
+      if (p1.pagination.total > 50) {
+        const p2 = unwrapApi(
+          await apiClient.GET("/api/v1/updates/permits", {
+            params: { query: { ...permitsParams, page: 2, size: 50 } },
+          }),
+        );
+        rows = [...rows, ...p2.data].slice(0, CSV_EXPLORE_MAX_ROWS);
+      }
+      downloadCsv(prefixBase, PERMIT_CSV_COLUMNS, rows);
+      return rows.length;
+    }
+
+    if (activeTab === "changes") {
+      const p1 = unwrapApi(
+        await apiClient.GET("/api/v1/updates/changes", {
+          params: { query: { ...changesParams, page: 1, size: 50 } },
+        }),
+      );
+      let rows = [...p1.data];
+      if (p1.pagination.total > 50) {
+        const p2 = unwrapApi(
+          await apiClient.GET("/api/v1/updates/changes", {
+            params: { query: { ...changesParams, page: 2, size: 50 } },
+          }),
+        );
+        rows = [...rows, ...p2.data].slice(0, CSV_EXPLORE_MAX_ROWS);
+      }
+      downloadCsv(prefixBase, CHANGE_CSV_COLUMNS, rows);
+      return rows.length;
+    }
+
+    if (activeTab === "pricing") {
+      const p1 = unwrapApi(
+        await apiClient.GET("/api/v1/updates/pricing", {
+          params: { query: { ...pricingParams, page: 1, size: 50 } },
+        }),
+      );
+      let rows = [...p1.data];
+      if (p1.pagination.total > 50) {
+        const p2 = unwrapApi(
+          await apiClient.GET("/api/v1/updates/pricing", {
+            params: { query: { ...pricingParams, page: 2, size: 50 } },
+          }),
+        );
+        rows = [...rows, ...p2.data].slice(0, CSV_EXPLORE_MAX_ROWS);
+      }
+      downloadCsv(prefixBase, PRICING_CSV_COLUMNS, rows);
+      return rows.length;
+    }
+
+    const p1 = unwrapApi(
+      await apiClient.GET("/api/v1/updates/exclusivity", {
+        params: { query: { ...exclusivityParams, page: 1, size: 50 } },
+      }),
+    );
+    let rows = [...p1.data];
+    if (p1.pagination.total > 50) {
+      const p2 = unwrapApi(
+        await apiClient.GET("/api/v1/updates/exclusivity", {
+          params: { query: { ...exclusivityParams, page: 2, size: 50 } },
+        }),
+      );
+      rows = [...rows, ...p2.data].slice(0, CSV_EXPLORE_MAX_ROWS);
+    }
+    downloadCsv(prefixBase, EXCLUSIVITY_CSV_COLUMNS, rows);
+    return rows.length;
+  }
 
   const hasCustomFilter =
     Boolean(q.trim()) ||
@@ -303,7 +675,7 @@ export function UpdatesPage() {
 
         {summary && (
           <Link
-            to="/recalls"
+            to={watchOnly ? "/recalls?watch=1" : "/recalls"}
             className="inline-flex items-center gap-2 self-start rounded-xl border border-line bg-surface-card px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-brand-200 hover:text-brand-700 sm:self-auto"
           >
             <AlertOctagon className="h-3.5 w-3.5 text-rose-500" />
@@ -369,6 +741,29 @@ export function UpdatesPage() {
       <Card className="p-3.5 sm:p-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-pressed={watchOnly}
+              onClick={toggleWatchOnly}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition",
+                watchOnly
+                  ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300"
+                  : "border-line bg-surface-card text-slate-600 hover:border-amber-300 hover:text-amber-700",
+              )}
+            >
+              <Star
+                className={cn(
+                  "h-3.5 w-3.5",
+                  watchOnly ? "fill-amber-500 text-amber-500" : "text-slate-400",
+                )}
+              />
+              <span>내 관심만</span>
+              <span className="font-mono text-[11px] opacity-80">
+                {watchlistTotal}
+              </span>
+            </button>
+
             {activeTab === "permits" && (
               <>
                 {(
@@ -502,7 +897,7 @@ export function UpdatesPage() {
                   className="h-8 rounded-xl border border-line bg-surface-card px-2.5 font-mono text-xs font-semibold text-slate-700 focus:border-brand-500 focus:outline-none"
                 >
                   <option value="">최근 120일 고시 전체</option>
-                  {(pricingQuery.data?.recent_apply_dates ?? []).map((b) => (
+                  {recentApplyDates.map((b) => (
                     <option key={b.apply_start_date} value={b.apply_start_date}>
                       {formatDate(b.apply_start_date)} 고시 (
                       {formatNumber(b.drug_count)}품목)
@@ -615,18 +1010,59 @@ export function UpdatesPage() {
                 <span className="hidden sm:inline">초기화</span>
               </button>
             )}
+
+            <CsvExportButton
+              totalCount={activePagination?.total ?? 0}
+              maxRows={watchOnly ? CSV_WATCHLIST_MAX_ROWS : CSV_EXPLORE_MAX_ROWS}
+              disabled={watchOnly && watchlistTotal === 0}
+              onExport={handleExportCsv}
+              onNotice={showCsvNotice}
+              className="h-8.5 shrink-0 rounded-xl"
+            />
           </div>
         </div>
+        {csvNotice && (
+          <p
+            role="status"
+            className={cn(
+              "mt-2.5 rounded-xl px-3 py-2 text-xs font-medium",
+              csvNotice.tone === "warn"
+                ? "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                : "bg-brand-50/80 text-brand-800 dark:bg-brand-950/40 dark:text-brand-200",
+            )}
+          >
+            {csvNotice.message}
+          </p>
+        )}
       </Card>
 
+      {/* 워치리스트 미등록 빈 상태 */}
+      {watchOnly && watchlistTotal === 0 ? (
+        <EmptyState
+          icon={<Star className="h-6 w-6 text-amber-500" />}
+          title="저장된 관심 목록이 없습니다"
+          description="품목·성분·제약사 카드의 ★ 버튼을 누르거나 관심 목록에서 보험코드(EDI)를 붙여넣어 등록해 보세요."
+          action={
+            <button
+              type="button"
+              onClick={() =>
+                window.dispatchEvent(new CustomEvent("yak:open-watchlist-drawer"))
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-700"
+            >
+              <Star className="h-3.5 w-3.5" />
+              관심 목록 열기
+            </button>
+          }
+        />
+      ) : null}
+
       {/* 탭별 목록 결과 */}
-      {activeTab === "permits" &&
-        (permitsQuery.isError ? (
-          <ErrorBanner
-            error={permitsQuery.error}
-            onRetry={() => void permitsQuery.refetch()}
-          />
-        ) : permitsQuery.isPending ? (
+      {!(watchOnly && watchlistTotal === 0) &&
+        activeTab === "permits" &&
+        (activeIsError ? (
+          <ErrorBanner error={activeError} onRetry={refetchActive} />
+        ) : activeIsPending ? (
           <div className="space-y-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-20 w-full rounded-2xl" />
@@ -729,13 +1165,11 @@ export function UpdatesPage() {
           </div>
         ))}
 
-      {activeTab === "changes" &&
-        (changesQuery.isError ? (
-          <ErrorBanner
-            error={changesQuery.error}
-            onRetry={() => void changesQuery.refetch()}
-          />
-        ) : changesQuery.isPending ? (
+      {!(watchOnly && watchlistTotal === 0) &&
+        activeTab === "changes" &&
+        (activeIsError ? (
+          <ErrorBanner error={activeError} onRetry={refetchActive} />
+        ) : activeIsPending ? (
           <div className="space-y-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-24 w-full rounded-2xl" />
@@ -817,13 +1251,11 @@ export function UpdatesPage() {
           </div>
         ))}
 
-      {activeTab === "pricing" &&
-        (pricingQuery.isError ? (
-          <ErrorBanner
-            error={pricingQuery.error}
-            onRetry={() => void pricingQuery.refetch()}
-          />
-        ) : pricingQuery.isPending ? (
+      {!(watchOnly && watchlistTotal === 0) &&
+        activeTab === "pricing" &&
+        (activeIsError ? (
+          <ErrorBanner error={activeError} onRetry={refetchActive} />
+        ) : activeIsPending ? (
           <div className="space-y-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-20 w-full rounded-2xl" />
@@ -940,13 +1372,11 @@ export function UpdatesPage() {
           </div>
         ))}
 
-      {activeTab === "exclusivity" &&
-        (exclusivityQuery.isError ? (
-          <ErrorBanner
-            error={exclusivityQuery.error}
-            onRetry={() => void exclusivityQuery.refetch()}
-          />
-        ) : exclusivityQuery.isPending ? (
+      {!(watchOnly && watchlistTotal === 0) &&
+        activeTab === "exclusivity" &&
+        (activeIsError ? (
+          <ErrorBanner error={activeError} onRetry={refetchActive} />
+        ) : activeIsPending ? (
           <div className="space-y-2.5">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-22 w-full rounded-2xl" />
@@ -1047,15 +1477,17 @@ export function UpdatesPage() {
           </div>
         ))}
 
-      {activePagination && activePagination.total_pages > 1 && (
-        <div className="pt-2">
-          <Pagination
-            page={activePagination.page}
-            totalPages={activePagination.total_pages}
-            onChange={setPage}
-          />
-        </div>
-      )}
+      {!(watchOnly && watchlistTotal === 0) &&
+        activePagination &&
+        activePagination.total_pages > 1 && (
+          <div className="pt-2">
+            <Pagination
+              page={activePagination.page}
+              totalPages={activePagination.total_pages}
+              onChange={setPage}
+            />
+          </div>
+        )}
     </div>
   );
 }

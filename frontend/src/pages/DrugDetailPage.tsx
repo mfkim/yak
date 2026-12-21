@@ -273,6 +273,9 @@ export function DrugDetailPage() {
       <AlternativesSection
         key={detail.item_seq}
         itemSeq={detail.item_seq}
+        sourceItemName={detail.item_name}
+        sourceEntpName={detail.entp_name}
+        sourceEdiCode={detail.edi_code}
         ingrCode={detail.ingr_code}
         bundleCount={detail.tab_counts.bundle_count}
         sourcePayTypeLabel={detail.pay_type_label}

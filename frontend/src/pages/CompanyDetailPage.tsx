@@ -26,9 +26,12 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { CsvExportButton } from "@/features/common/CsvExportButton";
+import { WatchlistButton } from "@/features/common/WatchlistButton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { formatBizRegNo, toCompanyPath } from "@/lib/company";
+import { CSV_EXPLORE_MAX_ROWS, downloadCsv } from "@/lib/csv";
 import { formatDate, formatNumber, formatPrice } from "@/lib/format";
 
 type DrugScope = NonNullable<CompanyDrugsQuery["scope"]>;
@@ -46,6 +49,17 @@ function CompanyDetailView({ identifier }: { identifier: string }) {
   const [sort, setSort] = useState<DrugSort>("default");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [bannerNotice, setBannerNotice] = useState<{
+    text: string;
+    tone: "info" | "warn";
+  } | null>(null);
+
+  function showNotice(text: string, tone: "info" | "warn" = "info") {
+    setBannerNotice({ text, tone });
+    window.setTimeout(() => {
+      setBannerNotice((cur) => (cur?.text === text ? null : cur));
+    }, 4500);
+  }
 
   const debouncedQ = useDebounce(q.trim(), 220);
 
@@ -225,14 +239,40 @@ function CompanyDetailView({ identifier }: { identifier: string }) {
             </p>
           </div>
 
-          <Link
-            to={`/drugs?q=${encodeURIComponent(profile.primary_entp_name)}`}
-            className="inline-flex h-8 shrink-0 items-center gap-1 self-start rounded-xl border border-line bg-slate-50/90 px-3 text-xs font-semibold text-slate-700 transition hover:border-brand-200 hover:text-brand-700"
-          >
-            <span>통합 검색에서 보기</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </Link>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 self-start">
+            <WatchlistButton
+              variant="pill"
+              target={{
+                kind: "company",
+                company_key: profile.company_key,
+                display_name: profile.display_name,
+                biz_reg_no: profile.biz_reg_no,
+                entp_names: profile.entp_names,
+              }}
+              onNotice={(msg) => showNotice(msg, "warn")}
+            />
+            <Link
+              to={`/drugs?q=${encodeURIComponent(profile.primary_entp_name)}`}
+              className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-line bg-slate-50/90 px-3 text-xs font-semibold text-slate-700 transition hover:border-brand-200 hover:text-brand-700"
+            >
+              <span>통합 검색에서 보기</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </div>
+
+        {bannerNotice && (
+          <p
+            className={cn(
+              "mt-3 rounded-xl px-3.5 py-2 text-xs font-medium",
+              bannerNotice.tone === "warn"
+                ? "bg-amber-50 text-amber-800"
+                : "bg-emerald-50 text-emerald-800",
+            )}
+          >
+            {bannerNotice.text}
+          </p>
+        )}
 
         <div className="mt-5 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <div className="rounded-xl bg-slate-50/90 px-3.5 py-3">
@@ -713,6 +753,71 @@ function CompanyDetailView({ identifier }: { identifier: string }) {
                 초기화
               </button>
             )}
+
+            <CsvExportButton
+              totalCount={pagination?.total ?? drugList.length}
+              maxRows={CSV_EXPLORE_MAX_ROWS}
+              onExport={async () => {
+                const baseQ: CompanyDrugsQuery = {
+                  scope,
+                  etc_otc: etcOtc || undefined,
+                  q: debouncedQ || undefined,
+                  sort,
+                  page: 1,
+                  size: 50,
+                };
+                const p1 = unwrapApi(
+                  await apiClient.GET("/api/v1/companies/{identifier}/drugs", {
+                    params: {
+                      path: { identifier: resolvedKey },
+                      query: baseQ,
+                    },
+                  }),
+                );
+                let collected = [...p1.data];
+                if (
+                  p1.pagination.total > 50 &&
+                  collected.length < CSV_EXPLORE_MAX_ROWS
+                ) {
+                  const p2 = unwrapApi(
+                    await apiClient.GET("/api/v1/companies/{identifier}/drugs", {
+                      params: {
+                        path: { identifier: resolvedKey },
+                        query: { ...baseQ, page: 2 },
+                      },
+                    }),
+                  );
+                  collected = [...collected, ...p2.data].slice(
+                    0,
+                    CSV_EXPLORE_MAX_ROWS,
+                  );
+                }
+                downloadCsv(
+                  `yak_company_${profile.display_name}_${scope}`,
+                  [
+                    { header: "품목기준코드", value: (d) => d.item_seq, asCode: true },
+                    { header: "제품명", value: (d) => d.item_name },
+                    { header: "허가권자", value: (d) => d.entp_name },
+                    { header: "전문/일반", value: (d) => d.etc_otc_name },
+                    { header: "허가상태", value: (d) => d.cancel_status },
+                    { header: "허가일", value: (d) => d.permit_date },
+                    { header: "보험코드(EDI)", value: (d) => d.edi_code, asCode: true },
+                    { header: "급여구분", value: (d) => d.pay_type_label },
+                    { header: "상한가(원)", value: (d) => d.max_price },
+                    { header: "주성분", value: (d) => d.main_ingr_summary },
+                    { header: "약효분류", value: (d) => d.class_name },
+                    { header: "수탁공장", value: (d) => d.cmo_plant_name },
+                    { header: "신약", value: (d) => d.is_new_drug },
+                    { header: "대조약", value: (d) => d.is_comp_drug },
+                    { header: "생동성", value: (d) => d.is_bioeq },
+                  ],
+                  collected,
+                );
+                return collected.length;
+              }}
+              onNotice={showNotice}
+              className="h-8.5 shrink-0 rounded-xl"
+            />
           </div>
         </div>
 
