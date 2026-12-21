@@ -35,21 +35,21 @@
 
 ## 3. 향후 로드맵 & 계획 관리 (To-Be)
 
-> **계획 동기화 원칙:** 중요한 설계/작업 계획(Plan)은 로컬 에이전트 대화에만 남기지 말고, 확정 시 이 섹션 또는 `docs/` 하위 계획 문서에 기록해 Git으로 동기화합니다.
+> **계획 동기화 원칙:** 중요한 설계/작업 계획(Plan)은 로컬 에이전트 대화에만 남기지 말고, [`docs/roadmap_plan.md`](docs/roadmap_plan.md)와 이 섹션에 기록해 Git으로 동기화합니다.
 
-### 코드베이스에 사전 준비된 확장 포인트 (다음 트랙 후보)
-아직 다음 트랙 우선순위는 재수립 예정이며, 아래 항목들은 스키마·구조 수준에서 확장 훅이 이미 준비되어 있습니다:
+### 확정 마스터 플랜 (`docs/roadmap_plan.md`)
+실무자(약사·병원·제약/RA) 1순위 기준으로 **덜어내기 + 정확성 + 편리함 + 유입/재방문**을 순차 고도화합니다:
 
-1. **계정 · 서버 동기화 · 변동 알림 (가칭 Track B 후보)**
-   - `WatchlistScope` / `WatchlistSnapshotV1`(`schema_version: 1`)이 향후 로그인 기반 서버 프로필 동기화 및 B2B/Pro 티어 상한 확장과 호환되도록 설계되어 있음.
-   - 관심 품목/성분/제약사에 대한 일간·주간 회수/공급부족/약가/허가변경 알림 연동 가능.
-   - **주의:** 사용자 쓰기 기능이 도입되더라도 기존 `yak_api`(read-only `gold`) 역할과 반드시 분리된 별도 스키마/Role을 사용해야 함.
-2. **해외 FDA 모노그래프 국문 임상약리 요약**
-   - `core.ingr_monograph_summaries` 테이블과 `gold.v_drug_monographs` 조인 구조는 이미 구축되어 있음(현재 0건, 생성/적재 파이프라인 미구현).
-3. **시맨틱 / 벡터 검색 고도화**
-   - `yak-postgres`가 `pgvector/pgvector:pg18` 이미지이며 `sql/00_init_schemas.sql`에서 `vector` 확장이 이미 활성화됨.
-4. **무인 정기 배치 스케줄러 & 운영 관측성**
-   - `yak sync daily/weekly/monthly/external` CLI와 `ops.etl_run_logs` · `pipeline_lock`은 완료. 실제 운영 환경의 크론/컨테이너 스케줄러 및 실패 알림 연동은 확장 대상.
+1. **Track B1 — 의약품 데이터 정확성 · 신뢰 기반 (진행 중)**
+   - 원천별 데이터 기준일(Freshness) 노출, 비급여/일반약 `ingr_code` 미등재 빈 상태 정확화, `dispense_logic`/`additive_radar` 실DB 전수 샘플 감사 & 회귀 테스트 보강, `core.drug_sections` 잔여 HTML/엔티티 제거, 무인 정기 배치 + 실패/WAP 알림 훅.
+2. **Track B2 — 화면 다이어트(덜어내기) & 실무 편리함 극대화 (예정)**
+   - `TopHeader` 중복 메뉴 제거, `DrugDetailHero` 배지/액션 다이어트, 검색창 `mode=smart` 마찰 완화, 최근 본 약/검색어, `/`·`Ctrl/Cmd+K` 단축키, 상세 `?tab=` URL 동기화, 홈 실무 진입점 정비, 복약요약 복사·A4 인쇄 개선.
+3. **Track B3 — 검색 유입(SEO) · 링크 공유 기반 구축 (예정)**
+   - 라우트별 동적 `<title>`/`description`, 크롤러·메신저(카카오톡·슬랙·네이버·구글)용 경량 서버 HTML 메타/OG/JSON-LD(`Drug`) 주입, `/robots.txt` · 분할 `/sitemap.xml`.
+4. **Track B4 — 재방문 · 락인(Retention) 고도화 (예정)**
+   - `core.ingr_monograph_summaries` 다빈도 성분 FDA 국문 임상약리 요약 파이프라인.
+   - 선택적 로그인 · `WatchlistSnapshotV1` 클라우드 동기화 · 관심 품목 변동 알림 (**주의:** 기존 `yak_api` read-only `gold` Role과 반드시 분리된 별도 쓰기 스키마/Role 사용).
+   - (`pgvector` 확장 활성화 상태 — 추후 시맨틱 검색 고도화 확장 포인트 유지)
 
 ---
 
