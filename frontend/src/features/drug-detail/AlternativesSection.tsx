@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
+  Check,
+  ClipboardCopy,
   Factory,
   GitCompareArrows,
   RotateCcw,
@@ -19,16 +21,19 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
+import { CsvExportButton } from "@/features/common/CsvExportButton";
 import { MarketSpectrumCard } from "@/features/drug-detail/MarketSpectrumCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
+import { CSV_EXPLORE_MAX_ROWS, downloadCsv } from "@/lib/csv";
 import {
   formatDate,
   formatNumber,
   formatPrice,
   formatSignedPrice,
 } from "@/lib/format";
+import { buildSubstNoticeText } from "@/lib/substNotice";
 
 type ViewTab = "same_ingredient" | "same_efficacy" | "bundle";
 type AltSort = NonNullable<DrugAlternativesQuery["sort"]>;
@@ -53,6 +58,9 @@ const ADDITIVE_FILTER_OPTIONS = [
 
 interface AlternativesSectionProps {
   itemSeq: string;
+  sourceItemName?: string;
+  sourceEntpName?: string | null;
+  sourceEdiCode?: string | null;
   ingrCode?: string | null;
   bundleCount?: number;
   sourcePayTypeLabel?: string;
@@ -63,6 +71,9 @@ interface AlternativesSectionProps {
 
 export function AlternativesSection({
   itemSeq,
+  sourceItemName,
+  sourceEntpName,
+  sourceEdiCode,
   ingrCode,
   bundleCount = 0,
   sourcePayTypeLabel,
@@ -77,6 +88,11 @@ export function AlternativesSection({
   const [excludedAdditives, setExcludedAdditives] = useState<string[]>([]);
   const [selectedCmoKey, setSelectedCmoKey] = useState<string | null>(null);
   const [page, setPage] = useState(1);
+  const [copiedAltSeq, setCopiedAltSeq] = useState<string | null>(null);
+  const [csvNotice, setCsvNotice] = useState<{
+    text: string;
+    tone: "info" | "warn";
+  } | null>(null);
 
   useEffect(() => {
     function handleOpenTab(event: Event) {
@@ -210,6 +226,87 @@ export function AlternativesSection({
   const hasSmartFilter =
     safeSubstOnly || excludedAdditives.length > 0 || Boolean(selectedCmoKey);
 
+  function showCsvToast(text: string, tone: "info" | "warn" = "info") {
+    setCsvNotice({ text, tone });
+    window.setTimeout(() => {
+      setCsvNotice((cur) => (cur?.text === text ? null : cur));
+    }, 4500);
+  }
+
+  async function handleExportAlternativesCsv(): Promise<number> {
+    if (tab === "bundle") {
+      const target = bundleItems.slice(0, CSV_EXPLORE_MAX_ROWS);
+      downloadCsv(
+        `yak_bundle_${itemSeq}`,
+        [
+          { header: "품목기준코드", value: (b) => b.member_item_seq, asCode: true },
+          { header: "제품명", value: (b) => b.member_item_name },
+          { header: "업체명", value: (b) => b.member_entp_name },
+          { header: "구분", value: (b) => (b.member_role === "TRUST" ? "대표" : "위탁") },
+          { header: "실제제조소", value: (b) => b.manuf_name },
+          { header: "보험코드(EDI)", value: (b) => b.member_edi_code, asCode: true },
+          { header: "급여구분", value: (b) => b.member_pay_type_label },
+          { header: "상한가(원)", value: (b) => b.member_max_price },
+        ],
+        target,
+      );
+      return target.length;
+    }
+
+    const baseQuery: DrugAlternativesQuery = {
+      group: altGroup,
+      sort,
+      q: debouncedQ || undefined,
+      safe_subst_only: safeSubstOnly || undefined,
+      exclude_additives: excludeCsv,
+      cmo_key: selectedCmoKey ?? undefined,
+      page: 1,
+      size: 50,
+    };
+    const p1 = unwrapApi(
+      await apiClient.GET("/api/v1/drugs/{item_seq}/alternatives", {
+        params: { path: { item_seq: itemSeq }, query: baseQuery },
+      }),
+    );
+    let collected = [...p1.data];
+    if (p1.pagination.total > 50 && collected.length < CSV_EXPLORE_MAX_ROWS) {
+      const p2 = unwrapApi(
+        await apiClient.GET("/api/v1/drugs/{item_seq}/alternatives", {
+          params: {
+            path: { item_seq: itemSeq },
+            query: { ...baseQuery, page: 2 },
+          },
+        }),
+      );
+      collected = [...collected, ...p2.data].slice(0, CSV_EXPLORE_MAX_ROWS);
+    }
+
+    downloadCsv(
+      `yak_alternatives_${itemSeq}`,
+      [
+        { header: "품목기준코드", value: (a) => a.alt_item_seq, asCode: true },
+        { header: "제품명", value: (a) => a.alt_item_name },
+        { header: "업체명", value: (a) => a.alt_entp_name },
+        { header: "대체유형", value: (a) => ALT_TYPE_LABEL[a.alt_type] ?? a.alt_type },
+        { header: "주성분", value: (a) => a.alt_hira_ingr_summary ?? a.alt_atc_code },
+        { header: "보험코드(EDI)", value: (a) => a.alt_edi_code, asCode: true },
+        { header: "급여구분", value: (a) => a.alt_pay_type_label },
+        { header: "상한가(원)", value: (a) => a.alt_max_price },
+        { header: "기준대비차액(원)", value: (a) => a.price_diff },
+        { header: "실제제조소", value: (a) => a.alt_cmo_label },
+        { header: "동일제조", value: (a) => a.alt_is_same_bundle },
+        { header: "생동성", value: (a) => a.alt_is_bioeq },
+        { header: "대조약", value: (a) => a.alt_is_comp_drug },
+        { header: "주의첨가제", value: (a) => (a.alt_caution_additive_labels ?? []).join(" · ") },
+      ],
+      collected,
+    );
+    return collected.length;
+  }
+
+  const exportableTotal =
+    tab === "bundle" ? bundleItems.length : (pagination?.total ?? items.length);
+
   return (
     <section id="drug-alternatives-section" className="mt-10 scroll-mt-32">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -261,8 +358,29 @@ export function AlternativesSection({
               <option value="name_asc">제품명 가나다순</option>
             </select>
           )}
+
+          <CsvExportButton
+            totalCount={exportableTotal}
+            maxRows={CSV_EXPLORE_MAX_ROWS}
+            onExport={handleExportAlternativesCsv}
+            onNotice={showCsvToast}
+            className="h-9 shrink-0 rounded-xl"
+          />
         </div>
       </div>
+
+      {csvNotice && (
+        <p
+          className={cn(
+            "no-print mt-3 rounded-xl px-3.5 py-2 text-xs font-medium",
+            csvNotice.tone === "warn"
+              ? "bg-amber-50 text-amber-800"
+              : "bg-emerald-50 text-emerald-800",
+          )}
+        >
+          {csvNotice.text}
+        </p>
+      )}
 
       {/* ⑤ 동일성분·함량 약가 스펙트럼 & CMO 클러스터 맵 (경쟁 시장이 있을 때만 노출, 중복 배너 방지) */}
       {showSpectrum && spectrum ? (
@@ -818,13 +936,66 @@ export function AlternativesSection({
                       ) : null}
                     </div>
 
-                    <Link
-                      to={`/compare?items=${encodeURIComponent(`${itemSeq},${alt.alt_item_seq}`)}`}
-                      className="no-print inline-flex items-center gap-1 rounded-md border border-line bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
-                    >
-                      <GitCompareArrows className="h-3 w-3" />
-                      1:1 비교
-                    </Link>
+                    <div className="no-print flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const txt = buildSubstNoticeText(
+                            {
+                              itemName: sourceItemName ?? itemSeq,
+                              entpName: sourceEntpName,
+                              ediCode: sourceEdiCode,
+                              maxPrice: sourceMaxPrice,
+                            },
+                            {
+                              itemName: alt.alt_item_name,
+                              entpName: alt.alt_entp_name,
+                              ediCode: alt.alt_edi_code,
+                              maxPrice: alt.alt_max_price,
+                              priceDiff: isComparableStrength
+                                ? alt.price_diff
+                                : null,
+                              altTypeLabel:
+                                ALT_TYPE_LABEL[alt.alt_type] ?? alt.alt_type,
+                              isBioeq: alt.alt_is_bioeq,
+                              isCompDrug: alt.alt_is_comp_drug,
+                              isSameBundle: alt.alt_is_same_bundle,
+                              substPossibleType: alt.alt_subst_possible_label,
+                            },
+                          );
+                          void navigator.clipboard.writeText(txt).then(() => {
+                            setCopiedAltSeq(alt.alt_item_seq);
+                            window.setTimeout(() => {
+                              setCopiedAltSeq((cur) =>
+                                cur === alt.alt_item_seq ? null : cur,
+                              );
+                            }, 1800);
+                          });
+                        }}
+                        title="병·의원 대체조제 사후통보 표준 문구 복사"
+                        className="inline-flex items-center gap-1 rounded-md border border-line bg-white px-2 py-1 text-[11px] font-semibold text-slate-600 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                      >
+                        {copiedAltSeq === alt.alt_item_seq ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-600" />
+                            <span className="text-emerald-700">복사됨</span>
+                          </>
+                        ) : (
+                          <>
+                            <ClipboardCopy className="h-3 w-3" />
+                            <span>통보 문구</span>
+                          </>
+                        )}
+                      </button>
+
+                      <Link
+                        to={`/compare?items=${encodeURIComponent(`${itemSeq},${alt.alt_item_seq}`)}`}
+                        className="inline-flex items-center gap-1 rounded-md border border-line bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-700"
+                      >
+                        <GitCompareArrows className="h-3 w-3" />
+                        1:1 비교
+                      </Link>
+                    </div>
                   </div>
                 </article>
               );

@@ -1,8 +1,8 @@
 # yak 백엔드 API 명세서 (Backend · Frontend 공용 계약서)
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 12:21:21 KST · FastAPI `app.openapi()` 교차 검증 완료
-> **데이터 범위:** `gold` 스키마 31개 뷰(`yak_api` 읽기 전용 격리) 매핑 — **총 46개 엔드포인트 (시스템 2 + `/api/v1/*` 44개)**
+> **최종 동기화:** 2026-12-21 14:06:50 KST · FastAPI `app.openapi()` 교차 검증 완료
+> **데이터 범위:** `gold` 스키마 31개 뷰(`yak_api` 읽기 전용 격리) 매핑 — **총 48개 엔드포인트 (시스템 2 + `/api/v1/*` 46개)**
 <!-- SYNC:META:END -->
 
 ---
@@ -71,10 +71,14 @@
   - `GET /api/v1/updates/*` (5종): 인허가 변동(`/permits`), 문장 내 슬래시 보존 날짜 정규식 기반 허가사항 변경 타임라인(`/changes`), 심평원 고시 적용일별 약가·등락(`/pricing`), 향후 1·3·5년 특허·자료보호 만료 예정 탐색(`/exclusivity`, `unentered_only` 단독 품목 필터), 핵심 지표 요약(`/summary`)을 제공합니다.
   - `GET /api/v1/companies/*` (3종): 사업자등록번호(`biz_reg_no`) 기준 동일 법인의 복수 업허가(`entp_no`)를 통합한 제약사·CMO 디렉터리(`/companies`), 자사 허가 vs 타사 수탁생산(CMO) 분리 리포트·주력 약효군·최근 4개년 인허가 추세·활성/종료 분리 규제 현황(`/companies/{identifier}`, 미존재 시 `404 COMPANY_NOT_FOUND`), 파이프라인 탭별 품목 목록(`/companies/{identifier}/drugs`)을 제공합니다.
 
+- **Track A — 실무 워치리스트 서버 필터 (Stateless Read-Only):**
+  - `POST /api/v1/watchlist/updates`: 클라이언트의 Local-First 관심 목록(`WatchlistScope`: 품목 최대 300 · 성분 50 · 제약사 50)을 받아 `/updates` 4탭(`permits`/`changes`/`pricing`/`exclusivity`)의 교차 페이지네이션 목록(최대 `size=300` CSV 일괄 추출 지원)과 탭별 관심 건수를 반환합니다.
+  - `POST /api/v1/watchlist/safety`: 동일 `WatchlistScope` 기준으로 안전 알림 센터 4탭(`recalls`/`supply-shortages`/`admin-dispositions`/`safety-letters`)의 필터링된 목록과 탭별 건수를 반환하며, 구조화 감사 로그(`yak.api.watchlist`)와 Redis 캐시를 적용합니다.
+
 ---
 
 <!-- SYNC:ENDPOINTS:START -->
-## 4. 전체 46개 엔드포인트 계약 목록
+## 4. 전체 48개 엔드포인트 계약 목록
 
 | 태그 | 메서드 | 경로 | 파라미터 | 응답 스키마 | 설명 |
 | --- | :---: | --- | --- | --- | --- |
@@ -124,4 +128,6 @@
 | `updates` | `GET` | `/api/v1/updates/permits` | kind(query), days(query), etc_otc(query), only_new_or_comp(query), q(query), page(query), size(query) | `UpdatesPermitsResponse` | 신규 허가 · 취하/취소 품목 변동 목록 |
 | `updates` | `GET` | `/api/v1/updates/pricing` | apply_date(query), days(query), pay_type(query), q(query), page(query), size(query) | `UpdatesPricingResponse` | 심평원 약가 고시 적용일별 품목 및 상한가 변동 현황 |
 | `updates` | `GET` | `/api/v1/updates/summary` | - | `ApiResponse<UpdatesSummaryResponse>` | 허가 · 약가 · 특허 만료 변동 현황 핵심 지표 요약 |
+| `watchlist` | `POST` | `/api/v1/watchlist/safety` | - | `WatchlistSafetyResponse` | 관심 목록(품목·성분·제약사) 기반 회수·공급부족·행정처분·안전성 서한 필터링 |
+| `watchlist` | `POST` | `/api/v1/watchlist/updates` | - | `WatchlistUpdatesResponse` | 관심 목록(품목·성분·제약사) 기반 허가·변경·약가·독점권 변동 필터링 |
 <!-- SYNC:ENDPOINTS:END -->

@@ -1,7 +1,7 @@
 # yak 데이터베이스 테이블 구조 가이드
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 12:21:21 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
+> **최종 동기화:** 2026-12-21 14:06:50 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
 > **구성 요약:** **4개 스키마(`ops` 2 · `src` 32 · `core` 8 · `gold` 36) — 총 78개 오브젝트(물리 테이블 42 + Materialized View 5 + 일반 뷰 31)**
 <!-- SYNC:META:END -->
 

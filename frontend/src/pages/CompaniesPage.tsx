@@ -19,6 +19,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ImeInput } from "@/components/ui/ImeInput";
 import { Pagination } from "@/components/ui/Pagination";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { WatchlistButton } from "@/features/common/WatchlistButton";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { formatBizRegNo, toCompanyPath } from "@/lib/company";
@@ -209,14 +210,16 @@ export function CompaniesPage() {
             const bizFormatted = formatBizRegNo(c.biz_reg_no);
             const flagshipCnt = c.new_drug_count + c.comp_drug_count;
             return (
-              <Link
+              <div
                 key={c.company_key}
-                to={toCompanyPath(c.company_key)}
-                className="group flex flex-col justify-between rounded-2xl border border-line bg-surface-card p-4 transition hover:border-brand-300 hover:shadow-[var(--shadow-card)]"
+                className="group relative flex flex-col justify-between rounded-2xl border border-line bg-surface-card p-4 transition hover:border-brand-300 hover:shadow-[var(--shadow-card)]"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
+                    <Link
+                      to={toCompanyPath(c.company_key)}
+                      className="min-w-0 flex-1"
+                    >
                       <div className="flex flex-wrap items-center gap-1.5">
                         <h2 className="truncate text-base font-extrabold text-slate-900 group-hover:text-brand-700">
                           {c.display_name}
@@ -233,11 +236,23 @@ export function CompaniesPage() {
                         {c.entp_eng_name ? ` · ${c.entp_eng_name}` : ""}
                         {bizFormatted ? ` · ${bizFormatted}` : ""}
                       </p>
-                    </div>
+                    </Link>
+                    <WatchlistButton
+                      target={{
+                        kind: "company",
+                        company_key: c.company_key,
+                        display_name: c.display_name,
+                        biz_reg_no: c.biz_reg_no,
+                        entp_names: [c.primary_entp_name],
+                      }}
+                    />
                   </div>
 
                   {/* 3칸 핵심 포트폴리오 지표 */}
-                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 text-xs">
+                  <Link
+                    to={toCompanyPath(c.company_key)}
+                    className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50/90 p-2.5 text-xs"
+                  >
                     <div>
                       <p className="text-[11px] text-slate-400">정상 허가</p>
                       <p className="mt-0.5 font-mono text-sm font-extrabold text-slate-900">
@@ -284,10 +299,13 @@ export function CompaniesPage() {
                         최근3년 허가 {formatNumber(c.recent_3y_permit_count)}
                       </p>
                     </div>
-                  </div>
+                  </Link>
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                <Link
+                  to={toCompanyPath(c.company_key)}
+                  className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500"
+                >
                   <span className="truncate">
                     주력 약효군:{" "}
                     <strong className="font-semibold text-slate-700">
@@ -297,8 +315,8 @@ export function CompaniesPage() {
                   <span className="shrink-0 font-semibold text-brand-600 group-hover:underline">
                     리포트 →
                   </span>
-                </div>
-              </Link>
+                </Link>
+              </div>
             );
           })}
         </div>

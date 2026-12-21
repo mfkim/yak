@@ -792,6 +792,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/watchlist/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 관심 목록(품목·성분·제약사) 기반 허가·변경·약가·독점권 변동 필터링 */
+        post: operations["filter_watchlist_updates_api_v1_watchlist_updates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/watchlist/safety": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 관심 목록(품목·성분·제약사) 기반 회수·공급부족·행정처분·안전성 서한 필터링 */
+        post: operations["filter_watchlist_safety_api_v1_watchlist_safety_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4337,6 +4371,231 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** WatchlistSafetyCounts */
+        WatchlistSafetyCounts: {
+            /**
+             * Recalls
+             * @default 0
+             */
+            recalls: number;
+            /**
+             * Supply Shortages
+             * @default 0
+             */
+            supply_shortages: number;
+            /**
+             * Admin Dispositions
+             * @default 0
+             */
+            admin_dispositions: number;
+            /**
+             * Safety Letters
+             * @default 0
+             */
+            safety_letters: number;
+        };
+        /** WatchlistSafetyRequest */
+        WatchlistSafetyRequest: {
+            scope: components["schemas"]["WatchlistScope"];
+            /**
+             * Tab
+             * @default recalls
+             * @enum {string}
+             */
+            tab: "recalls" | "supply-shortages" | "admin-dispositions" | "safety-letters";
+            /**
+             * Active Only
+             * @default true
+             */
+            active_only: boolean;
+            /**
+             * Recent Only
+             * @default true
+             */
+            recent_only: boolean;
+            /**
+             * Drugs Only
+             * @default false
+             */
+            drugs_only: boolean;
+            /** Q */
+            q?: string | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Size
+             * @default 20
+             */
+            size: number;
+        };
+        /** WatchlistSafetyResponse */
+        WatchlistSafetyResponse: {
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "recalls" | "supply-shortages" | "admin-dispositions" | "safety-letters";
+            counts: components["schemas"]["WatchlistSafetyCounts"];
+            /** Recalls */
+            recalls?: components["schemas"]["DrugRecallItem"][];
+            /** Supply Shortages */
+            supply_shortages?: components["schemas"]["DrugSupplyShortageItem"][];
+            /** Admin Dispositions */
+            admin_dispositions?: components["schemas"]["AdminDispositionListItem"][];
+            /** Safety Letters */
+            safety_letters?: components["schemas"]["SafetyLetterItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /**
+         * WatchlistScope
+         * @description 비로그인 Local-First 워치리스트 필터 범위 (추후 서버 동기화 프로필과 동일 스키마).
+         */
+        WatchlistScope: {
+            /**
+             * Item Seqs
+             * @description 관심 품목기준코드 목록 (최대 300건)
+             */
+            item_seqs?: string[];
+            /**
+             * Ingr Codes
+             * @description 관심 주성분코드 목록 (최대 50건)
+             */
+            ingr_codes?: string[];
+            /**
+             * Company Keys
+             * @description 관심 제약사 사업자등록번호/식별키 목록 (최대 50건)
+             */
+            company_keys?: string[];
+            /**
+             * Entp Names
+             * @description 관심 제약사 원문 업체명 목록 (복수 업허가/사업자번호 미기재 폴백)
+             */
+            entp_names?: string[];
+        };
+        /** WatchlistUpdatesCounts */
+        WatchlistUpdatesCounts: {
+            /**
+             * Recent Permits 90D
+             * @default 0
+             */
+            recent_permits_90d: number;
+            /**
+             * Recent Cancels 90D
+             * @default 0
+             */
+            recent_cancels_90d: number;
+            /**
+             * Recent Changes 30D
+             * @default 0
+             */
+            recent_changes_30d: number;
+            /**
+             * Recent Pricing 120D
+             * @default 0
+             */
+            recent_pricing_120d: number;
+            /**
+             * Expiring Exclusivity 36M
+             * @default 0
+             */
+            expiring_exclusivity_36m: number;
+        };
+        /** WatchlistUpdatesRequest */
+        WatchlistUpdatesRequest: {
+            scope: components["schemas"]["WatchlistScope"];
+            /**
+             * Tab
+             * @default permits
+             * @enum {string}
+             */
+            tab: "permits" | "changes" | "pricing" | "exclusivity";
+            /**
+             * Kind
+             * @default permit
+             * @enum {string}
+             */
+            kind: "permit" | "cancel" | "all";
+            /**
+             * Days
+             * @default 90
+             */
+            days: number;
+            /** Etc Otc */
+            etc_otc?: string | null;
+            /**
+             * Only New Or Comp
+             * @default false
+             */
+            only_new_or_comp: boolean;
+            /**
+             * Category
+             * @default all
+             * @enum {string}
+             */
+            category: "all" | "efficacy" | "dosage" | "precaution" | "other";
+            /**
+             * Active Only
+             * @default true
+             */
+            active_only: boolean;
+            /** Apply Date */
+            apply_date?: string | null;
+            /** Pay Type */
+            pay_type?: string | null;
+            /**
+             * Horizon Months
+             * @default 36
+             */
+            horizon_months: number;
+            /**
+             * Barrier
+             * @default all
+             * @enum {string}
+             */
+            barrier: "all" | "patent" | "data_protection";
+            /**
+             * Unentered Only
+             * @default false
+             */
+            unentered_only: boolean;
+            /** Q */
+            q?: string | null;
+            /**
+             * Page
+             * @default 1
+             */
+            page: number;
+            /**
+             * Size
+             * @default 15
+             */
+            size: number;
+        };
+        /** WatchlistUpdatesResponse */
+        WatchlistUpdatesResponse: {
+            /**
+             * Tab
+             * @enum {string}
+             */
+            tab: "permits" | "changes" | "pricing" | "exclusivity";
+            counts: components["schemas"]["WatchlistUpdatesCounts"];
+            /** Permits */
+            permits?: components["schemas"]["UpdatesPermitItem"][];
+            /** Changes */
+            changes?: components["schemas"]["UpdatesChangeItem"][];
+            /** Pricing */
+            pricing?: components["schemas"]["UpdatesPricingItem"][];
+            /** Recent Apply Dates */
+            recent_apply_dates?: components["schemas"]["UpdatesApplyDateBucket"][];
+            /** Exclusivity */
+            exclusivity?: components["schemas"]["UpdatesExclusivityItem"][];
+            pagination: components["schemas"]["PaginationMeta"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
     };
     responses: never;
     parameters: never;
@@ -5942,6 +6201,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyDrugsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    filter_watchlist_updates_api_v1_watchlist_updates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistUpdatesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistUpdatesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    filter_watchlist_safety_api_v1_watchlist_safety_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchlistSafetyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchlistSafetyResponse"];
                 };
             };
             /** @description Validation Error */

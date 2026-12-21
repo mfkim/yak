@@ -134,12 +134,12 @@ def test_recalls_list_and_openapi_complete_surface(api_client: TestClient) -> No
     assert body["pagination"]["total"] > 0
     assert all(i["is_active"] is True for i in body["data"])
 
-    # 전체 OpenAPI 경로 수 검증: /healthz, /readyz + /api/v1/* 44개 = 46개
+    # 전체 OpenAPI 경로 수 검증: /healthz, /readyz + /api/v1/* 46개 = 48개
     spec = api_client.get("/openapi.json").json()
     paths = set(spec["paths"].keys())
     v1_paths = {p for p in paths if p.startswith("/api/v1/")}
-    assert len(v1_paths) == 44, (
-        f"Expected 44 v1 paths, got {len(v1_paths)}: {sorted(v1_paths)}"
+    assert len(v1_paths) == 46, (
+        f"Expected 46 v1 paths, got {len(v1_paths)}: {sorted(v1_paths)}"
     )
     assert paths - v1_paths == {"/healthz", "/readyz"}
     assert all(
@@ -152,3 +152,5 @@ def test_recalls_list_and_openapi_complete_surface(api_client: TestClient) -> No
     assert "/api/v1/drugs/{item_seq}/exclusivity" in v1_paths
     assert "/api/v1/updates/summary" in v1_paths
     assert "/api/v1/companies" in v1_paths
+    assert "/api/v1/watchlist/updates" in v1_paths
+    assert "/api/v1/watchlist/safety" in v1_paths

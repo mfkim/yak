@@ -9,11 +9,14 @@ import {
   Moon,
   Pill,
   ShieldAlert,
+  Star,
   Stethoscope,
   Sun,
 } from "lucide-react";
+import { WatchlistDrawer } from "@/features/common/WatchlistDrawer";
 import { SearchAutocompleteBox } from "@/features/search/SearchAutocompleteBox";
 import { cn } from "@/lib/cn";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 import { YakLogo } from "./YakLogo";
 
 const TOOL_LINKS = [
@@ -85,10 +88,24 @@ export function TopHeader() {
   const urlSmart = isSearchPage ? searchParams.get("mode") === "smart" : false;
 
   const [menuOpen, setMenuOpen] = useState(false);
+  const [watchlistOpen, setWatchlistOpen] = useState(false);
   const [isDark, setIsDark] = useState(() =>
     document.documentElement.classList.contains("dark"),
   );
   const menuRef = useRef<HTMLDivElement>(null);
+  const drugsCount = useWatchlistStore((s) => s.drugs.length);
+  const ingredientsCount = useWatchlistStore((s) => s.ingredients.length);
+  const companiesCount = useWatchlistStore((s) => s.companies.length);
+  const hasWatchlist = drugsCount + ingredientsCount + companiesCount > 0;
+
+  useEffect(() => {
+    function openDrawer() {
+      setWatchlistOpen(true);
+    }
+    window.addEventListener("yak:open-watchlist-drawer", openDrawer);
+    return () =>
+      window.removeEventListener("yak:open-watchlist-drawer", openDrawer);
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDark);
@@ -115,14 +132,15 @@ export function TopHeader() {
   const intelLinks = TOOL_LINKS.filter((i) => i.group === "intel");
 
   return (
-    <header
-      className={cn(
-        "sticky top-0 z-40 border-b transition-colors",
-        isHome
-          ? "border-transparent bg-white/85 backdrop-blur-xl dark:border-line"
-          : "border-line bg-white/95 backdrop-blur-xl",
-      )}
-    >
+    <>
+      <header
+        className={cn(
+          "sticky top-0 z-40 border-b transition-colors",
+          isHome
+            ? "border-transparent bg-white/85 backdrop-blur-xl dark:border-line"
+            : "border-line bg-white/95 backdrop-blur-xl",
+        )}
+      >
       <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2 sm:px-6 md:flex-nowrap md:py-0">
         <Link
           to="/"
@@ -170,6 +188,29 @@ export function TopHeader() {
               </NavLink>
             ))}
           </nav>
+
+          <button
+            type="button"
+            onClick={() => setWatchlistOpen(true)}
+            aria-label={
+              hasWatchlist
+                ? `내 관심 목록 열기 (품목 ${drugsCount} · 성분 ${ingredientsCount} · 제약사 ${companiesCount})`
+                : "내 관심 목록 열기"
+            }
+            title={
+              hasWatchlist
+                ? `내 관심 목록 (품목 ${drugsCount} · 성분 ${ingredientsCount} · 제약사 ${companiesCount})`
+                : "내 관심 목록"
+            }
+            className="flex h-9 w-9 items-center justify-center rounded-full text-slate-600 transition hover:bg-slate-100 hover:text-amber-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          >
+            <Star
+              className={cn(
+                "h-4 w-4",
+                hasWatchlist && "fill-amber-500 text-amber-500",
+              )}
+            />
+          </button>
 
           <button
             type="button"
@@ -257,6 +298,11 @@ export function TopHeader() {
           </div>
         </div>
       </div>
-    </header>
+      </header>
+      <WatchlistDrawer
+        open={watchlistOpen}
+        onClose={() => setWatchlistOpen(false)}
+      />
+    </>
   );
 }

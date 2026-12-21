@@ -146,12 +146,16 @@ export type DrugExclusivityPayload = Json200<"/api/v1/drugs/{item_seq}/exclusivi
 export type UpdatesSummaryPayload = Json200<"/api/v1/updates/summary", "get">["data"];
 export type UpdatesPermitsQuery = QueryOf<"/api/v1/updates/permits", "get">;
 export type UpdatesPermitsResponse = Json200<"/api/v1/updates/permits", "get">;
+export type UpdatesPermitItem = UpdatesPermitsResponse["data"][number];
 export type UpdatesChangesQuery = QueryOf<"/api/v1/updates/changes", "get">;
 export type UpdatesChangesResponse = Json200<"/api/v1/updates/changes", "get">;
+export type UpdatesChangeItem = UpdatesChangesResponse["data"][number];
 export type UpdatesPricingQuery = QueryOf<"/api/v1/updates/pricing", "get">;
 export type UpdatesPricingResponse = Json200<"/api/v1/updates/pricing", "get">;
+export type UpdatesPricingItem = UpdatesPricingResponse["data"][number];
 export type UpdatesExclusivityQuery = QueryOf<"/api/v1/updates/exclusivity", "get">;
 export type UpdatesExclusivityResponse = Json200<"/api/v1/updates/exclusivity", "get">;
+export type UpdatesExclusivityItem = UpdatesExclusivityResponse["data"][number];
 
 export type CompanyListQuery = QueryOf<"/api/v1/companies", "get">;
 export type CompanyListResponse = Json200<"/api/v1/companies", "get">;
@@ -168,3 +172,9 @@ export type CompanyDrugsResponse = Json200<
   "/api/v1/companies/{identifier}/drugs",
   "get"
 >;
+
+export type WatchlistUpdatesRequest = BodyOf<"/api/v1/watchlist/updates", "post">;
+export type WatchlistUpdatesResponse = Json200<"/api/v1/watchlist/updates", "post">;
+export type WatchlistScopePayload = WatchlistUpdatesRequest["scope"];
+export type WatchlistSafetyRequest = BodyOf<"/api/v1/watchlist/safety", "post">;
+export type WatchlistSafetyResponse = Json200<"/api/v1/watchlist/safety", "post">;
