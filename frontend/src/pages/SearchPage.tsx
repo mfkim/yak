@@ -17,6 +17,7 @@ import {
   SEARCH_FLAG_FILTERS,
   type SearchFlagKey,
 } from "@/features/search/searchOptions";
+import { usePageMeta } from "@/hooks/usePageMeta";
 import { cn } from "@/lib/cn";
 import { formatNumber } from "@/lib/format";
 
@@ -58,6 +59,14 @@ export function SearchPage() {
   const q = searchParams.get("q") ?? "";
   const mode: "standard" | "smart" =
     searchParams.get("mode") === "smart" ? "smart" : "standard";
+
+  usePageMeta({
+    title: q.trim() ? `'${q.trim()}' 의약품 검색 결과 | YAK` : "의약품 통합 검색 | YAK",
+    description: q.trim()
+      ? `'${q.trim()}'에 대한 국내 허가 의약품 검색 결과, 급여·약가·DUR·대체조제 정보.`
+      : "약품명·성분명·보험코드(EDI)·표준바코드(KD)로 국내 허가 의약품을 빠르게 검색합니다.",
+    canonicalPath: "/drugs",
+  });
   const statusTab = parseStatusTab(searchParams.get("status"));
   const sort = parseSort(searchParams.get("sort"));
   const etcOtc = searchParams.get("etc_otc") ?? "";

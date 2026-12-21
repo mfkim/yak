@@ -71,6 +71,10 @@ class ApiSettings:
     # CORS
     cors_origins: tuple[str, ...]
 
+    # SEO / Public URL & SPA Shell Template
+    public_base_url: str | None = None
+    spa_index_url: str = "http://nginx/index.html"
+
     @property
     def is_dev(self) -> bool:
         return self.app_env.lower() in {"development", "dev", "local", "test"}
@@ -121,4 +125,6 @@ def get_api_settings() -> ApiSettings:
             "CORS_ORIGINS",
             ("http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:5173"),
         ),
+        public_base_url=(os.getenv("PUBLIC_BASE_URL", "").strip().rstrip("/") or None),
+        spa_index_url=os.getenv("SPA_INDEX_URL", "http://nginx/index.html").strip(),
     )

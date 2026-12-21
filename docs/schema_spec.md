@@ -1,6 +1,6 @@
 # yak 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-21 19:59:47 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **생성 기준:** 2026-12-21 22:06:43 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
 > **구성:** `ops` (2) · `src` (32) · `core` (8) · `gold` (보조 4 + 마트 5 + 서빙 27 = 36) — **총 78개 오브젝트 (물리 테이블 42 + 마트 5 + 뷰 31)**
 > **표기 규칙:** `NOT NULL`은 컬럼 표의 `NULL` 열에 표기하고, 제약조건에는 **PK · FK · UNIQUE · 도메인 CHECK**만 구조화해 표시합니다. (`varchar(N)` = `character varying(N)`, `timestamptz` = `timestamp with time zone`)
 
@@ -60,7 +60,7 @@
 | `gold` | `mv_drug_dur_combo` | MATVIEW | 12 | 90,808 | 35 MB | [마트] 품목 기준 병용금기 성분 쌍 (양방향 전개·remark 우선) |
 | `gold` | `mv_drug_flags` | MATVIEW | 24 | 42,653 | 8648 kB | [마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단) |
 | `gold` | `mv_drug_master` | MATVIEW | 79 | 42,653 | 76 MB | [마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약) |
-| `gold` | `mv_dur_ingr_drugs` | MATVIEW | 2 | 17,141 | 2424 kB | [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용) |
+| `gold` | `mv_dur_ingr_drugs` | MATVIEW | 2 | 17,141 | 2304 kB | [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용) |
 | `gold` | `v_admin_dispositions` | VIEW | 14 | - | - | [서빙 뷰] 식약처 의약품 행정처분 전체 목록 및 연결 의약품 요약 |
 | `gold` | `v_disease_master` | VIEW | 13 | - | - | [보조 뷰] 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용) |
 | `gold` | `v_drug_admin_dispositions` | VIEW | 13 | - | - | [서빙 뷰] 품목별 연관 식약처 의약품 행정처분 이력 |
@@ -1615,7 +1615,7 @@
 | 78 | `has_dur_split` | `boolean` | NULL | - | - |
 | 79 | `rank_score` | `float8` | NULL | - | - |
 
-### `gold.mv_dur_ingr_drugs` (MATVIEW · 17,141건 · 2424 kB)
+### `gold.mv_dur_ingr_drugs` (MATVIEW · 17,141건 · 2304 kB)
 
 - **역할:** [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용)
 - **보조 인덱스 (2):** `idx_gold_mv_dur_ingr_drugs_item` (`item_seq, dur_ingr_code`) · `idx_gold_mv_dur_ingr_drugs_pk` [UNIQUE] (`dur_ingr_code, item_seq`)

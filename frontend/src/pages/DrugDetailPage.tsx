@@ -19,6 +19,8 @@ import { IngredientsFdaTab } from "@/features/drug-detail/IngredientsFdaTab";
 import { PermitTab } from "@/features/drug-detail/PermitTab";
 import { ReimbursementDiseaseTab } from "@/features/drug-detail/ReimbursementDiseaseTab";
 import { SpecialRecallTab } from "@/features/drug-detail/SpecialRecallTab";
+import { usePageMeta } from "@/hooks/usePageMeta";
+import { formatPrice } from "@/lib/format";
 import { useRecentStore } from "@/stores/useRecentStore";
 
 const VALID_DETAIL_TABS: ReadonlySet<DetailSectionKey> = new Set([
@@ -69,6 +71,34 @@ export function DrugDetailPage() {
           params: { path: { item_seq: itemSeq } },
         }),
       ).data,
+  });
+
+  const detailData = detailQuery.data;
+  const pageTitle = detailData
+    ? `${detailData.item_name} — 성분·약가·DUR·대체조제 | YAK`
+    : itemSeq
+      ? `품목코드 ${itemSeq} 의약품 정보 | YAK`
+      : "의약품 상세 정보 | YAK";
+  const pageDescription = detailData
+    ? [
+        detailData.entp_name,
+        detailData.etc_otc_name,
+        detailData.max_price && detailData.max_price > 0
+          ? `${detailData.pay_type_label} ${formatPrice(detailData.max_price)}`
+          : detailData.pay_type_label,
+        detailData.hira_ingr_summary ??
+          detailData.main_ingr_kor ??
+          detailData.main_ingr_eng,
+        detailData.edi_code ? `보험코드 ${detailData.edi_code}` : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : undefined;
+
+  usePageMeta({
+    title: pageTitle,
+    description: pageDescription,
+    canonicalPath: itemSeq ? `/drugs/${itemSeq}` : "/drugs",
   });
 
   useEffect(() => {

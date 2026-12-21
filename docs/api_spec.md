@@ -1,7 +1,7 @@
 # yak 백엔드 API 명세서 (Backend · Frontend 공용 계약서)
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 19:59:47 KST · FastAPI `app.openapi()` 교차 검증 완료
+> **최종 동기화:** 2026-12-21 22:06:43 KST · FastAPI `app.openapi()` 교차 검증 완료
 > **데이터 범위:** `gold` 스키마 31개 뷰(`yak_api` 읽기 전용 격리) 매핑 — **총 48개 엔드포인트 (시스템 2 + `/api/v1/*` 46개)**
 <!-- SYNC:META:END -->
 
