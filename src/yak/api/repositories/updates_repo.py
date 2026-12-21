@@ -75,7 +75,7 @@ def fetch_updates_summary(conn: Connection) -> dict[str, Any]:
                     GROUP BY item_seq
                 )
                 SELECT COUNT(*)
-                FROM gold.v_drug_detail d
+                FROM gold.v_drug_master d
                 LEFT JOIN pat p ON p.item_seq = d.item_seq
                 WHERE d.is_active_permit
                   AND LEAST(
@@ -475,7 +475,7 @@ def fetch_updates_exclusivity(
                    d.item_image,
                    d.route,
                    d.form_name
-            FROM gold.v_drug_detail d
+            FROM gold.v_drug_master d
             LEFT JOIN pat_agg p ON p.item_seq = d.item_seq
             LEFT JOIN peer_agg pa ON pa.ingr_code = d.ingr_code
             WHERE d.is_active_permit

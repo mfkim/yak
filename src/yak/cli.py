@@ -14,6 +14,7 @@ from yak.etl.sync import (
     run_monthly,
     run_weekly,
 )
+from yak.ops import pipeline_lock
 
 MFDS_TABLES: tuple[str, ...] = (
     "mfds_drug_prmsn_list",
@@ -129,31 +130,32 @@ def refresh_matviews(*, concurrent: bool = True) -> None:
     print(f"[gold 마트 갱신 시작 - {mode_label}]")
     total_start = time.perf_counter()
 
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-        for mv in GOLD_MATVIEWS:
-            step_start = time.perf_counter()
-            is_populated = conn.execute(
-                text(
-                    "SELECT ispopulated FROM pg_matviews "
-                    "WHERE schemaname = 'gold' AND matviewname = :mv"
-                ),
-                {"mv": mv},
-            ).scalar_one_or_none()
+    with pipeline_lock():
+        with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
+            for mv in GOLD_MATVIEWS:
+                step_start = time.perf_counter()
+                is_populated = conn.execute(
+                    text(
+                        "SELECT ispopulated FROM pg_matviews "
+                        "WHERE schemaname = 'gold' AND matviewname = :mv"
+                    ),
+                    {"mv": mv},
+                ).scalar_one_or_none()
 
-            use_concurrent = concurrent and bool(is_populated)
-            sql = (
-                f"REFRESH MATERIALIZED VIEW CONCURRENTLY gold.{mv}"
-                if use_concurrent
-                else f"REFRESH MATERIALIZED VIEW gold.{mv}"
-            )
-            conn.execute(text(sql))
-            conn.execute(text(f"ANALYZE gold.{mv}"))
-            elapsed = time.perf_counter() - step_start
-            tag = "CONCURRENTLY" if use_concurrent else "FULL"
-            print(f"  - gold.{mv:<22s} [{tag:<12s}] 완료 ({elapsed:.2f}s)")
+                use_concurrent = concurrent and bool(is_populated)
+                sql = (
+                    f"REFRESH MATERIALIZED VIEW CONCURRENTLY gold.{mv}"
+                    if use_concurrent
+                    else f"REFRESH MATERIALIZED VIEW gold.{mv}"
+                )
+                conn.execute(text(sql))
+                conn.execute(text(f"ANALYZE gold.{mv}"))
+                elapsed = time.perf_counter() - step_start
+                tag = "CONCURRENTLY" if use_concurrent else "FULL"
+                print(f"  - gold.{mv:<22s} [{tag:<12s}] 완료 ({elapsed:.2f}s)")
 
-    print(f"[gold 마트 갱신 완료] 총 소요: {time.perf_counter() - total_start:.2f}s")
-    _bump_api_cache_version()
+        print(f"[gold 마트 갱신 완료] 총 소요: {time.perf_counter() - total_start:.2f}s")
+        _bump_api_cache_version()
 
 
 def _parse_csv_set(raw: str | None) -> set[str]:
@@ -257,7 +259,7 @@ def build_parser() -> argparse.ArgumentParser:
     sync_sub = p_sync.add_subparsers(dest="sync_cmd", required=True)
 
     p_dom = sync_sub.add_parser(
-        "full-domestic", help="국내 원천 26종 + core + gold 일괄 적재"
+        "full-domestic", help="국내 원천 30종 + core + gold 일괄 적재"
     )
     p_dom.add_argument("--run-date", default=None, help="기준 배치일 YYYYMMDD")
     p_dom.add_argument("--skip", default=None, help="건너뛸 소스명 (쉼표 구분)")
@@ -269,20 +271,20 @@ def build_parser() -> argparse.ArgumentParser:
     p_dom.set_defaults(func=_cmd_sync)
 
     p_daily = sync_sub.add_parser(
-        "daily", help="일간 증분 (변경/신규 허가 + 단건 주성분 + 회수 + 마트)"
+        "daily", help="일간 증분 (변경/신규 허가 + 단건 주성분 + 회수·공급부족·서한 + 마트)"
     )
     p_daily.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_daily.add_argument("--lookback", type=int, default=2, help="변경일 Lookback 일수")
     p_daily.set_defaults(func=_cmd_sync)
 
     p_weekly = sync_sub.add_parser(
-        "weekly", help="주간 정합성 대조 (허가목록 + 부가 4종 + DUR 8종 + 회수)"
+        "weekly", help="주간 정합성 대조 (허가목록 + 부가 4종 + DUR 9종 + 회수·공급부족·행정처분·특허)"
     )
     p_weekly.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_weekly.set_defaults(func=_cmd_sync)
 
     p_monthly = sync_sub.add_parser(
-        "monthly", help="월간 심평원 5종(약가·성분·ATC·상병·표준코드) 무인 갱신"
+        "monthly", help="월간 심평원 6종(약가·성분·ATC·상병·표준코드·공급중단 보고대상) 무인 갱신"
     )
     p_monthly.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_monthly.add_argument(
@@ -291,7 +293,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_monthly.set_defaults(func=_cmd_sync)
 
     p_core = sync_sub.add_parser(
-        "core", help="core 파생 6종 전체 재구축 + gold 마트 갱신"
+        "core", help="core 파생 5단계 전체 재구축 + gold 마트 갱신"
     )
     p_core.add_argument("--run-date", default=None, help="기준일 YYYYMMDD")
     p_core.add_argument("--no-refresh", action="store_true")

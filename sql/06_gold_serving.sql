@@ -497,6 +497,8 @@ SELECT m.item_seq,
        m.item_eng_name,
        m.entp_name,
        m.entp_eng_name,
+       m.entp_no,
+       m.biz_reg_no,
        CASE COALESCE(
                 NULLIF(BTRIM(pl.etc_otc_name), ''),
                 NULLIF(BTRIM(ident.etc_otc_name), ''),
@@ -533,6 +535,8 @@ SELECT m.item_seq,
        m.permit_date,
        m.cancel_date,
        m.change_date,
+       m.data_protect_start_date,
+       m.data_protect_end_date,
        COALESCE(m.is_rare_drug, FALSE)                             AS is_rare_drug,
        m.appearance,
        m.package_unit,
@@ -679,6 +683,21 @@ CREATE INDEX idx_gold_mv_drug_master_atc_lvl4
     ON gold.mv_drug_master (atc_lvl4, is_active_permit) WHERE atc_lvl4 IS NOT NULL;
 CREATE INDEX idx_gold_mv_drug_master_active
     ON gold.mv_drug_master (permit_date DESC NULLS LAST, item_seq) WHERE is_active_permit;
+CREATE INDEX idx_gold_mv_drug_master_cancel_date
+    ON gold.mv_drug_master (cancel_date DESC NULLS LAST, item_seq)
+    WHERE NOT is_active_permit AND cancel_date IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_change_date
+    ON gold.mv_drug_master (change_date DESC NULLS LAST, item_seq)
+    WHERE change_date IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_price_apply
+    ON gold.mv_drug_master (price_apply_date DESC NULLS LAST, item_seq)
+    WHERE is_active_permit AND price_apply_date IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_entp_btrim
+    ON gold.mv_drug_master (BTRIM(entp_name))
+    WHERE NULLIF(BTRIM(entp_name), '') IS NOT NULL;
+CREATE INDEX idx_gold_mv_drug_master_data_protect
+    ON gold.mv_drug_master (data_protect_end_date)
+    WHERE is_active_permit AND data_protect_end_date IS NOT NULL;
 CREATE INDEX idx_gold_mv_drug_master_rank
     ON gold.mv_drug_master (rank_score DESC, item_seq) WHERE is_active_permit;
 CREATE INDEX idx_gold_mv_drug_master_kfdc_class
@@ -1132,12 +1151,16 @@ SELECT m.item_seq,
        m.item_eng_name,
        m.entp_name,
        m.entp_eng_name,
+       m.entp_no,
+       m.biz_reg_no,
        m.etc_otc_name,
        m.cancel_status,
        m.is_active_permit,
        m.permit_date,
        m.cancel_date,
        m.change_date,
+       m.data_protect_start_date,
+       m.data_protect_end_date,
        m.is_rare_drug,
        m.appearance,
        m.package_unit,
@@ -1235,8 +1258,8 @@ SELECT vm.item_seq,
        vm.item_eng_name,
        vm.entp_name,
        vm.entp_eng_name,
-       d.entp_no,
-       d.biz_reg_no,
+       vm.entp_no,
+       vm.biz_reg_no,
        pl.permit_no,
        vm.etc_otc_name,
        vm.cancel_status,
@@ -1253,8 +1276,8 @@ SELECT vm.item_seq,
        d.change_history,
        d.reexam_target,
        d.reexam_period,
-       d.data_protect_start_date,
-       d.data_protect_end_date,
+       vm.data_protect_start_date,
+       vm.data_protect_end_date,
        d.ee_doc_url,
        d.ud_doc_url,
        d.nb_doc_url,
@@ -2175,6 +2198,44 @@ LEFT JOIN link_agg la ON la.adm_disps_seq = a.adm_disps_seq
 WHERE NOT a.is_deleted;
 
 COMMENT ON VIEW gold.v_admin_dispositions IS '[서빙 뷰] 식약처 의약품 행정처분 전체 목록 및 연결 의약품 요약';
+
+-- -----------------------------------------------------------------------------
+-- [CATALOG COMMENTS] gold 보조 뷰 · 마트 · 서빙 뷰 카탈로그 설명 일괄 등록
+-- -----------------------------------------------------------------------------
+COMMENT ON VIEW gold.v_hira_std_latest_codes IS '[보조 뷰] 심평원 약가마스터 의약품표준코드(kd_barcode) 활성 스냅샷';
+COMMENT ON VIEW gold.v_hira_dgamt_latest IS '[보조 뷰] 심평원 보험코드(edi_code)별 최신 약가·급여 스냅샷';
+COMMENT ON VIEW gold.v_dur_rules_all IS '[보조 뷰] 식약처 품목 DUR 7종 원천 테이블 통합 뷰';
+COMMENT ON VIEW gold.v_dur_combo_bidirectional IS '[보조 뷰] DUR 성분 병용금기(정상) 양방향 전개 + 정방향 우선 중복 제거';
+
+COMMENT ON MATERIALIZED VIEW gold.mv_drug_master IS '[마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약)';
+COMMENT ON MATERIALIZED VIEW gold.mv_drug_dur_combo IS '[마트] 품목 기준 병용금기 성분 쌍 (양방향 전개·remark 우선)';
+COMMENT ON MATERIALIZED VIEW gold.mv_dur_ingr_drugs IS '[마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용)';
+COMMENT ON MATERIALIZED VIEW gold.mv_drug_flags IS '[마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단)';
+COMMENT ON MATERIALIZED VIEW gold.mv_drug_code_packages IS '[마트] 포장 단위 표준바코드(KD)·보험코드(EDI)·약가 결합 마트';
+
+COMMENT ON VIEW gold.v_drug_master IS '[서빙 뷰] 검색·목록·집계·역조회 통합 마스터 (mv_drug_master + mv_drug_flags)';
+COMMENT ON VIEW gold.v_drug_detail IS '[서빙 뷰] 품목 단건 상세 히어로·허가·변경이력·대조약·생동성 통합 뷰';
+COMMENT ON VIEW gold.v_drug_easy_guide IS '[서빙 뷰] 환자용 쉬운 복약안내 e약은요 전용 뷰';
+COMMENT ON VIEW gold.v_drug_ident IS '[서빙 뷰] 식약처 의약품 낱알식별 상세 정보 뷰';
+COMMENT ON VIEW gold.v_drug_main_ingrs IS '[서빙 뷰] 식약처 공식 주성분 1:N 상세 목록 뷰';
+COMMENT ON VIEW gold.v_drug_code_packages IS '[서빙 뷰] 포장별 표준바코드(KD)·보험코드(EDI)·급여·약가 뷰';
+COMMENT ON VIEW gold.v_drug_price_history IS '[서빙 뷰] 보험코드별 약가·급여 SCD Type 2 이력 및 구코드 전환 뷰 (인덱스 푸시다운)';
+COMMENT ON VIEW gold.v_drug_dur_details IS '[서빙 뷰] 품목 DUR 7대 규칙 + 성분 정량 기준 결합 뷰';
+COMMENT ON VIEW gold.v_drug_dur_combo IS '[서빙 뷰] 품목 병용금기 성분 조합 및 조건부 비고(remark) 뷰';
+COMMENT ON VIEW gold.v_drug_dur_combo_drugs IS '[서빙 뷰] 병용금기 상대 성분의 실제 국내 유통 의약품 역매핑 뷰';
+COMMENT ON VIEW gold.v_drug_alternatives IS '[서빙 뷰] 동일성분·동일약효 대체가능 의약품 및 안심 대체조제·주의 첨가제 결합 뷰';
+COMMENT ON VIEW gold.v_drug_recalls IS '[서빙 뷰] 품목별 위해의약품 회수·판매중지 이력 뷰';
+COMMENT ON VIEW gold.v_drug_sections IS '[서빙 뷰] 식약처 허가 원문(EE/UD/NB/PN) 구조화 문단 뷰';
+COMMENT ON VIEW gold.v_drug_organ_dosing IS '[서빙 뷰] 신장애·간장애 투여 주의 발췌 문단 뷰';
+COMMENT ON VIEW gold.v_drug_ingredients IS '[서빙 뷰] 파싱 주성분·첨가제 및 원료코드(Mxxxxxx) 목록 뷰';
+COMMENT ON VIEW gold.v_drug_materials IS '[서빙 뷰] 식약처 원료약품 및 분량 정형 파생 뷰';
+COMMENT ON VIEW gold.v_drug_diseases IS '[서빙 뷰] 품목 연관 KCD-8 상병코드 매핑 뷰';
+COMMENT ON VIEW gold.v_drug_monographs IS '[서빙 뷰] 해외 FDA OpenFDA 19섹션 모노그래프 + 국문 요약 결합 뷰';
+COMMENT ON VIEW gold.v_drug_bundles IS '[서빙 뷰] 묶음의약품(위수탁·동일 제조소 대표 및 쌍둥이약 클러스터) 뷰';
+COMMENT ON VIEW gold.v_drug_patents IS '[서빙 뷰] 식약처 등재특허·국내 특허현황 및 존속만료일 통합 뷰';
+COMMENT ON VIEW gold.v_drug_revaluations IS '[서빙 뷰] 식약처 의약품 재평가(문헌·생동·임상) 결과 이력 뷰';
+COMMENT ON VIEW gold.v_safety_letters IS '[서빙 뷰] 식약처 의약품 안전성 서한·속보 전체 목록 뷰';
+COMMENT ON VIEW gold.v_drug_safety_letters IS '[서빙 뷰] 품목 연관 식약처 의약품 안전성 서한·속보 뷰';
 
 -- yak_api 읽기 전용 계정이 이미 존재하는 경우 서빙 뷰 재생성 즉시 권한 자동 복원
 DO $do$

@@ -1,6 +1,8 @@
 # yak Frontend — React 19 의약품 조제 · 시장 인텔리전스 SPA
 
-> **최종 동기화:** 2026-12-20 21:48:39 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
+<!-- SYNC:META:START -->
+> **최종 동기화:** 2026-12-21 12:06:48 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
+<!-- SYNC:META:END -->
 
 백엔드 FastAPI OpenAPI 스키마(`src/api/schema.d.ts`)와 1:1 정적 타입으로 결합된 YAK 웹 클라이언트입니다.
 

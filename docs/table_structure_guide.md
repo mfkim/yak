@@ -1,7 +1,9 @@
 # yak 데이터베이스 테이블 구조 가이드
 
-> **최종 동기화:** 2026-12-20 21:48:39 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
+<!-- SYNC:META:START -->
+> **최종 동기화:** 2026-12-21 12:06:48 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 검증 완료
 > **구성 요약:** **4개 스키마(`ops` 2 · `src` 32 · `core` 8 · `gold` 36) — 총 78개 오브젝트(물리 테이블 42 + Materialized View 5 + 일반 뷰 31)**
+<!-- SYNC:META:END -->
 
 ## 1. 4계층 아키텍처 및 핵심 설계 원칙
 
@@ -18,8 +20,10 @@
 - **팬아웃 방지 및 주의 첨가제 사전 집계:** 1:N 하위 건수·리스크 플래그와 식약처 주요 주의 첨가제 8종 코드 배열(`caution_additive_codes`)은 `gold.mv_drug_flags`에 사전 집계하고, 상세 1:1 결합은 `LATERAL ... LIMIT 1` 또는 `DISTINCT ON`으로 보장합니다.
 - **안심 대체조제 · 묶음 리스크 직결:** `gold.v_drug_alternatives` 및 `gold.v_drug_bundles`는 `gold.mv_drug_flags`와 결합되어 활성 회수·최근 1년 공급부족·대체조제 구분·첨가제 등재 건수 및 주의 첨가제 배열을 조인 팬아웃 없이 즉시 필터링합니다.
 - **약가 이력 푸시다운:** `gold.v_drug_price_history`는 `NOT MATERIALIZED` CTE + `CROSS JOIN LATERAL` 구조로 `WHERE item_seq = :seq` 조건을 인덱스로 즉시 푸시다운합니다.
-- **마트 2단계 무중단 갱신 순서:** Step 1(`mv_drug_master`, `mv_drug_dur_combo`, `mv_drug_code_packages`) 완료 후 Step 2(`mv_dur_ingr_drugs`, `mv_drug_flags`) 실행.
+- **Phase 2 집계·변동 쿼리 마트 승격:** 제약사·CMO 집계(`/companies/*`) 및 독점권·변동 현황(`/updates/*`)이 1GB 원문 테이블 조인 뷰(`v_drug_detail`)를 풀스캔하지 않도록 `entp_no`, `biz_reg_no`, `data_protect_start_date`, `data_protect_end_date`를 `gold.mv_drug_master`에 승격하고 `cancel_date`, `change_date`, `price_apply_date`, `BTRIM(entp_name)`, `data_protect_end_date` B-tree 인덱스를 구성합니다.
+- **마트 2단계 무중단 갱신 순서:** PostgreSQL Advisory Lock(`pg_try_advisory_lock`) 하에 Step 1(`mv_drug_master`, `mv_drug_dur_combo`, `mv_drug_code_packages`) 완료 후 Step 2(`mv_dur_ingr_drugs`, `mv_drug_flags`) 실행.
 
+<!-- SYNC:GOLD_DEPS:START -->
 ## 2. `gold` 계층 실DB 의존성 매트릭스 (`pg_depend` 자동 추출 · 36개 오브젝트)
 
 | 대상 오브젝트 (`gold.*`) | 유형 | 직접 참조 원천 (`pg_depend`) |
@@ -60,3 +64,4 @@
 | `gold.v_hira_dgamt_latest` | VIEW | `src.hira_dgamt` |
 | `gold.v_hira_std_latest_codes` | VIEW | `src.hira_std_code_master` |
 | `gold.v_safety_letters` | VIEW | `src.mfds_safety_letters` |
+<!-- SYNC:GOLD_DEPS:END -->

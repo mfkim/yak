@@ -1,6 +1,6 @@
 # yak 전체 데이터베이스 테이블 명세서
 
-> **생성 기준:** 2026-12-20 21:48:39 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
+> **생성 기준:** 2026-12-21 12:06:48 KST · PostgreSQL 18 실DB 카탈로그(`pg_catalog` · `pg_depend`) 자동 추출
 > **구성:** `ops` (2) · `src` (32) · `core` (8) · `gold` (보조 4 + 마트 5 + 서빙 27 = 36) — **총 78개 오브젝트 (물리 테이블 42 + 마트 5 + 뷰 31)**
 > **원천 원칙:** 수동 CSV·웹 크롤링·제3자 독점 라이선스 배제 — **정식 공공 REST API 무인 파이프라인**
 
@@ -10,93 +10,93 @@
 
 | 스키마 | 오브젝트명 | 유형 | 컬럼 수 | 적재 건수 | 용량 | 역할 요약 |
 | --- | --- | --- | ---: | ---: | ---: | --- |
-| `ops` | `etl_run_logs` | Table | 18 | 195 | 192 kB | ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그 |
-| `ops` | `etl_watermarks` | Table | 7 | 36 | 72 kB | 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블 |
-| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1568 kB | 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지 |
-| `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 31 MB | 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천 |
-| `src` | `hira_atc_master` | Table | 16 | 21,967 | 8160 kB | 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958) |
-| `src` | `hira_dgamt` | Table | 24 | 94,433 | 31 MB | 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력) |
-| `src` | `hira_disease_master` | Table | 19 | 44,846 | 45 MB | 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합) |
+| `ops` | `etl_run_logs` | Table | 18 | 195 | 144 kB | ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그 |
+| `ops` | `etl_watermarks` | Table | 7 | 35 | 40 kB | 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블 |
+| `src` | `ext_ingr_global_map` | Table | 16 | 3,872 | 1328 kB | 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지 |
+| `src` | `ext_ingr_monographs` | Table | 42 | 1,249 | 33 MB | 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천 |
+| `src` | `hira_atc_master` | Table | 16 | 21,967 | 7776 kB | 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958) |
+| `src` | `hira_dgamt` | Table | 24 | 94,433 | 30 MB | 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력) |
+| `src` | `hira_disease_master` | Table | 19 | 44,846 | 34 MB | 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합) |
 | `src` | `hira_ingr_master` | Table | 17 | 60,901 | 19 MB | 심평원 의약품 성분·약효 마스터 (15021027/getMajorCmpnNmCdList) |
-| `src` | `hira_std_code_master` | Table | 30 | 312,086 | 142 MB | 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지) |
-| `src` | `hira_supply_report_targets` | Table | 13 | 3,194 | 1368 kB | 심평원 생산·수입·공급중단 보고대상 의약품 지정 목록(공고연도·대표코드·품목기준코드) |
-| `src` | `mfds_admin_dispositions` | Table | 16 | 514 | 456 kB | 식약처 의약품 등 행정처분 정보(위반법령·처분내용·처분확정일·공개종료일) |
-| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4240 kB | 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01) |
+| `src` | `hira_std_code_master` | Table | 30 | 312,086 | 128 MB | 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지) |
+| `src` | `hira_supply_report_targets` | Table | 13 | 3,194 | 1240 kB | 심평원 생산·수입·공급중단 보고대상 의약품 지정 목록(공고연도·대표코드·품목기준코드) |
+| `src` | `mfds_admin_dispositions` | Table | 16 | 514 | 648 kB | 식약처 의약품 등 행정처분 정보(위반법령·처분내용·처분확정일·공개종료일) |
+| `src` | `mfds_drug_bioeq` | Table | 13 | 12,053 | 4192 kB | 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01) |
 | `src` | `mfds_drug_bundles` | Table | 24 | 16,280 | 11 MB | 식약처 묶음의약품(위수탁·공동생동 동일 제조소 대표품목 ↔ 위탁품목 매핑) |
-| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1200 kB | 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04) |
-| `src` | `mfds_drug_domestic_patents` | Table | 15 | 6,045 | 3584 kB | 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자) |
+| `src` | `mfds_drug_comp` | Table | 13 | 3,345 | 1176 kB | 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04) |
+| `src` | `mfds_drug_domestic_patents` | Table | 15 | 6,045 | 2944 kB | 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자) |
 | `src` | `mfds_drug_guides` | Table | 19 | 4,740 | 12 MB | 식약처 의약품개요정보 e약은요 (15075057/getDrbEasyDrugList) |
 | `src` | `mfds_drug_idents` | Table | 38 | 25,538 | 15 MB | 식약처 의약품 낱알식별 정보 (15057639/getMdcinGrnIdntfcInfoList03) |
-| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,278 | 60 MB | 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08) |
-| `src` | `mfds_drug_patents` | Table | 18 | 188,972 | 88 MB | 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일) |
+| `src` | `mfds_drug_main_ingrs` | Table | 19 | 125,278 | 58 MB | 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08) |
+| `src` | `mfds_drug_patents` | Table | 18 | 188,972 | 83 MB | 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일) |
 | `src` | `mfds_drug_prmsn_list` | Table | 26 | 42,704 | 22 MB | 식약처 의약품 제품 허가 목록 (15095677/getDrugPrdtPrmsnInq08) |
-| `src` | `mfds_drug_recalls` | Table | 21 | 970 | 744 kB | 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05) |
-| `src` | `mfds_drug_revaluations` | Table | 17 | 55,852 | 22 MB | 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일) |
-| `src` | `mfds_drugs` | Table | 49 | 42,704 | 1005 MB | 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08) |
-| `src` | `mfds_dur_age` | Table | 27 | 2,899 | 2680 kB | 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03) |
-| `src` | `mfds_dur_dosage` | Table | 27 | 6,436 | 4648 kB | 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03) |
-| `src` | `mfds_dur_duration` | Table | 27 | 461 | 424 kB | 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03) |
-| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,099 | 5944 kB | 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03) |
-| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1640 kB | 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03) |
-| `src` | `mfds_dur_ingr_combo` | Table | 25 | 2,188 | 1832 kB | 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02) |
-| `src` | `mfds_dur_ingr_rules` | Table | 27 | 3,149 | 2840 kB | 식약처 DUR 성분정보 6종(임부등급·1일최대용량·최대투여기간·연령기준·노인·효능군중복) 정형 규칙 |
-| `src` | `mfds_dur_pregnancy` | Table | 27 | 22,242 | 24 MB | 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03) |
+| `src` | `mfds_drug_recalls` | Table | 21 | 970 | 720 kB | 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05) |
+| `src` | `mfds_drug_revaluations` | Table | 17 | 55,852 | 21 MB | 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일) |
+| `src` | `mfds_drugs` | Table | 49 | 42,704 | 572 MB | 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08) |
+| `src` | `mfds_dur_age` | Table | 27 | 2,899 | 2264 kB | 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03) |
+| `src` | `mfds_dur_dosage` | Table | 27 | 6,436 | 4400 kB | 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03) |
+| `src` | `mfds_dur_duration` | Table | 27 | 461 | 616 kB | 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03) |
+| `src` | `mfds_dur_efficacy_dup` | Table | 34 | 7,099 | 5968 kB | 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03) |
+| `src` | `mfds_dur_elderly` | Table | 27 | 2,299 | 1568 kB | 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03) |
+| `src` | `mfds_dur_ingr_combo` | Table | 25 | 2,188 | 1768 kB | 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02) |
+| `src` | `mfds_dur_ingr_rules` | Table | 27 | 3,149 | 2800 kB | 식약처 DUR 성분정보 6종(임부등급·1일최대용량·최대투여기간·연령기준·노인·효능군중복) 정형 규칙 |
+| `src` | `mfds_dur_pregnancy` | Table | 27 | 22,242 | 18 MB | 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03) |
 | `src` | `mfds_dur_split` | Table | 22 | 2,194 | 1360 kB | 식약처 DUR 서방정분할주의 (15059486/getSeobangjeongPartitnAtentInfoList03) |
-| `src` | `mfds_safety_letters` | Table | 17 | 322 | 448 kB | 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL |
-| `src` | `mfds_supply_shortages` | Table | 13 | 722 | 424 kB | 식약처 의약품 공급부족 보고 정보(품목기준코드·보고일자·표준코드 목록) |
-| `core` | `drug_admin_disposition_links` | Table | 6 | 101 | 72 kB | 국내 허가 의약품(item_seq) ↔ 식약처 행정처분(adm_disps_seq) 다중 품목코드 분해 브리지 |
-| `core` | `drug_disease_links` | Table | 8 | 167,645 | 51 MB | 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블 |
-| `core` | `drug_ingredients` | Table | 8 | 391,397 | 142 MB | 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블 |
-| `core` | `drug_materials` | Table | 11 | 94,007 | 24 MB | 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블 |
-| `core` | `drug_monograph_links` | Table | 7 | 46,908 | 13 MB | 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지 |
-| `core` | `drug_safety_letter_links` | Table | 7 | 20,682 | 4392 kB | 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지 |
-| `core` | `drug_sections` | Table | 15 | 484,744 | 1278 MB | 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블 |
+| `src` | `mfds_safety_letters` | Table | 17 | 322 | 576 kB | 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL |
+| `src` | `mfds_supply_shortages` | Table | 13 | 722 | 432 kB | 식약처 의약품 공급부족 보고 정보(품목기준코드·보고일자·표준코드 목록) |
+| `core` | `drug_admin_disposition_links` | Table | 6 | 101 | 48 kB | 국내 허가 의약품(item_seq) ↔ 식약처 행정처분(adm_disps_seq) 다중 품목코드 분해 브리지 |
+| `core` | `drug_disease_links` | Table | 8 | 167,645 | 36 MB | 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블 |
+| `core` | `drug_ingredients` | Table | 8 | 391,397 | 123 MB | 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블 |
+| `core` | `drug_materials` | Table | 11 | 94,007 | 23 MB | 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블 |
+| `core` | `drug_monograph_links` | Table | 7 | 46,908 | 11 MB | 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지 |
+| `core` | `drug_safety_letter_links` | Table | 7 | 20,682 | 4040 kB | 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지 |
+| `core` | `drug_sections` | Table | 15 | 484,744 | 971 MB | 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블 |
 | `core` | `ingr_monograph_summaries` | Table | 6 | 0 | 16 kB | OpenFDA 성분 모노그래프 국문 구조화 요약 저장 테이블 (src 원천 계층과 분리) |
-| `gold` | `mv_drug_code_packages` | MATVIEW | 20 | 312,086 | 81 MB | gold.mv_drug_code_packages |
-| `gold` | `mv_drug_dur_combo` | MATVIEW | 12 | 90,808 | 39 MB | gold.mv_drug_dur_combo |
-| `gold` | `mv_drug_flags` | MATVIEW | 24 | 42,653 | 9440 kB | gold.mv_drug_flags |
-| `gold` | `mv_drug_master` | MATVIEW | 75 | 42,653 | 74 MB | gold.mv_drug_master |
-| `gold` | `mv_dur_ingr_drugs` | MATVIEW | 2 | 17,141 | 2472 kB | gold.mv_dur_ingr_drugs |
+| `gold` | `mv_drug_code_packages` | MATVIEW | 20 | 312,086 | 81 MB | [마트] 포장 단위 표준바코드(KD)·보험코드(EDI)·약가 결합 마트 |
+| `gold` | `mv_drug_dur_combo` | MATVIEW | 12 | 90,808 | 35 MB | [마트] 품목 기준 병용금기 성분 쌍 (양방향 전개·remark 우선) |
+| `gold` | `mv_drug_flags` | MATVIEW | 24 | 42,653 | 8472 kB | [마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단) |
+| `gold` | `mv_drug_master` | MATVIEW | 79 | 42,653 | 74 MB | [마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약) |
+| `gold` | `mv_dur_ingr_drugs` | MATVIEW | 2 | 17,141 | 2304 kB | [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용) |
 | `gold` | `v_admin_dispositions` | VIEW | 14 | - | - | [서빙 뷰] 식약처 의약품 행정처분 전체 목록 및 연결 의약품 요약 |
 | `gold` | `v_disease_master` | VIEW | 13 | - | - | [보조 뷰] 심평원 KCD 상병마스터 활성 사전 뷰 (하위 세부코드 계층 조회용) |
 | `gold` | `v_drug_admin_dispositions` | VIEW | 13 | - | - | [서빙 뷰] 품목별 연관 식약처 의약품 행정처분 이력 |
-| `gold` | `v_drug_alternatives` | VIEW | 26 | - | - | gold.v_drug_alternatives |
-| `gold` | `v_drug_bundles` | VIEW | 20 | - | - | gold.v_drug_bundles |
-| `gold` | `v_drug_code_packages` | VIEW | 20 | - | - | gold.v_drug_code_packages |
-| `gold` | `v_drug_detail` | VIEW | 102 | - | - | gold.v_drug_detail |
-| `gold` | `v_drug_diseases` | VIEW | 11 | - | - | gold.v_drug_diseases |
-| `gold` | `v_drug_dur_combo` | VIEW | 12 | - | - | gold.v_drug_dur_combo |
-| `gold` | `v_drug_dur_combo_drugs` | VIEW | 21 | - | - | gold.v_drug_dur_combo_drugs |
-| `gold` | `v_drug_dur_details` | VIEW | 22 | - | - | gold.v_drug_dur_details |
-| `gold` | `v_drug_easy_guide` | VIEW | 13 | - | - | gold.v_drug_easy_guide |
-| `gold` | `v_drug_ident` | VIEW | 26 | - | - | gold.v_drug_ident |
-| `gold` | `v_drug_ingredients` | VIEW | 5 | - | - | gold.v_drug_ingredients |
-| `gold` | `v_drug_main_ingrs` | VIEW | 10 | - | - | gold.v_drug_main_ingrs |
-| `gold` | `v_drug_master` | VIEW | 98 | - | - | gold.v_drug_master |
-| `gold` | `v_drug_materials` | VIEW | 8 | - | - | gold.v_drug_materials |
-| `gold` | `v_drug_monographs` | VIEW | 41 | - | - | gold.v_drug_monographs |
-| `gold` | `v_drug_organ_dosing` | VIEW | 9 | - | - | gold.v_drug_organ_dosing |
-| `gold` | `v_drug_patents` | VIEW | 12 | - | - | gold.v_drug_patents |
-| `gold` | `v_drug_price_history` | VIEW | 16 | - | - | gold.v_drug_price_history |
-| `gold` | `v_drug_recalls` | VIEW | 13 | - | - | gold.v_drug_recalls |
-| `gold` | `v_drug_revaluations` | VIEW | 9 | - | - | gold.v_drug_revaluations |
-| `gold` | `v_drug_safety_letters` | VIEW | 13 | - | - | gold.v_drug_safety_letters |
-| `gold` | `v_drug_sections` | VIEW | 10 | - | - | gold.v_drug_sections |
+| `gold` | `v_drug_alternatives` | VIEW | 26 | - | - | [서빙 뷰] 동일성분·동일약효 대체가능 의약품 및 안심 대체조제·주의 첨가제 결합 뷰 |
+| `gold` | `v_drug_bundles` | VIEW | 20 | - | - | [서빙 뷰] 묶음의약품(위수탁·동일 제조소 대표 및 쌍둥이약 클러스터) 뷰 |
+| `gold` | `v_drug_code_packages` | VIEW | 20 | - | - | [서빙 뷰] 포장별 표준바코드(KD)·보험코드(EDI)·급여·약가 뷰 |
+| `gold` | `v_drug_detail` | VIEW | 102 | - | - | [서빙 뷰] 품목 단건 상세 히어로·허가·변경이력·대조약·생동성 통합 뷰 |
+| `gold` | `v_drug_diseases` | VIEW | 11 | - | - | [서빙 뷰] 품목 연관 KCD-8 상병코드 매핑 뷰 |
+| `gold` | `v_drug_dur_combo` | VIEW | 12 | - | - | [서빙 뷰] 품목 병용금기 성분 조합 및 조건부 비고(remark) 뷰 |
+| `gold` | `v_drug_dur_combo_drugs` | VIEW | 21 | - | - | [서빙 뷰] 병용금기 상대 성분의 실제 국내 유통 의약품 역매핑 뷰 |
+| `gold` | `v_drug_dur_details` | VIEW | 22 | - | - | [서빙 뷰] 품목 DUR 7대 규칙 + 성분 정량 기준 결합 뷰 |
+| `gold` | `v_drug_easy_guide` | VIEW | 13 | - | - | [서빙 뷰] 환자용 쉬운 복약안내 e약은요 전용 뷰 |
+| `gold` | `v_drug_ident` | VIEW | 26 | - | - | [서빙 뷰] 식약처 의약품 낱알식별 상세 정보 뷰 |
+| `gold` | `v_drug_ingredients` | VIEW | 5 | - | - | [서빙 뷰] 파싱 주성분·첨가제 및 원료코드(Mxxxxxx) 목록 뷰 |
+| `gold` | `v_drug_main_ingrs` | VIEW | 10 | - | - | [서빙 뷰] 식약처 공식 주성분 1:N 상세 목록 뷰 |
+| `gold` | `v_drug_master` | VIEW | 102 | - | - | [서빙 뷰] 검색·목록·집계·역조회 통합 마스터 (mv_drug_master + mv_drug_flags) |
+| `gold` | `v_drug_materials` | VIEW | 8 | - | - | [서빙 뷰] 식약처 원료약품 및 분량 정형 파생 뷰 |
+| `gold` | `v_drug_monographs` | VIEW | 41 | - | - | [서빙 뷰] 해외 FDA OpenFDA 19섹션 모노그래프 + 국문 요약 결합 뷰 |
+| `gold` | `v_drug_organ_dosing` | VIEW | 9 | - | - | [서빙 뷰] 신장애·간장애 투여 주의 발췌 문단 뷰 |
+| `gold` | `v_drug_patents` | VIEW | 12 | - | - | [서빙 뷰] 식약처 등재특허·국내 특허현황 및 존속만료일 통합 뷰 |
+| `gold` | `v_drug_price_history` | VIEW | 16 | - | - | [서빙 뷰] 보험코드별 약가·급여 SCD Type 2 이력 및 구코드 전환 뷰 (인덱스 푸시다운) |
+| `gold` | `v_drug_recalls` | VIEW | 13 | - | - | [서빙 뷰] 품목별 위해의약품 회수·판매중지 이력 뷰 |
+| `gold` | `v_drug_revaluations` | VIEW | 9 | - | - | [서빙 뷰] 식약처 의약품 재평가(문헌·생동·임상) 결과 이력 뷰 |
+| `gold` | `v_drug_safety_letters` | VIEW | 13 | - | - | [서빙 뷰] 품목 연관 식약처 의약품 안전성 서한·속보 뷰 |
+| `gold` | `v_drug_sections` | VIEW | 10 | - | - | [서빙 뷰] 식약처 허가 원문(EE/UD/NB/PN) 구조화 문단 뷰 |
 | `gold` | `v_drug_supply_shortages` | VIEW | 14 | - | - | [서빙 뷰] 식약처 의약품 공급부족 보고 이력 및 최근 1년 내 보고 여부 |
-| `gold` | `v_dur_combo_bidirectional` | VIEW | 18 | - | - | gold.v_dur_combo_bidirectional |
-| `gold` | `v_dur_rules_all` | VIEW | 18 | - | - | gold.v_dur_rules_all |
-| `gold` | `v_hira_dgamt_latest` | VIEW | 19 | - | - | gold.v_hira_dgamt_latest |
-| `gold` | `v_hira_std_latest_codes` | VIEW | 21 | - | - | gold.v_hira_std_latest_codes |
-| `gold` | `v_safety_letters` | VIEW | 12 | - | - | gold.v_safety_letters |
+| `gold` | `v_dur_combo_bidirectional` | VIEW | 18 | - | - | [보조 뷰] DUR 성분 병용금기(정상) 양방향 전개 + 정방향 우선 중복 제거 |
+| `gold` | `v_dur_rules_all` | VIEW | 18 | - | - | [보조 뷰] 식약처 품목 DUR 7종 원천 테이블 통합 뷰 |
+| `gold` | `v_hira_dgamt_latest` | VIEW | 19 | - | - | [보조 뷰] 심평원 보험코드(edi_code)별 최신 약가·급여 스냅샷 |
+| `gold` | `v_hira_std_latest_codes` | VIEW | 21 | - | - | [보조 뷰] 심평원 약가마스터 의약품표준코드(kd_barcode) 활성 스냅샷 |
+| `gold` | `v_safety_letters` | VIEW | 12 | - | - | [서빙 뷰] 식약처 의약품 안전성 서한·속보 전체 목록 뷰 |
 
 ---
 
 ## `ops` 스키마 상세 (2개)
 
-### `ops.etl_run_logs` (Table · 195건 · 192 kB)
+### `ops.etl_run_logs` (Table · 195건 · 144 kB)
 
 - **역할:** ETL 수집·증분 워터마크·변경 건수·WAP 품질 검증 실행 이력 로그
-- **제약조건:** `ck_etl_logs_counts` (CHECK (((rows_fetched >= 0) AND (rows_inserted >= 0) AND (rows_updated >= 0) AND (rows_unchanged >= 0) AND (rows_deleted >= 0) AND ((api_total_count IS NULL) OR (api_total_count >= 0)) AND ((duration_sec IS NULL) OR (duration_sec >= (0)::numeric))))) · `ck_etl_logs_mode` (CHECK (((run_mode)::text = ANY ((ARRAY['full'::character varying, 'daily'::character varying, 'weekly'::character varying, 'monthly'::character varying, 'external'::character varying, 'replay'::character varying])::text[])))) · `ck_etl_logs_running` (CHECK ((((status)::text = 'RUNNING'::text) = (finished_at IS NULL)))) · `ck_etl_logs_schema` (CHECK (((schema_name)::text = ANY ((ARRAY['ops'::character varying, 'src'::character varying, 'core'::character varying, 'gold'::character varying])::text[])))) · `ck_etl_logs_status` (CHECK (((status)::text = ANY ((ARRAY['RUNNING'::character varying, 'SUCCESS'::character varying, 'FAILED'::character varying, 'ROLLED_BACK'::character varying])::text[])))) · `ck_etl_logs_time` (CHECK (((finished_at IS NULL) OR (finished_at >= started_at)))) · `etl_run_logs_rows_deleted_not_null` (NOT NULL rows_deleted) · `etl_run_logs_rows_fetched_not_null` (NOT NULL rows_fetched) · `etl_run_logs_rows_inserted_not_null` (NOT NULL rows_inserted) · `etl_run_logs_rows_unchanged_not_null` (NOT NULL rows_unchanged) · `etl_run_logs_rows_updated_not_null` (NOT NULL rows_updated) · `etl_run_logs_run_id_not_null` (NOT NULL run_id) · `etl_run_logs_run_mode_not_null` (NOT NULL run_mode) · `etl_run_logs_schema_name_not_null` (NOT NULL schema_name) · `etl_run_logs_source_name_not_null` (NOT NULL source_name) · `etl_run_logs_started_at_not_null` (NOT NULL started_at) · `etl_run_logs_status_not_null` (NOT NULL status) · `etl_run_logs_pkey` (PRIMARY KEY (run_id))
+- **제약조건:** `ck_etl_logs_counts` (CHECK (((rows_fetched >= 0) AND (rows_inserted >= 0) AND (rows_updated >= 0) AND (rows_unchanged >= 0) AND (rows_deleted >= 0) AND ((api_total_count IS NULL) OR (api_total_count >= 0)) AND ((duration_sec IS NULL) OR (duration_sec >= (0)::numeric))))) · `ck_etl_logs_mode` (CHECK (((run_mode)::text = ANY (ARRAY[('full'::character varying)::text, ('daily'::character varying)::text, ('weekly'::character varying)::text, ('monthly'::character varying)::text, ('external'::character varying)::text, ('replay'::character varying)::text])))) · `ck_etl_logs_running` (CHECK ((((status)::text = 'RUNNING'::text) = (finished_at IS NULL)))) · `ck_etl_logs_schema` (CHECK (((schema_name)::text = ANY (ARRAY[('ops'::character varying)::text, ('src'::character varying)::text, ('core'::character varying)::text, ('gold'::character varying)::text])))) · `ck_etl_logs_status` (CHECK (((status)::text = ANY (ARRAY[('RUNNING'::character varying)::text, ('SUCCESS'::character varying)::text, ('FAILED'::character varying)::text, ('ROLLED_BACK'::character varying)::text])))) · `ck_etl_logs_time` (CHECK (((finished_at IS NULL) OR (finished_at >= started_at)))) · `etl_run_logs_rows_deleted_not_null` (NOT NULL rows_deleted) · `etl_run_logs_rows_fetched_not_null` (NOT NULL rows_fetched) · `etl_run_logs_rows_inserted_not_null` (NOT NULL rows_inserted) · `etl_run_logs_rows_unchanged_not_null` (NOT NULL rows_unchanged) · `etl_run_logs_rows_updated_not_null` (NOT NULL rows_updated) · `etl_run_logs_run_id_not_null` (NOT NULL run_id) · `etl_run_logs_run_mode_not_null` (NOT NULL run_mode) · `etl_run_logs_schema_name_not_null` (NOT NULL schema_name) · `etl_run_logs_source_name_not_null` (NOT NULL source_name) · `etl_run_logs_started_at_not_null` (NOT NULL started_at) · `etl_run_logs_status_not_null` (NOT NULL status) · `etl_run_logs_pkey` (PRIMARY KEY (run_id))
 - **인덱스:** `etl_run_logs_pkey`, `idx_etl_run_logs_last_success`, `idx_etl_run_logs_source_started`, `idx_etl_run_logs_started`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -120,10 +120,10 @@
 | 17 | `status` | `character varying(20)` | NOT NULL | 'RUNNING'::character varying | - |
 | 18 | `error_message` | `text` | NULL | - | - |
 
-### `ops.etl_watermarks` (Table · 36건 · 72 kB)
+### `ops.etl_watermarks` (Table · 35건 · 40 kB)
 
 - **역할:** 소스별 증분 기준일(워터마크) 및 WAP 건수 급감 판정용 직전 성공 기준 테이블
-- **제약조건:** `ck_etl_wm_api_total` (CHECK (((last_api_total IS NULL) OR (last_api_total >= 0)))) · `ck_etl_wm_schema` (CHECK (((schema_name)::text = ANY ((ARRAY['ops'::character varying, 'src'::character varying, 'core'::character varying, 'gold'::character varying])::text[])))) · `etl_watermarks_last_run_id_fkey` (FOREIGN KEY (last_run_id) REFERENCES ops.etl_run_logs(run_id) ON DELETE SET NULL) · `etl_watermarks_schema_name_not_null` (NOT NULL schema_name) · `etl_watermarks_source_name_not_null` (NOT NULL source_name) · `etl_watermarks_updated_at_not_null` (NOT NULL updated_at) · `etl_watermarks_pkey` (PRIMARY KEY (source_name))
+- **제약조건:** `ck_etl_wm_api_total` (CHECK (((last_api_total IS NULL) OR (last_api_total >= 0)))) · `ck_etl_wm_schema` (CHECK (((schema_name)::text = ANY (ARRAY[('ops'::character varying)::text, ('src'::character varying)::text, ('core'::character varying)::text, ('gold'::character varying)::text])))) · `etl_watermarks_last_run_id_fkey` (FOREIGN KEY (last_run_id) REFERENCES ops.etl_run_logs(run_id) ON DELETE SET NULL) · `etl_watermarks_schema_name_not_null` (NOT NULL schema_name) · `etl_watermarks_source_name_not_null` (NOT NULL source_name) · `etl_watermarks_updated_at_not_null` (NOT NULL updated_at) · `etl_watermarks_pkey` (PRIMARY KEY (source_name))
 - **인덱스:** `etl_watermarks_pkey`, `idx_etl_watermarks_last_run_id`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -141,10 +141,10 @@
 
 ## `src` 스키마 상세 (32개)
 
-### `src.ext_ingr_global_map` (Table · 3,872건 · 1568 kB)
+### `src.ext_ingr_global_map` (Table · 3,872건 · 1328 kB)
 
 - **역할:** 국내 영문 성분 토큰 ↔ 미국 NIH RxNorm / FDA UNII 정규화 매핑 브릿지
-- **제약조건:** `ck_ext_ingr_global_map_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_ext_ingr_global_map_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `ck_ext_map_drug_count` (CHECK ((drug_count >= 0))) · `ck_ext_map_method` (CHECK (((match_method IS NULL) OR ((match_method)::text = ANY ((ARRAY['RXNORM_IN'::character varying, 'RXNORM_EXACT'::character varying, 'SALT_STRIPPED'::character varying, 'DIRECT'::character varying])::text[]))))) · `ck_ext_map_status` (CHECK (((status)::text = ANY ((ARRAY['PENDING'::character varying, 'MATCHED'::character varying, 'NO_FDA_LABEL'::character varying, 'NOT_FOUND'::character varying, 'ERROR'::character varying])::text[])))) · `ext_ingr_global_map_drug_count_not_null` (NOT NULL drug_count) · `ext_ingr_global_map_first_seen_at_not_null` (NOT NULL first_seen_at) · `ext_ingr_global_map_is_deleted_not_null` (NOT NULL is_deleted) · `ext_ingr_global_map_raw_ingr_norm_not_null` (NOT NULL raw_ingr_norm) · `ext_ingr_global_map_raw_ingr_sample_not_null` (NOT NULL raw_ingr_sample) · `ext_ingr_global_map_row_hash_not_null` (NOT NULL row_hash) · `ext_ingr_global_map_status_not_null` (NOT NULL status) · `ext_ingr_global_map_updated_at_not_null` (NOT NULL updated_at) · `ext_ingr_global_map_pkey` (PRIMARY KEY (raw_ingr_norm))
+- **제약조건:** `ck_ext_ingr_global_map_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_ext_ingr_global_map_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `ck_ext_map_drug_count` (CHECK ((drug_count >= 0))) · `ck_ext_map_method` (CHECK (((match_method IS NULL) OR ((match_method)::text = ANY (ARRAY[('RXNORM_IN'::character varying)::text, ('RXNORM_EXACT'::character varying)::text, ('SALT_STRIPPED'::character varying)::text, ('DIRECT'::character varying)::text]))))) · `ck_ext_map_status` (CHECK (((status)::text = ANY (ARRAY[('PENDING'::character varying)::text, ('MATCHED'::character varying)::text, ('NO_FDA_LABEL'::character varying)::text, ('NOT_FOUND'::character varying)::text, ('ERROR'::character varying)::text])))) · `ext_ingr_global_map_drug_count_not_null` (NOT NULL drug_count) · `ext_ingr_global_map_first_seen_at_not_null` (NOT NULL first_seen_at) · `ext_ingr_global_map_is_deleted_not_null` (NOT NULL is_deleted) · `ext_ingr_global_map_raw_ingr_norm_not_null` (NOT NULL raw_ingr_norm) · `ext_ingr_global_map_raw_ingr_sample_not_null` (NOT NULL raw_ingr_sample) · `ext_ingr_global_map_row_hash_not_null` (NOT NULL row_hash) · `ext_ingr_global_map_status_not_null` (NOT NULL status) · `ext_ingr_global_map_updated_at_not_null` (NOT NULL updated_at) · `ext_ingr_global_map_pkey` (PRIMARY KEY (raw_ingr_norm))
 - **인덱스:** `ext_ingr_global_map_pkey`, `idx_ext_map_mono_key`, `idx_ext_map_status`, `idx_ext_map_unii`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -166,7 +166,7 @@
 | 15 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 16 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.ext_ingr_monographs` (Table · 1,249건 · 31 MB)
+### `src.ext_ingr_monographs` (Table · 1,249건 · 33 MB)
 
 - **역할:** 미국 FDA OpenFDA Drug Label (SPL) 단일 주성분 임상약리 모노그래프 원천
 - **제약조건:** `ck_ext_ingr_monographs_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_ext_ingr_monographs_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `ck_ext_mono_score` (CHECK ((section_score >= 0))) · `ext_ingr_monographs_canonical_name_not_null` (NOT NULL canonical_name) · `ext_ingr_monographs_first_seen_at_not_null` (NOT NULL first_seen_at) · `ext_ingr_monographs_is_deleted_not_null` (NOT NULL is_deleted) · `ext_ingr_monographs_is_single_ingredient_label_not_null` (NOT NULL is_single_ingredient_label) · `ext_ingr_monographs_monograph_key_not_null` (NOT NULL monograph_key) · `ext_ingr_monographs_row_hash_not_null` (NOT NULL row_hash) · `ext_ingr_monographs_section_score_not_null` (NOT NULL section_score) · `ext_ingr_monographs_updated_at_not_null` (NOT NULL updated_at) · `ext_ingr_monographs_pkey` (PRIMARY KEY (monograph_key))
@@ -217,7 +217,7 @@
 | 41 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 42 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.hira_atc_master` (Table · 21,967건 · 8160 kB)
+### `src.hira_atc_master` (Table · 21,967건 · 7776 kB)
 
 - **역할:** 심평원 의약품 주성분별 ATC 코드 매핑 (odcloud 15118958)
 - **제약조건:** `ck_hira_atc_master_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_hira_atc_master_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `hira_atc_master_atc_code_not_null` (NOT NULL atc_code) · `hira_atc_master_edi_code_not_null` (NOT NULL edi_code) · `hira_atc_master_first_seen_at_not_null` (NOT NULL first_seen_at) · `hira_atc_master_is_deleted_not_null` (NOT NULL is_deleted) · `hira_atc_master_row_hash_not_null` (NOT NULL row_hash) · `hira_atc_master_updated_at_not_null` (NOT NULL updated_at) · `hira_atc_master_pkey` (PRIMARY KEY (edi_code, atc_code))
@@ -242,7 +242,7 @@
 | 15 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 16 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.hira_dgamt` (Table · 94,433건 · 31 MB)
+### `src.hira_dgamt` (Table · 94,433건 · 30 MB)
 
 - **역할:** 심평원 약가기준정보 마스터 (15054445/getDgamtList, SCD Type 2 이력)
 - **제약조건:** `ck_hira_dgamt_add_price` (CHECK (((low_price_ess_add_price IS NULL) OR (low_price_ess_add_price >= 0)))) · `ck_hira_dgamt_max_price` (CHECK (((max_price IS NULL) OR (max_price >= 0)))) · `ck_hira_dgamt_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_hira_dgamt_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `hira_dgamt_apply_start_date_not_null` (NOT NULL apply_start_date) · `hira_dgamt_edi_code_not_null` (NOT NULL edi_code) · `hira_dgamt_first_seen_at_not_null` (NOT NULL first_seen_at) · `hira_dgamt_is_deleted_not_null` (NOT NULL is_deleted) · `hira_dgamt_item_name_not_null` (NOT NULL item_name) · `hira_dgamt_row_hash_not_null` (NOT NULL row_hash) · `hira_dgamt_updated_at_not_null` (NOT NULL updated_at) · `hira_dgamt_pkey` (PRIMARY KEY (edi_code, apply_start_date))
@@ -275,7 +275,7 @@
 | 23 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 24 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.hira_disease_master` (Table · 44,846건 · 45 MB)
+### `src.hira_disease_master` (Table · 44,846건 · 34 MB)
 
 - **역할:** 심평원 KCD 상병마스터 (odcloud 15067467, 동일 상병코드 동의어 병합)
 - **제약조건:** `ck_hira_disease_aliases` (CHECK ((alias_count >= 0))) · `ck_hira_disease_master_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_hira_disease_master_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `hira_disease_master_alias_count_not_null` (NOT NULL alias_count) · `hira_disease_master_disease_code_not_null` (NOT NULL disease_code) · `hira_disease_master_disease_kor_name_not_null` (NOT NULL disease_kor_name) · `hira_disease_master_first_seen_at_not_null` (NOT NULL first_seen_at) · `hira_disease_master_is_deleted_not_null` (NOT NULL is_deleted) · `hira_disease_master_row_hash_not_null` (NOT NULL row_hash) · `hira_disease_master_updated_at_not_null` (NOT NULL updated_at) · `hira_disease_master_pkey` (PRIMARY KEY (disease_code))
@@ -329,7 +329,7 @@
 | 16 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 17 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.hira_std_code_master` (Table · 312,086건 · 142 MB)
+### `src.hira_std_code_master` (Table · 312,086건 · 128 MB)
 
 - **역할:** 심평원 약가마스터 의약품표준코드 REST API 원천 마스터 (식약처 item_seq ↔ 심평원 edi_code 공식 브리지)
 - **제약조건:** `ck_hira_std_code_pack_qty` (CHECK (((pack_total_qty IS NULL) OR (pack_total_qty >= 0)))) · `ck_hira_std_code_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_hira_std_code_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `hira_std_code_master_edi_code_not_null` (NOT NULL edi_code) · `hira_std_code_master_first_seen_at_not_null` (NOT NULL first_seen_at) · `hira_std_code_master_is_deleted_not_null` (NOT NULL is_deleted) · `hira_std_code_master_is_safety_otc_not_null` (NOT NULL is_safety_otc) · `hira_std_code_master_is_special_drug_not_null` (NOT NULL is_special_drug) · `hira_std_code_master_kd_barcode_not_null` (NOT NULL kd_barcode) · `hira_std_code_master_row_hash_not_null` (NOT NULL row_hash) · `hira_std_code_master_std_name_not_null` (NOT NULL std_name) · `hira_std_code_master_updated_at_not_null` (NOT NULL updated_at) · `hira_std_code_master_pkey` (PRIMARY KEY (kd_barcode))
@@ -368,7 +368,7 @@
 | 29 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 | 30 | `is_safety_otc` | `boolean` | NOT NULL | false | - |
 
-### `src.hira_supply_report_targets` (Table · 3,194건 · 1368 kB)
+### `src.hira_supply_report_targets` (Table · 3,194건 · 1240 kB)
 
 - **역할:** 심평원 생산·수입·공급중단 보고대상 의약품 지정 목록(공고연도·대표코드·품목기준코드)
 - **제약조건:** `ck_hira_supply_targets_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_hira_supply_targets_key` (CHECK (((target_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_hira_supply_targets_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `hira_supply_report_targets_first_seen_at_not_null` (NOT NULL first_seen_at) · `hira_supply_report_targets_is_deleted_not_null` (NOT NULL is_deleted) · `hira_supply_report_targets_row_hash_not_null` (NOT NULL row_hash) · `hira_supply_report_targets_target_key_not_null` (NOT NULL target_key) · `hira_supply_report_targets_updated_at_not_null` (NOT NULL updated_at) · `hira_supply_report_targets_pkey` (PRIMARY KEY (target_key))
@@ -390,7 +390,7 @@
 | 12 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 13 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_admin_dispositions` (Table · 514건 · 456 kB)
+### `src.mfds_admin_dispositions` (Table · 514건 · 648 kB)
 
 - **역할:** 식약처 의약품 등 행정처분 정보(위반법령·처분내용·처분확정일·공개종료일)
 - **제약조건:** `ck_mfds_admin_disp_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_admin_disp_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_admin_dispositions_adm_disps_seq_not_null` (NOT NULL adm_disps_seq) · `mfds_admin_dispositions_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_admin_dispositions_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_admin_dispositions_row_hash_not_null` (NOT NULL row_hash) · `mfds_admin_dispositions_updated_at_not_null` (NOT NULL updated_at) · `mfds_admin_dispositions_pkey` (PRIMARY KEY (adm_disps_seq))
@@ -415,7 +415,7 @@
 | 15 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 16 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_bioeq` (Table · 12,053건 · 4240 kB)
+### `src.mfds_drug_bioeq` (Table · 12,053건 · 4192 kB)
 
 - **역할:** 식약처 생물학적동등성인정품목 (15058447/getMdcBioEqList01)
 - **제약조건:** `ck_mfds_drug_bioeq_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_drug_bioeq_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drug_bioeq_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_bioeq_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_bioeq_item_seq_not_null` (NOT NULL item_seq) · `mfds_drug_bioeq_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_bioeq_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_bioeq_pkey` (PRIMARY KEY (item_seq))
@@ -470,7 +470,7 @@
 | 23 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 24 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_comp` (Table · 3,345건 · 1200 kB)
+### `src.mfds_drug_comp` (Table · 3,345건 · 1176 kB)
 
 - **역할:** 식약처 대조약조회 마스터 (15058806/getMdcCompDrugList04)
 - **제약조건:** `ck_mfds_drug_comp_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_drug_comp_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drug_comp_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_comp_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_comp_item_seq_not_null` (NOT NULL item_seq) · `mfds_drug_comp_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_comp_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_comp_pkey` (PRIMARY KEY (item_seq))
@@ -492,7 +492,7 @@
 | 12 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 13 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_domestic_patents` (Table · 6,045건 · 3584 kB)
+### `src.mfds_drug_domestic_patents` (Table · 6,045건 · 2944 kB)
 
 - **역할:** 식약처 의약품 국내 특허현황(특허등록번호·특허등록일·특허권자)
 - **제약조건:** `ck_mfds_dom_patents_key_hex` (CHECK (((dom_patent_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dom_patents_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dom_patents_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drug_domestic_patents_dom_patent_key_not_null` (NOT NULL dom_patent_key) · `mfds_drug_domestic_patents_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_domestic_patents_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_domestic_patents_item_seq_not_null` (NOT NULL item_seq) · `mfds_drug_domestic_patents_patent_no_not_null` (NOT NULL patent_no) · `mfds_drug_domestic_patents_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_domestic_patents_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_domestic_patents_pkey` (PRIMARY KEY (dom_patent_key))
@@ -591,7 +591,7 @@
 | 37 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 38 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_main_ingrs` (Table · 125,278건 · 60 MB)
+### `src.mfds_drug_main_ingrs` (Table · 125,278건 · 58 MB)
 
 - **역할:** 식약처 의약품 제품 주성분 상세 1:N (15095677/getDrugPrdtMcpnDtlInq08)
 - **제약조건:** `ck_main_ingrs_key_hex` (CHECK (((ingr_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_drug_main_ingrs_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_drug_main_ingrs_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drug_main_ingrs_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_main_ingrs_ingr_key_not_null` (NOT NULL ingr_key) · `mfds_drug_main_ingrs_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_main_ingrs_item_seq_not_null` (NOT NULL item_seq) · `mfds_drug_main_ingrs_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_main_ingrs_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_main_ingrs_pkey` (PRIMARY KEY (ingr_key))
@@ -619,7 +619,7 @@
 | 18 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 19 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_patents` (Table · 188,972건 · 88 MB)
+### `src.mfds_drug_patents` (Table · 188,972건 · 83 MB)
 
 - **역할:** 식약처 의약품 특허정보(특허번호·구분·발명명칭·특허권자·존속만료일)
 - **제약조건:** `ck_mfds_patents_key_hex` (CHECK (((patent_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_patents_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_patents_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drug_patents_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_patents_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_patents_item_seq_not_null` (NOT NULL item_seq) · `mfds_drug_patents_patent_key_not_null` (NOT NULL patent_key) · `mfds_drug_patents_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_patents_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_patents_pkey` (PRIMARY KEY (patent_key))
@@ -681,7 +681,7 @@
 | 25 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 26 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_recalls` (Table · 970건 · 744 kB)
+### `src.mfds_drug_recalls` (Table · 970건 · 720 kB)
 
 - **역할:** 식약처 의약품 회수·판매중지 명령 (MdcinRtrvlSleStpgeInfoService05)
 - **제약조건:** `ck_mfds_drug_recalls_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_drug_recalls_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `ck_recalls_key_hex` (CHECK (((recall_key)::text ~ '^[0-9a-f]{32}$'::text))) · `mfds_drug_recalls_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_recalls_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_recalls_recall_key_not_null` (NOT NULL recall_key) · `mfds_drug_recalls_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_recalls_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_recalls_pkey` (PRIMARY KEY (recall_key))
@@ -711,7 +711,7 @@
 | 20 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 21 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drug_revaluations` (Table · 55,852건 · 22 MB)
+### `src.mfds_drug_revaluations` (Table · 55,852건 · 21 MB)
 
 - **역할:** 식약처 의약품 재평가 정보(문헌·생동·임상 재평가 연도 및 결과 공고일)
 - **제약조건:** `ck_mfds_reval_key_hex` (CHECK (((reval_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_reval_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_reval_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drug_revaluations_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drug_revaluations_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drug_revaluations_reval_key_not_null` (NOT NULL reval_key) · `mfds_drug_revaluations_row_hash_not_null` (NOT NULL row_hash) · `mfds_drug_revaluations_updated_at_not_null` (NOT NULL updated_at) · `mfds_drug_revaluations_pkey` (PRIMARY KEY (reval_key))
@@ -737,7 +737,7 @@
 | 16 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 17 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_drugs` (Table · 42,704건 · 1005 MB)
+### `src.mfds_drugs` (Table · 42,704건 · 572 MB)
 
 - **역할:** 식약처 의약품 제품 허가정보 상세 (15095677/getDrugPrdtPrmsnDtlInq08)
 - **제약조건:** `ck_mfds_drugs_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_drugs_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_drugs_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_drugs_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_drugs_item_name_not_null` (NOT NULL item_name) · `mfds_drugs_item_seq_not_null` (NOT NULL item_seq) · `mfds_drugs_row_hash_not_null` (NOT NULL row_hash) · `mfds_drugs_updated_at_not_null` (NOT NULL updated_at) · `mfds_drugs_pkey` (PRIMARY KEY (item_seq))
@@ -795,7 +795,7 @@
 | 48 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 49 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_age` (Table · 2,899건 · 2680 kB)
+### `src.mfds_dur_age` (Table · 2,899건 · 2264 kB)
 
 - **역할:** 식약처 DUR 특정연령대금기 (15059486/getSpcifyAgrdeTabooInfoList03)
 - **제약조건:** `ck_dur_age_key_hex` (CHECK (((rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_age_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_age_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_age_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_age_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_age_item_seq_not_null` (NOT NULL item_seq) · `mfds_dur_age_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_age_rule_key_not_null` (NOT NULL rule_key) · `mfds_dur_age_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_age_pkey` (PRIMARY KEY (rule_key))
@@ -831,7 +831,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_dosage` (Table · 6,436건 · 4648 kB)
+### `src.mfds_dur_dosage` (Table · 6,436건 · 4400 kB)
 
 - **역할:** 식약처 DUR 용량주의 (15059486/getCpctyAtentInfoList03)
 - **제약조건:** `ck_dur_dosage_key_hex` (CHECK (((rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_dosage_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_dosage_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_dosage_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_dosage_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_dosage_item_seq_not_null` (NOT NULL item_seq) · `mfds_dur_dosage_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_dosage_rule_key_not_null` (NOT NULL rule_key) · `mfds_dur_dosage_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_dosage_pkey` (PRIMARY KEY (rule_key))
@@ -867,7 +867,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_duration` (Table · 461건 · 424 kB)
+### `src.mfds_dur_duration` (Table · 461건 · 616 kB)
 
 - **역할:** 식약처 DUR 투여기간주의 (15059486/getMdctnPdAtentInfoList03)
 - **제약조건:** `ck_dur_dur_key_hex` (CHECK (((rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_duration_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_duration_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_duration_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_duration_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_duration_item_seq_not_null` (NOT NULL item_seq) · `mfds_dur_duration_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_duration_rule_key_not_null` (NOT NULL rule_key) · `mfds_dur_duration_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_duration_pkey` (PRIMARY KEY (rule_key))
@@ -903,7 +903,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_efficacy_dup` (Table · 7,099건 · 5944 kB)
+### `src.mfds_dur_efficacy_dup` (Table · 7,099건 · 5968 kB)
 
 - **역할:** 식약처 DUR 효능군중복주의 (15059486/getEfcyDplctInfoList03)
 - **제약조건:** `ck_dur_efcy_key_hex` (CHECK (((rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_efficacy_dup_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_efficacy_dup_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_efficacy_dup_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_efficacy_dup_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_efficacy_dup_item_seq_not_null` (NOT NULL item_seq) · `mfds_dur_efficacy_dup_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_efficacy_dup_rule_key_not_null` (NOT NULL rule_key) · `mfds_dur_efficacy_dup_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_efficacy_dup_pkey` (PRIMARY KEY (rule_key))
@@ -946,7 +946,7 @@
 | 33 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 34 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_elderly` (Table · 2,299건 · 1640 kB)
+### `src.mfds_dur_elderly` (Table · 2,299건 · 1568 kB)
 
 - **역할:** 식약처 DUR 노인주의 (15059486/getOdsnAtentInfoList03)
 - **제약조건:** `ck_dur_elder_key_hex` (CHECK (((rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_elderly_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_elderly_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_elderly_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_elderly_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_elderly_item_seq_not_null` (NOT NULL item_seq) · `mfds_dur_elderly_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_elderly_rule_key_not_null` (NOT NULL rule_key) · `mfds_dur_elderly_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_elderly_pkey` (PRIMARY KEY (rule_key))
@@ -982,7 +982,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_ingr_combo` (Table · 2,188건 · 1832 kB)
+### `src.mfds_dur_ingr_combo` (Table · 2,188건 · 1768 kB)
 
 - **역할:** 식약처 DUR 성분 병용금기 (15056780/getUsjntTabooInfoList02)
 - **제약조건:** `ck_dur_combo_key_hex` (CHECK (((combo_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_ingr_combo_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_ingr_combo_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_ingr_combo_combo_key_not_null` (NOT NULL combo_key) · `mfds_dur_ingr_combo_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_ingr_combo_ingr_code_not_null` (NOT NULL ingr_code) · `mfds_dur_ingr_combo_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_ingr_combo_mixture_ingr_code_not_null` (NOT NULL mixture_ingr_code) · `mfds_dur_ingr_combo_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_ingr_combo_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_ingr_combo_pkey` (PRIMARY KEY (combo_key))
@@ -1016,10 +1016,10 @@
 | 24 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 25 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_ingr_rules` (Table · 3,149건 · 2840 kB)
+### `src.mfds_dur_ingr_rules` (Table · 3,149건 · 2800 kB)
 
 - **역할:** 식약처 DUR 성분정보 6종(임부등급·1일최대용량·최대투여기간·연령기준·노인·효능군중복) 정형 규칙
-- **제약조건:** `ck_mfds_dur_ingr_rules_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_ingr_rules_key` (CHECK (((ingr_rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_ingr_rules_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `ck_mfds_dur_ingr_rules_type` (CHECK (((dur_type)::text = ANY ((ARRAY['pregnancy'::character varying, 'dosage'::character varying, 'duration'::character varying, 'elderly'::character varying, 'age'::character varying, 'efficacy_dup'::character varying])::text[])))) · `mfds_dur_ingr_rules_dur_type_not_null` (NOT NULL dur_type) · `mfds_dur_ingr_rules_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_ingr_rules_ingr_code_not_null` (NOT NULL ingr_code) · `mfds_dur_ingr_rules_ingr_rule_key_not_null` (NOT NULL ingr_rule_key) · `mfds_dur_ingr_rules_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_ingr_rules_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_ingr_rules_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_ingr_rules_pkey` (PRIMARY KEY (ingr_rule_key))
+- **제약조건:** `ck_mfds_dur_ingr_rules_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_ingr_rules_key` (CHECK (((ingr_rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_ingr_rules_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `ck_mfds_dur_ingr_rules_type` (CHECK (((dur_type)::text = ANY (ARRAY[('pregnancy'::character varying)::text, ('dosage'::character varying)::text, ('duration'::character varying)::text, ('elderly'::character varying)::text, ('age'::character varying)::text, ('efficacy_dup'::character varying)::text])))) · `mfds_dur_ingr_rules_dur_type_not_null` (NOT NULL dur_type) · `mfds_dur_ingr_rules_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_ingr_rules_ingr_code_not_null` (NOT NULL ingr_code) · `mfds_dur_ingr_rules_ingr_rule_key_not_null` (NOT NULL ingr_rule_key) · `mfds_dur_ingr_rules_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_ingr_rules_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_ingr_rules_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_ingr_rules_pkey` (PRIMARY KEY (ingr_rule_key))
 - **인덱스:** `idx_mfds_dur_ingr_rules_lookup`, `mfds_dur_ingr_rules_pkey`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1052,7 +1052,7 @@
 | 26 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 27 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_dur_pregnancy` (Table · 22,242건 · 24 MB)
+### `src.mfds_dur_pregnancy` (Table · 22,242건 · 18 MB)
 
 - **역할:** 식약처 DUR 임부금기 (15059486/getPwnmTabooInfoList03)
 - **제약조건:** `ck_dur_preg_key_hex` (CHECK (((rule_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_dur_pregnancy_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_dur_pregnancy_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_dur_pregnancy_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_dur_pregnancy_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_dur_pregnancy_item_seq_not_null` (NOT NULL item_seq) · `mfds_dur_pregnancy_row_hash_not_null` (NOT NULL row_hash) · `mfds_dur_pregnancy_rule_key_not_null` (NOT NULL rule_key) · `mfds_dur_pregnancy_updated_at_not_null` (NOT NULL updated_at) · `mfds_dur_pregnancy_pkey` (PRIMARY KEY (rule_key))
@@ -1119,7 +1119,7 @@
 | 21 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 22 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_safety_letters` (Table · 322건 · 448 kB)
+### `src.mfds_safety_letters` (Table · 322건 · 576 kB)
 
 - **역할:** 식약처 의약품 안전성 서한·속보 원문 및 첨부파일 URL
 - **제약조건:** `ck_mfds_safety_letters_row_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_safety_letters_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_safety_letters_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_safety_letters_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_safety_letters_letter_no_not_null` (NOT NULL letter_no) · `mfds_safety_letters_row_hash_not_null` (NOT NULL row_hash) · `mfds_safety_letters_title_not_null` (NOT NULL title) · `mfds_safety_letters_updated_at_not_null` (NOT NULL updated_at) · `mfds_safety_letters_pkey` (PRIMARY KEY (letter_no))
@@ -1145,7 +1145,7 @@
 | 16 | `is_deleted` | `boolean` | NOT NULL | false | - |
 | 17 | `deleted_at` | `timestamp with time zone` | NULL | - | - |
 
-### `src.mfds_supply_shortages` (Table · 722건 · 424 kB)
+### `src.mfds_supply_shortages` (Table · 722건 · 432 kB)
 
 - **역할:** 식약처 의약품 공급부족 보고 정보(품목기준코드·보고일자·표준코드 목록)
 - **제약조건:** `ck_mfds_shortages_hash` (CHECK (((row_hash)::text ~ '^[0-9a-f]{64}$'::text))) · `ck_mfds_shortages_key` (CHECK (((shortage_key)::text ~ '^[0-9a-f]{32}$'::text))) · `ck_mfds_shortages_soft_del` (CHECK ((((NOT is_deleted) AND (deleted_at IS NULL)) OR (is_deleted AND (deleted_at IS NOT NULL))))) · `mfds_supply_shortages_first_seen_at_not_null` (NOT NULL first_seen_at) · `mfds_supply_shortages_is_deleted_not_null` (NOT NULL is_deleted) · `mfds_supply_shortages_row_hash_not_null` (NOT NULL row_hash) · `mfds_supply_shortages_shortage_key_not_null` (NOT NULL shortage_key) · `mfds_supply_shortages_updated_at_not_null` (NOT NULL updated_at) · `mfds_supply_shortages_pkey` (PRIMARY KEY (shortage_key))
@@ -1172,10 +1172,10 @@
 
 ## `core` 스키마 상세 (8개)
 
-### `core.drug_admin_disposition_links` (Table · 101건 · 72 kB)
+### `core.drug_admin_disposition_links` (Table · 101건 · 48 kB)
 
 - **역할:** 국내 허가 의약품(item_seq) ↔ 식약처 행정처분(adm_disps_seq) 다중 품목코드 분해 브리지
-- **제약조건:** `ck_admin_disp_link_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_admin_disp_link_type` (CHECK (((match_type)::text = ANY ((ARRAY['ITEM_SEQ'::character varying, 'ENTP_ITEM_NAME'::character varying])::text[])))) · `drug_admin_disposition_links_adm_disps_seq_not_null` (NOT NULL adm_disps_seq) · `drug_admin_disposition_links_item_seq_not_null` (NOT NULL item_seq) · `drug_admin_disposition_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_admin_disposition_links_match_type_not_null` (NOT NULL match_type) · `drug_admin_disposition_links_updated_at_not_null` (NOT NULL updated_at) · `drug_admin_disposition_links_pkey` (PRIMARY KEY (item_seq, adm_disps_seq))
+- **제약조건:** `ck_admin_disp_link_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_admin_disp_link_type` (CHECK (((match_type)::text = ANY (ARRAY[('ITEM_SEQ'::character varying)::text, ('ENTP_ITEM_NAME'::character varying)::text])))) · `drug_admin_disposition_links_adm_disps_seq_not_null` (NOT NULL adm_disps_seq) · `drug_admin_disposition_links_item_seq_not_null` (NOT NULL item_seq) · `drug_admin_disposition_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_admin_disposition_links_match_type_not_null` (NOT NULL match_type) · `drug_admin_disposition_links_updated_at_not_null` (NOT NULL updated_at) · `drug_admin_disposition_links_pkey` (PRIMARY KEY (item_seq, adm_disps_seq))
 - **인덱스:** `drug_admin_disposition_links_pkey`, `idx_core_admin_disp_links_seq`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1187,10 +1187,10 @@
 | 5 | `loaded_at` | `timestamp with time zone` | NOT NULL | now() | - |
 | 6 | `updated_at` | `timestamp with time zone` | NOT NULL | now() | - |
 
-### `core.drug_disease_links` (Table · 167,645건 · 51 MB)
+### `core.drug_disease_links` (Table · 167,645건 · 36 MB)
 
 - **역할:** 식약처 허가 효능·효과 텍스트 기반 연관 KCD 상병코드 매핑 테이블
-- **제약조건:** `ck_disease_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_disease_score` (CHECK ((match_score >= 0))) · `ck_disease_source` (CHECK (((match_source)::text = ANY ((ARRAY['PRIMARY'::character varying, 'SYNONYM'::character varying])::text[])))) · `drug_disease_links_disease_code_not_null` (NOT NULL disease_code) · `drug_disease_links_item_seq_not_null` (NOT NULL item_seq) · `drug_disease_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_disease_links_match_score_not_null` (NOT NULL match_score) · `drug_disease_links_match_source_not_null` (NOT NULL match_source) · `drug_disease_links_matched_term_not_null` (NOT NULL matched_term) · `drug_disease_links_updated_at_not_null` (NOT NULL updated_at) · `drug_disease_links_pkey` (PRIMARY KEY (item_seq, disease_code))
+- **제약조건:** `ck_disease_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_disease_score` (CHECK ((match_score >= 0))) · `ck_disease_source` (CHECK (((match_source)::text = ANY (ARRAY[('PRIMARY'::character varying)::text, ('SYNONYM'::character varying)::text])))) · `drug_disease_links_disease_code_not_null` (NOT NULL disease_code) · `drug_disease_links_item_seq_not_null` (NOT NULL item_seq) · `drug_disease_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_disease_links_match_score_not_null` (NOT NULL match_score) · `drug_disease_links_match_source_not_null` (NOT NULL match_source) · `drug_disease_links_matched_term_not_null` (NOT NULL matched_term) · `drug_disease_links_updated_at_not_null` (NOT NULL updated_at) · `drug_disease_links_pkey` (PRIMARY KEY (item_seq, disease_code))
 - **인덱스:** `drug_disease_links_pkey`, `idx_core_disease_code`, `idx_core_disease_item`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1204,10 +1204,10 @@
 | 7 | `loaded_at` | `timestamp with time zone` | NOT NULL | now() | - |
 | 8 | `updated_at` | `timestamp with time zone` | NOT NULL | now() | - |
 
-### `core.drug_ingredients` (Table · 391,397건 · 142 MB)
+### `core.drug_ingredients` (Table · 391,397건 · 123 MB)
 
 - **역할:** 식약처 허가 주성분·첨가제 및 원료코드(Mxxxxxx) 분리 파생 테이블
-- **제약조건:** `ck_ingr_order` (CHECK ((display_order >= 1))) · `ck_ingr_role` (CHECK (((role)::text = ANY ((ARRAY['MAIN'::character varying, 'ADDITIVE'::character varying])::text[])))) · `ck_ingr_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `drug_ingredients_display_order_not_null` (NOT NULL display_order) · `drug_ingredients_ingr_name_not_null` (NOT NULL ingr_name) · `drug_ingredients_item_seq_not_null` (NOT NULL item_seq) · `drug_ingredients_loaded_at_not_null` (NOT NULL loaded_at) · `drug_ingredients_raw_code_not_null` (NOT NULL raw_code) · `drug_ingredients_role_not_null` (NOT NULL role) · `drug_ingredients_updated_at_not_null` (NOT NULL updated_at) · `drug_ingredients_pkey` (PRIMARY KEY (item_seq, role, raw_code, ingr_name))
+- **제약조건:** `ck_ingr_order` (CHECK ((display_order >= 1))) · `ck_ingr_role` (CHECK (((role)::text = ANY (ARRAY[('MAIN'::character varying)::text, ('ADDITIVE'::character varying)::text])))) · `ck_ingr_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `drug_ingredients_display_order_not_null` (NOT NULL display_order) · `drug_ingredients_ingr_name_not_null` (NOT NULL ingr_name) · `drug_ingredients_item_seq_not_null` (NOT NULL item_seq) · `drug_ingredients_loaded_at_not_null` (NOT NULL loaded_at) · `drug_ingredients_raw_code_not_null` (NOT NULL raw_code) · `drug_ingredients_role_not_null` (NOT NULL role) · `drug_ingredients_updated_at_not_null` (NOT NULL updated_at) · `drug_ingredients_pkey` (PRIMARY KEY (item_seq, role, raw_code, ingr_name))
 - **인덱스:** `drug_ingredients_pkey`, `idx_core_ingr_item_role`, `idx_core_ingr_name_trgm`, `idx_core_ingr_raw_code`, `idx_core_ingr_role_name`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1221,7 +1221,7 @@
 | 7 | `loaded_at` | `timestamp with time zone` | NOT NULL | now() | - |
 | 8 | `updated_at` | `timestamp with time zone` | NOT NULL | now() | - |
 
-### `core.drug_materials` (Table · 94,007건 · 24 MB)
+### `core.drug_materials` (Table · 94,007건 · 23 MB)
 
 - **역할:** 식약처 원료약품 및 분량 원문(material_raw) 정형 파생 테이블
 - **제약조건:** `ck_materials_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_materials_seq` (CHECK ((seq_no >= 1))) · `drug_materials_ingr_name_not_null` (NOT NULL ingr_name) · `drug_materials_item_seq_not_null` (NOT NULL item_seq) · `drug_materials_loaded_at_not_null` (NOT NULL loaded_at) · `drug_materials_seq_no_not_null` (NOT NULL seq_no) · `drug_materials_updated_at_not_null` (NOT NULL updated_at) · `drug_materials_pkey` (PRIMARY KEY (item_seq, seq_no))
@@ -1241,7 +1241,7 @@
 | 10 | `loaded_at` | `timestamp with time zone` | NOT NULL | now() | - |
 | 11 | `updated_at` | `timestamp with time zone` | NOT NULL | now() | - |
 
-### `core.drug_monograph_links` (Table · 46,908건 · 13 MB)
+### `core.drug_monograph_links` (Table · 46,908건 · 11 MB)
 
 - **역할:** 국내 품목(item_seq)과 OpenFDA 성분 모노그래프(src.ext_ingr_monographs) N:M 브릿지
 - **제약조건:** `ck_mono_order` (CHECK ((display_order >= 1))) · `ck_mono_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `drug_monograph_links_display_order_not_null` (NOT NULL display_order) · `drug_monograph_links_item_seq_not_null` (NOT NULL item_seq) · `drug_monograph_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_monograph_links_monograph_key_not_null` (NOT NULL monograph_key) · `drug_monograph_links_raw_ingr_norm_not_null` (NOT NULL raw_ingr_norm) · `drug_monograph_links_updated_at_not_null` (NOT NULL updated_at) · `drug_monograph_links_pkey` (PRIMARY KEY (item_seq, monograph_key))
@@ -1257,10 +1257,10 @@
 | 6 | `loaded_at` | `timestamp with time zone` | NOT NULL | now() | - |
 | 7 | `updated_at` | `timestamp with time zone` | NOT NULL | now() | - |
 
-### `core.drug_safety_letter_links` (Table · 20,682건 · 4392 kB)
+### `core.drug_safety_letter_links` (Table · 20,682건 · 4040 kB)
 
 - **역할:** 국내 품목(item_seq) ↔ 식약처 안전성 서한(letter_no) 제품명·주성분 매핑 브리지
-- **제약조건:** `ck_safety_link_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_safety_link_type` (CHECK (((match_type)::text = ANY ((ARRAY['ITEM_NAME'::character varying, 'INGREDIENT'::character varying])::text[])))) · `drug_safety_letter_links_item_seq_not_null` (NOT NULL item_seq) · `drug_safety_letter_links_letter_no_not_null` (NOT NULL letter_no) · `drug_safety_letter_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_safety_letter_links_match_type_not_null` (NOT NULL match_type) · `drug_safety_letter_links_matched_term_not_null` (NOT NULL matched_term) · `drug_safety_letter_links_updated_at_not_null` (NOT NULL updated_at) · `drug_safety_letter_links_pkey` (PRIMARY KEY (item_seq, letter_no))
+- **제약조건:** `ck_safety_link_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_safety_link_type` (CHECK (((match_type)::text = ANY (ARRAY[('ITEM_NAME'::character varying)::text, ('INGREDIENT'::character varying)::text])))) · `drug_safety_letter_links_item_seq_not_null` (NOT NULL item_seq) · `drug_safety_letter_links_letter_no_not_null` (NOT NULL letter_no) · `drug_safety_letter_links_loaded_at_not_null` (NOT NULL loaded_at) · `drug_safety_letter_links_match_type_not_null` (NOT NULL match_type) · `drug_safety_letter_links_matched_term_not_null` (NOT NULL matched_term) · `drug_safety_letter_links_updated_at_not_null` (NOT NULL updated_at) · `drug_safety_letter_links_pkey` (PRIMARY KEY (item_seq, letter_no))
 - **인덱스:** `drug_safety_letter_links_pkey`, `idx_core_safety_links_letter`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1273,10 +1273,10 @@
 | 6 | `loaded_at` | `timestamp with time zone` | NOT NULL | now() | - |
 | 7 | `updated_at` | `timestamp with time zone` | NOT NULL | now() | - |
 
-### `core.drug_sections` (Table · 484,744건 · 1278 MB)
+### `core.drug_sections` (Table · 484,744건 · 971 MB)
 
 - **역할:** 식약처 허가 원문(EE/UD/NB/PN) 섹션 구조화 및 신·간장애 스니펫 파생 테이블
-- **제약조건:** `ck_sections_doc_type` (CHECK (((doc_type)::text = ANY ((ARRAY['EE'::character varying, 'UD'::character varying, 'NB'::character varying, 'PN'::character varying])::text[])))) · `ck_sections_group` (CHECK (((section_group)::text = ANY ((ARRAY['SUMMARY'::character varying, 'DETAIL'::character varying])::text[])))) · `ck_sections_hepatic_flag` (CHECK ((((NOT has_hepatic_info) AND (hepatic_snippet IS NULL)) OR (has_hepatic_info AND (hepatic_snippet IS NOT NULL) AND (btrim(hepatic_snippet) <> ''::text))))) · `ck_sections_renal_flag` (CHECK ((((NOT has_renal_info) AND (renal_snippet IS NULL)) OR (has_renal_info AND (renal_snippet IS NOT NULL) AND (btrim(renal_snippet) <> ''::text))))) · `ck_sections_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_sections_seq` (CHECK ((section_seq >= 1))) · `drug_sections_content_not_null` (NOT NULL content) · `drug_sections_doc_type_not_null` (NOT NULL doc_type) · `drug_sections_has_hepatic_info_not_null` (NOT NULL has_hepatic_info) · `drug_sections_has_renal_info_not_null` (NOT NULL has_renal_info) · `drug_sections_item_seq_not_null` (NOT NULL item_seq) · `drug_sections_loaded_at_not_null` (NOT NULL loaded_at) · `drug_sections_section_code_not_null` (NOT NULL section_code) · `drug_sections_section_group_not_null` (NOT NULL section_group) · `drug_sections_section_seq_not_null` (NOT NULL section_seq) · `drug_sections_section_title_not_null` (NOT NULL section_title) · `drug_sections_updated_at_not_null` (NOT NULL updated_at) · `drug_sections_pkey` (PRIMARY KEY (item_seq, doc_type, section_seq))
+- **제약조건:** `ck_sections_doc_type` (CHECK (((doc_type)::text = ANY (ARRAY[('EE'::character varying)::text, ('UD'::character varying)::text, ('NB'::character varying)::text, ('PN'::character varying)::text])))) · `ck_sections_group` (CHECK (((section_group)::text = ANY (ARRAY[('SUMMARY'::character varying)::text, ('DETAIL'::character varying)::text])))) · `ck_sections_hepatic_flag` (CHECK ((((NOT has_hepatic_info) AND (hepatic_snippet IS NULL)) OR (has_hepatic_info AND (hepatic_snippet IS NOT NULL) AND (btrim(hepatic_snippet) <> ''::text))))) · `ck_sections_renal_flag` (CHECK ((((NOT has_renal_info) AND (renal_snippet IS NULL)) OR (has_renal_info AND (renal_snippet IS NOT NULL) AND (btrim(renal_snippet) <> ''::text))))) · `ck_sections_row_hash` (CHECK (((row_hash IS NULL) OR ((row_hash)::text ~ '^[0-9a-f]{64}$'::text)))) · `ck_sections_seq` (CHECK ((section_seq >= 1))) · `drug_sections_content_not_null` (NOT NULL content) · `drug_sections_doc_type_not_null` (NOT NULL doc_type) · `drug_sections_has_hepatic_info_not_null` (NOT NULL has_hepatic_info) · `drug_sections_has_renal_info_not_null` (NOT NULL has_renal_info) · `drug_sections_item_seq_not_null` (NOT NULL item_seq) · `drug_sections_loaded_at_not_null` (NOT NULL loaded_at) · `drug_sections_section_code_not_null` (NOT NULL section_code) · `drug_sections_section_group_not_null` (NOT NULL section_group) · `drug_sections_section_seq_not_null` (NOT NULL section_seq) · `drug_sections_section_title_not_null` (NOT NULL section_title) · `drug_sections_updated_at_not_null` (NOT NULL updated_at) · `drug_sections_pkey` (PRIMARY KEY (item_seq, doc_type, section_seq))
 - **인덱스:** `drug_sections_pkey`, `idx_core_sections_code`, `idx_core_sections_hepatic`, `idx_core_sections_item_group`, `idx_core_sections_renal`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1319,7 +1319,7 @@
 
 ### `gold.mv_drug_code_packages` (MATVIEW · 312,086건 · 81 MB)
 
-- **역할:** gold.mv_drug_code_packages
+- **역할:** [마트] 포장 단위 표준바코드(KD)·보험코드(EDI)·약가 결합 마트
 - **인덱스:** `idx_gold_mv_drug_code_packages_edi`, `idx_gold_mv_drug_code_packages_item`, `idx_gold_mv_drug_code_packages_pk`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1345,9 +1345,9 @@
 | 19 | `apply_start_date` | `date` | NULL | - | - |
 | 20 | `apply_end_date` | `date` | NULL | - | - |
 
-### `gold.mv_drug_dur_combo` (MATVIEW · 90,808건 · 39 MB)
+### `gold.mv_drug_dur_combo` (MATVIEW · 90,808건 · 35 MB)
 
-- **역할:** gold.mv_drug_dur_combo
+- **역할:** [마트] 품목 기준 병용금기 성분 쌍 (양방향 전개·remark 우선)
 - **인덱스:** `idx_gold_mv_drug_dur_combo_base`, `idx_gold_mv_drug_dur_combo_item`, `idx_gold_mv_drug_dur_combo_pk`, `idx_gold_mv_drug_dur_combo_target`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1365,9 +1365,9 @@
 | 11 | `remark` | `text` | NULL | - | - |
 | 12 | `notice_date` | `date` | NULL | - | - |
 
-### `gold.mv_drug_flags` (MATVIEW · 42,653건 · 9440 kB)
+### `gold.mv_drug_flags` (MATVIEW · 42,653건 · 8472 kB)
 
-- **역할:** gold.mv_drug_flags
+- **역할:** [마트] 품목별 1:N 하위 보유 건수·임상 플래그·주의 첨가제 8종 사전 집계 (팬아웃 차단)
 - **인덱스:** `idx_gold_mv_drug_flags_active_recall`, `idx_gold_mv_drug_flags_admin_disp`, `idx_gold_mv_drug_flags_monograph`, `idx_gold_mv_drug_flags_pk`, `idx_gold_mv_drug_flags_shortage`, `idx_gold_mv_drug_flags_supply_target`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1399,8 +1399,8 @@
 
 ### `gold.mv_drug_master` (MATVIEW · 42,653건 · 74 MB)
 
-- **역할:** gold.mv_drug_master
-- **인덱스:** `idx_gold_mv_drug_master_active`, `idx_gold_mv_drug_master_atc`, `idx_gold_mv_drug_master_atc_lvl4`, `idx_gold_mv_drug_master_atc_name_trgm`, `idx_gold_mv_drug_master_class_name_trgm`, `idx_gold_mv_drug_master_edi`, `idx_gold_mv_drug_master_entp_name_trgm`, `idx_gold_mv_drug_master_hira_ingr_trgm`, `idx_gold_mv_drug_master_ingr`, `idx_gold_mv_drug_master_ingr_base`, `idx_gold_mv_drug_master_ingr_eng_trgm`, `idx_gold_mv_drug_master_ingr_kor_trgm`, `idx_gold_mv_drug_master_item_eng_trgm`, `idx_gold_mv_drug_master_item_name_trgm`, `idx_gold_mv_drug_master_kfdc_class`, `idx_gold_mv_drug_master_meft_div`, `idx_gold_mv_drug_master_pill_shape_color`, `idx_gold_mv_drug_master_pk`, `idx_gold_mv_drug_master_print_back_trgm`, `idx_gold_mv_drug_master_print_front_trgm`, `idx_gold_mv_drug_master_rank`
+- **역할:** [마트] 품목 통합 마스터 (허가·업체·자료보호·주성분·약가·ATC·제형·대표이미지·DUR 요약)
+- **인덱스:** `idx_gold_mv_drug_master_active`, `idx_gold_mv_drug_master_atc`, `idx_gold_mv_drug_master_atc_lvl4`, `idx_gold_mv_drug_master_atc_name_trgm`, `idx_gold_mv_drug_master_cancel_date`, `idx_gold_mv_drug_master_change_date`, `idx_gold_mv_drug_master_class_name_trgm`, `idx_gold_mv_drug_master_data_protect`, `idx_gold_mv_drug_master_edi`, `idx_gold_mv_drug_master_entp_btrim`, `idx_gold_mv_drug_master_entp_name_trgm`, `idx_gold_mv_drug_master_hira_ingr_trgm`, `idx_gold_mv_drug_master_ingr`, `idx_gold_mv_drug_master_ingr_base`, `idx_gold_mv_drug_master_ingr_eng_trgm`, `idx_gold_mv_drug_master_ingr_kor_trgm`, `idx_gold_mv_drug_master_item_eng_trgm`, `idx_gold_mv_drug_master_item_name_trgm`, `idx_gold_mv_drug_master_kfdc_class`, `idx_gold_mv_drug_master_meft_div`, `idx_gold_mv_drug_master_pill_shape_color`, `idx_gold_mv_drug_master_pk`, `idx_gold_mv_drug_master_price_apply`, `idx_gold_mv_drug_master_print_back_trgm`, `idx_gold_mv_drug_master_print_front_trgm`, `idx_gold_mv_drug_master_rank`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1409,80 +1409,84 @@
 | 3 | `item_eng_name` | `text` | NULL | - | - |
 | 4 | `entp_name` | `text` | NULL | - | - |
 | 5 | `entp_eng_name` | `text` | NULL | - | - |
-| 6 | `etc_otc_name` | `text` | NULL | - | - |
-| 7 | `cancel_status` | `character varying(20)` | NULL | - | - |
-| 8 | `is_active_permit` | `boolean` | NULL | - | - |
-| 9 | `permit_date` | `date` | NULL | - | - |
-| 10 | `cancel_date` | `date` | NULL | - | - |
-| 11 | `change_date` | `date` | NULL | - | - |
-| 12 | `is_rare_drug` | `boolean` | NULL | - | - |
-| 13 | `appearance` | `text` | NULL | - | - |
-| 14 | `package_unit` | `text` | NULL | - | - |
-| 15 | `storage_method` | `text` | NULL | - | - |
-| 16 | `validity_period` | `text` | NULL | - | - |
-| 17 | `main_ingr_kor` | `text` | NULL | - | - |
-| 18 | `main_ingr_eng` | `text` | NULL | - | - |
-| 19 | `main_ingr_count` | `integer` | NULL | - | - |
-| 20 | `edi_code` | `character varying` | NULL | - | - |
-| 21 | `pay_type` | `character varying(20)` | NULL | - | - |
-| 22 | `max_price` | `bigint` | NULL | - | - |
-| 23 | `price_apply_date` | `date` | NULL | - | - |
-| 24 | `hira_spec` | `character varying(50)` | NULL | - | - |
-| 25 | `hira_unit` | `character varying(30)` | NULL | - | - |
-| 26 | `subst_possible_type` | `character varying(30)` | NULL | - | - |
-| 27 | `edi_count` | `integer` | NULL | - | - |
-| 28 | `barcode_count` | `integer` | NULL | - | - |
-| 29 | `ingr_code` | `character varying` | NULL | - | - |
-| 30 | `ingr_base_code` | `text` | NULL | - | - |
-| 31 | `kfdc_class_no` | `text` | NULL | - | - |
-| 32 | `meft_div_no` | `text` | NULL | - | - |
-| 33 | `class_name` | `text` | NULL | - | - |
-| 34 | `route` | `character varying` | NULL | - | - |
-| 35 | `form_name` | `text` | NULL | - | - |
-| 36 | `hira_ingr_summary` | `text` | NULL | - | - |
-| 37 | `atc_code` | `text` | NULL | - | - |
-| 38 | `atc_lvl4` | `text` | NULL | - | - |
-| 39 | `atc_name` | `text` | NULL | - | - |
-| 40 | `item_image` | `text` | NULL | - | - |
-| 41 | `has_pill_ident` | `boolean` | NULL | - | - |
-| 42 | `drug_shape` | `text` | NULL | - | - |
-| 43 | `color_front` | `text` | NULL | - | - |
-| 44 | `color_back` | `text` | NULL | - | - |
-| 45 | `print_front` | `text` | NULL | - | - |
-| 46 | `print_back` | `text` | NULL | - | - |
-| 47 | `line_front` | `text` | NULL | - | - |
-| 48 | `line_back` | `text` | NULL | - | - |
-| 49 | `length_long` | `text` | NULL | - | - |
-| 50 | `length_short` | `text` | NULL | - | - |
-| 51 | `thickness` | `text` | NULL | - | - |
-| 52 | `has_easy_guide` | `boolean` | NULL | - | - |
-| 53 | `is_bioeq` | `boolean` | NULL | - | - |
-| 54 | `is_comp_drug` | `boolean` | NULL | - | - |
-| 55 | `consign_manufacturer` | `text` | NULL | - | - |
-| 56 | `permit_kind_name` | `character varying(50)` | NULL | - | - |
-| 57 | `product_category` | `character varying(50)` | NULL | - | - |
-| 58 | `industry_type` | `character varying(100)` | NULL | - | - |
-| 59 | `new_drug_class` | `character varying(100)` | NULL | - | - |
-| 60 | `narcotic_kind` | `character varying(100)` | NULL | - | - |
-| 61 | `is_narcotic` | `boolean` | NULL | - | - |
-| 62 | `is_new_drug` | `boolean` | NULL | - | - |
-| 63 | `is_imported` | `boolean` | NULL | - | - |
-| 64 | `has_pn_doc` | `boolean` | NULL | - | - |
-| 65 | `dur_rule_count` | `integer` | NULL | - | - |
-| 66 | `dur_type_codes` | `text[]` | NULL | - | - |
-| 67 | `dur_type_names` | `text[]` | NULL | - | - |
-| 68 | `has_dur_pregnancy` | `boolean` | NULL | - | - |
-| 69 | `has_dur_age` | `boolean` | NULL | - | - |
-| 70 | `has_dur_elderly` | `boolean` | NULL | - | - |
-| 71 | `has_dur_dosage` | `boolean` | NULL | - | - |
-| 72 | `has_dur_duration` | `boolean` | NULL | - | - |
-| 73 | `has_dur_efficacy_dup` | `boolean` | NULL | - | - |
-| 74 | `has_dur_split` | `boolean` | NULL | - | - |
-| 75 | `rank_score` | `double precision` | NULL | - | - |
+| 6 | `entp_no` | `character varying(30)` | NULL | - | - |
+| 7 | `biz_reg_no` | `character varying(20)` | NULL | - | - |
+| 8 | `etc_otc_name` | `text` | NULL | - | - |
+| 9 | `cancel_status` | `character varying(20)` | NULL | - | - |
+| 10 | `is_active_permit` | `boolean` | NULL | - | - |
+| 11 | `permit_date` | `date` | NULL | - | - |
+| 12 | `cancel_date` | `date` | NULL | - | - |
+| 13 | `change_date` | `date` | NULL | - | - |
+| 14 | `data_protect_start_date` | `date` | NULL | - | - |
+| 15 | `data_protect_end_date` | `date` | NULL | - | - |
+| 16 | `is_rare_drug` | `boolean` | NULL | - | - |
+| 17 | `appearance` | `text` | NULL | - | - |
+| 18 | `package_unit` | `text` | NULL | - | - |
+| 19 | `storage_method` | `text` | NULL | - | - |
+| 20 | `validity_period` | `text` | NULL | - | - |
+| 21 | `main_ingr_kor` | `text` | NULL | - | - |
+| 22 | `main_ingr_eng` | `text` | NULL | - | - |
+| 23 | `main_ingr_count` | `integer` | NULL | - | - |
+| 24 | `edi_code` | `character varying` | NULL | - | - |
+| 25 | `pay_type` | `character varying(20)` | NULL | - | - |
+| 26 | `max_price` | `bigint` | NULL | - | - |
+| 27 | `price_apply_date` | `date` | NULL | - | - |
+| 28 | `hira_spec` | `character varying(50)` | NULL | - | - |
+| 29 | `hira_unit` | `character varying(30)` | NULL | - | - |
+| 30 | `subst_possible_type` | `character varying(30)` | NULL | - | - |
+| 31 | `edi_count` | `integer` | NULL | - | - |
+| 32 | `barcode_count` | `integer` | NULL | - | - |
+| 33 | `ingr_code` | `character varying` | NULL | - | - |
+| 34 | `ingr_base_code` | `text` | NULL | - | - |
+| 35 | `kfdc_class_no` | `text` | NULL | - | - |
+| 36 | `meft_div_no` | `text` | NULL | - | - |
+| 37 | `class_name` | `text` | NULL | - | - |
+| 38 | `route` | `character varying` | NULL | - | - |
+| 39 | `form_name` | `text` | NULL | - | - |
+| 40 | `hira_ingr_summary` | `text` | NULL | - | - |
+| 41 | `atc_code` | `text` | NULL | - | - |
+| 42 | `atc_lvl4` | `text` | NULL | - | - |
+| 43 | `atc_name` | `text` | NULL | - | - |
+| 44 | `item_image` | `text` | NULL | - | - |
+| 45 | `has_pill_ident` | `boolean` | NULL | - | - |
+| 46 | `drug_shape` | `text` | NULL | - | - |
+| 47 | `color_front` | `text` | NULL | - | - |
+| 48 | `color_back` | `text` | NULL | - | - |
+| 49 | `print_front` | `text` | NULL | - | - |
+| 50 | `print_back` | `text` | NULL | - | - |
+| 51 | `line_front` | `text` | NULL | - | - |
+| 52 | `line_back` | `text` | NULL | - | - |
+| 53 | `length_long` | `text` | NULL | - | - |
+| 54 | `length_short` | `text` | NULL | - | - |
+| 55 | `thickness` | `text` | NULL | - | - |
+| 56 | `has_easy_guide` | `boolean` | NULL | - | - |
+| 57 | `is_bioeq` | `boolean` | NULL | - | - |
+| 58 | `is_comp_drug` | `boolean` | NULL | - | - |
+| 59 | `consign_manufacturer` | `text` | NULL | - | - |
+| 60 | `permit_kind_name` | `character varying(50)` | NULL | - | - |
+| 61 | `product_category` | `character varying(50)` | NULL | - | - |
+| 62 | `industry_type` | `character varying(100)` | NULL | - | - |
+| 63 | `new_drug_class` | `character varying(100)` | NULL | - | - |
+| 64 | `narcotic_kind` | `character varying(100)` | NULL | - | - |
+| 65 | `is_narcotic` | `boolean` | NULL | - | - |
+| 66 | `is_new_drug` | `boolean` | NULL | - | - |
+| 67 | `is_imported` | `boolean` | NULL | - | - |
+| 68 | `has_pn_doc` | `boolean` | NULL | - | - |
+| 69 | `dur_rule_count` | `integer` | NULL | - | - |
+| 70 | `dur_type_codes` | `text[]` | NULL | - | - |
+| 71 | `dur_type_names` | `text[]` | NULL | - | - |
+| 72 | `has_dur_pregnancy` | `boolean` | NULL | - | - |
+| 73 | `has_dur_age` | `boolean` | NULL | - | - |
+| 74 | `has_dur_elderly` | `boolean` | NULL | - | - |
+| 75 | `has_dur_dosage` | `boolean` | NULL | - | - |
+| 76 | `has_dur_duration` | `boolean` | NULL | - | - |
+| 77 | `has_dur_efficacy_dup` | `boolean` | NULL | - | - |
+| 78 | `has_dur_split` | `boolean` | NULL | - | - |
+| 79 | `rank_score` | `double precision` | NULL | - | - |
 
-### `gold.mv_dur_ingr_drugs` (MATVIEW · 17,141건 · 2472 kB)
+### `gold.mv_dur_ingr_drugs` (MATVIEW · 17,141건 · 2304 kB)
 
-- **역할:** gold.mv_dur_ingr_drugs
+- **역할:** [마트] DUR 성분코드별 정상 품목 역매핑 (다제 DUR·병용 품목용)
 - **인덱스:** `idx_gold_mv_dur_ingr_drugs_item`, `idx_gold_mv_dur_ingr_drugs_pk`
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
@@ -1553,7 +1557,7 @@
 
 ### `gold.v_drug_alternatives` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_alternatives
+- **역할:** [서빙 뷰] 동일성분·동일약효 대체가능 의약품 및 안심 대체조제·주의 첨가제 결합 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1586,7 +1590,7 @@
 
 ### `gold.v_drug_bundles` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_bundles
+- **역할:** [서빙 뷰] 묶음의약품(위수탁·동일 제조소 대표 및 쌍둥이약 클러스터) 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1613,7 +1617,7 @@
 
 ### `gold.v_drug_code_packages` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_code_packages
+- **역할:** [서빙 뷰] 포장별 표준바코드(KD)·보험코드(EDI)·급여·약가 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1640,7 +1644,7 @@
 
 ### `gold.v_drug_detail` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_detail
+- **역할:** [서빙 뷰] 품목 단건 상세 히어로·허가·변경이력·대조약·생동성 통합 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1749,7 +1753,7 @@
 
 ### `gold.v_drug_diseases` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_diseases
+- **역할:** [서빙 뷰] 품목 연관 KCD-8 상병코드 매핑 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1767,7 +1771,7 @@
 
 ### `gold.v_drug_dur_combo` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_dur_combo
+- **역할:** [서빙 뷰] 품목 병용금기 성분 조합 및 조건부 비고(remark) 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1786,7 +1790,7 @@
 
 ### `gold.v_drug_dur_combo_drugs` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_dur_combo_drugs
+- **역할:** [서빙 뷰] 병용금기 상대 성분의 실제 국내 유통 의약품 역매핑 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1814,7 +1818,7 @@
 
 ### `gold.v_drug_dur_details` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_dur_details
+- **역할:** [서빙 뷰] 품목 DUR 7대 규칙 + 성분 정량 기준 결합 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1843,7 +1847,7 @@
 
 ### `gold.v_drug_easy_guide` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_easy_guide
+- **역할:** [서빙 뷰] 환자용 쉬운 복약안내 e약은요 전용 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1863,7 +1867,7 @@
 
 ### `gold.v_drug_ident` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_ident
+- **역할:** [서빙 뷰] 식약처 의약품 낱알식별 상세 정보 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1896,7 +1900,7 @@
 
 ### `gold.v_drug_ingredients` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_ingredients
+- **역할:** [서빙 뷰] 파싱 주성분·첨가제 및 원료코드(Mxxxxxx) 목록 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1908,7 +1912,7 @@
 
 ### `gold.v_drug_main_ingrs` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_main_ingrs
+- **역할:** [서빙 뷰] 식약처 공식 주성분 1:N 상세 목록 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1925,7 +1929,7 @@
 
 ### `gold.v_drug_master` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_master
+- **역할:** [서빙 뷰] 검색·목록·집계·역조회 통합 마스터 (mv_drug_master + mv_drug_flags)
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -1934,103 +1938,107 @@
 | 3 | `item_eng_name` | `text` | NULL | - | - |
 | 4 | `entp_name` | `text` | NULL | - | - |
 | 5 | `entp_eng_name` | `text` | NULL | - | - |
-| 6 | `etc_otc_name` | `text` | NULL | - | - |
-| 7 | `cancel_status` | `character varying(20)` | NULL | - | - |
-| 8 | `is_active_permit` | `boolean` | NULL | - | - |
-| 9 | `permit_date` | `date` | NULL | - | - |
-| 10 | `cancel_date` | `date` | NULL | - | - |
-| 11 | `change_date` | `date` | NULL | - | - |
-| 12 | `is_rare_drug` | `boolean` | NULL | - | - |
-| 13 | `appearance` | `text` | NULL | - | - |
-| 14 | `package_unit` | `text` | NULL | - | - |
-| 15 | `storage_method` | `text` | NULL | - | - |
-| 16 | `validity_period` | `text` | NULL | - | - |
-| 17 | `main_ingr_kor` | `text` | NULL | - | - |
-| 18 | `main_ingr_eng` | `text` | NULL | - | - |
-| 19 | `main_ingr_count` | `integer` | NULL | - | - |
-| 20 | `edi_code` | `character varying` | NULL | - | - |
-| 21 | `pay_type` | `character varying(20)` | NULL | - | - |
-| 22 | `max_price` | `bigint` | NULL | - | - |
-| 23 | `price_apply_date` | `date` | NULL | - | - |
-| 24 | `hira_spec` | `character varying(50)` | NULL | - | - |
-| 25 | `hira_unit` | `character varying(30)` | NULL | - | - |
-| 26 | `subst_possible_type` | `character varying(30)` | NULL | - | - |
-| 27 | `edi_count` | `integer` | NULL | - | - |
-| 28 | `barcode_count` | `integer` | NULL | - | - |
-| 29 | `ingr_code` | `character varying` | NULL | - | - |
-| 30 | `ingr_base_code` | `text` | NULL | - | - |
-| 31 | `kfdc_class_no` | `text` | NULL | - | - |
-| 32 | `meft_div_no` | `text` | NULL | - | - |
-| 33 | `class_name` | `text` | NULL | - | - |
-| 34 | `route` | `character varying` | NULL | - | - |
-| 35 | `form_name` | `text` | NULL | - | - |
-| 36 | `hira_ingr_summary` | `text` | NULL | - | - |
-| 37 | `atc_code` | `text` | NULL | - | - |
-| 38 | `atc_lvl4` | `text` | NULL | - | - |
-| 39 | `atc_name` | `text` | NULL | - | - |
-| 40 | `item_image` | `text` | NULL | - | - |
-| 41 | `has_pill_ident` | `boolean` | NULL | - | - |
-| 42 | `drug_shape` | `text` | NULL | - | - |
-| 43 | `color_front` | `text` | NULL | - | - |
-| 44 | `color_back` | `text` | NULL | - | - |
-| 45 | `print_front` | `text` | NULL | - | - |
-| 46 | `print_back` | `text` | NULL | - | - |
-| 47 | `line_front` | `text` | NULL | - | - |
-| 48 | `line_back` | `text` | NULL | - | - |
-| 49 | `length_long` | `text` | NULL | - | - |
-| 50 | `length_short` | `text` | NULL | - | - |
-| 51 | `thickness` | `text` | NULL | - | - |
-| 52 | `has_easy_guide` | `boolean` | NULL | - | - |
-| 53 | `is_bioeq` | `boolean` | NULL | - | - |
-| 54 | `is_comp_drug` | `boolean` | NULL | - | - |
-| 55 | `consign_manufacturer` | `text` | NULL | - | - |
-| 56 | `permit_kind_name` | `character varying(50)` | NULL | - | - |
-| 57 | `product_category` | `character varying(50)` | NULL | - | - |
-| 58 | `industry_type` | `character varying(100)` | NULL | - | - |
-| 59 | `new_drug_class` | `character varying(100)` | NULL | - | - |
-| 60 | `narcotic_kind` | `character varying(100)` | NULL | - | - |
-| 61 | `is_narcotic` | `boolean` | NULL | - | - |
-| 62 | `is_new_drug` | `boolean` | NULL | - | - |
-| 63 | `is_imported` | `boolean` | NULL | - | - |
-| 64 | `has_pn_doc` | `boolean` | NULL | - | - |
-| 65 | `dur_rule_count` | `integer` | NULL | - | - |
-| 66 | `dur_type_codes` | `text[]` | NULL | - | - |
-| 67 | `dur_type_names` | `text[]` | NULL | - | - |
-| 68 | `has_dur_pregnancy` | `boolean` | NULL | - | - |
-| 69 | `has_dur_age` | `boolean` | NULL | - | - |
-| 70 | `has_dur_elderly` | `boolean` | NULL | - | - |
-| 71 | `has_dur_dosage` | `boolean` | NULL | - | - |
-| 72 | `has_dur_duration` | `boolean` | NULL | - | - |
-| 73 | `has_dur_efficacy_dup` | `boolean` | NULL | - | - |
-| 74 | `has_dur_split` | `boolean` | NULL | - | - |
-| 75 | `recall_count` | `integer` | NULL | - | - |
-| 76 | `has_active_recall` | `boolean` | NULL | - | - |
-| 77 | `latest_recall_date` | `date` | NULL | - | - |
-| 78 | `has_renal_info` | `boolean` | NULL | - | - |
-| 79 | `has_hepatic_info` | `boolean` | NULL | - | - |
-| 80 | `parsed_main_ingr_count` | `integer` | NULL | - | - |
-| 81 | `additive_count` | `integer` | NULL | - | - |
-| 82 | `dur_combo_count` | `integer` | NULL | - | - |
-| 83 | `disease_link_count` | `integer` | NULL | - | - |
-| 84 | `monograph_count` | `integer` | NULL | - | - |
-| 85 | `has_monograph` | `boolean` | NULL | - | - |
-| 86 | `bundle_count` | `integer` | NULL | - | - |
-| 87 | `patent_count` | `integer` | NULL | - | - |
-| 88 | `reval_count` | `integer` | NULL | - | - |
-| 89 | `safety_letter_count` | `integer` | NULL | - | - |
-| 90 | `supply_shortage_count` | `integer` | NULL | - | - |
-| 91 | `has_recent_supply_shortage` | `boolean` | NULL | - | - |
-| 92 | `latest_supply_shortage_date` | `date` | NULL | - | - |
-| 93 | `is_supply_report_target` | `boolean` | NULL | - | - |
-| 94 | `supply_report_year` | `smallint` | NULL | - | - |
-| 95 | `admin_disposition_count` | `integer` | NULL | - | - |
-| 96 | `has_active_admin_disposition` | `boolean` | NULL | - | - |
-| 97 | `caution_additive_codes` | `text[]` | NULL | - | - |
-| 98 | `rank_score` | `double precision` | NULL | - | - |
+| 6 | `entp_no` | `character varying(30)` | NULL | - | - |
+| 7 | `biz_reg_no` | `character varying(20)` | NULL | - | - |
+| 8 | `etc_otc_name` | `text` | NULL | - | - |
+| 9 | `cancel_status` | `character varying(20)` | NULL | - | - |
+| 10 | `is_active_permit` | `boolean` | NULL | - | - |
+| 11 | `permit_date` | `date` | NULL | - | - |
+| 12 | `cancel_date` | `date` | NULL | - | - |
+| 13 | `change_date` | `date` | NULL | - | - |
+| 14 | `data_protect_start_date` | `date` | NULL | - | - |
+| 15 | `data_protect_end_date` | `date` | NULL | - | - |
+| 16 | `is_rare_drug` | `boolean` | NULL | - | - |
+| 17 | `appearance` | `text` | NULL | - | - |
+| 18 | `package_unit` | `text` | NULL | - | - |
+| 19 | `storage_method` | `text` | NULL | - | - |
+| 20 | `validity_period` | `text` | NULL | - | - |
+| 21 | `main_ingr_kor` | `text` | NULL | - | - |
+| 22 | `main_ingr_eng` | `text` | NULL | - | - |
+| 23 | `main_ingr_count` | `integer` | NULL | - | - |
+| 24 | `edi_code` | `character varying` | NULL | - | - |
+| 25 | `pay_type` | `character varying(20)` | NULL | - | - |
+| 26 | `max_price` | `bigint` | NULL | - | - |
+| 27 | `price_apply_date` | `date` | NULL | - | - |
+| 28 | `hira_spec` | `character varying(50)` | NULL | - | - |
+| 29 | `hira_unit` | `character varying(30)` | NULL | - | - |
+| 30 | `subst_possible_type` | `character varying(30)` | NULL | - | - |
+| 31 | `edi_count` | `integer` | NULL | - | - |
+| 32 | `barcode_count` | `integer` | NULL | - | - |
+| 33 | `ingr_code` | `character varying` | NULL | - | - |
+| 34 | `ingr_base_code` | `text` | NULL | - | - |
+| 35 | `kfdc_class_no` | `text` | NULL | - | - |
+| 36 | `meft_div_no` | `text` | NULL | - | - |
+| 37 | `class_name` | `text` | NULL | - | - |
+| 38 | `route` | `character varying` | NULL | - | - |
+| 39 | `form_name` | `text` | NULL | - | - |
+| 40 | `hira_ingr_summary` | `text` | NULL | - | - |
+| 41 | `atc_code` | `text` | NULL | - | - |
+| 42 | `atc_lvl4` | `text` | NULL | - | - |
+| 43 | `atc_name` | `text` | NULL | - | - |
+| 44 | `item_image` | `text` | NULL | - | - |
+| 45 | `has_pill_ident` | `boolean` | NULL | - | - |
+| 46 | `drug_shape` | `text` | NULL | - | - |
+| 47 | `color_front` | `text` | NULL | - | - |
+| 48 | `color_back` | `text` | NULL | - | - |
+| 49 | `print_front` | `text` | NULL | - | - |
+| 50 | `print_back` | `text` | NULL | - | - |
+| 51 | `line_front` | `text` | NULL | - | - |
+| 52 | `line_back` | `text` | NULL | - | - |
+| 53 | `length_long` | `text` | NULL | - | - |
+| 54 | `length_short` | `text` | NULL | - | - |
+| 55 | `thickness` | `text` | NULL | - | - |
+| 56 | `has_easy_guide` | `boolean` | NULL | - | - |
+| 57 | `is_bioeq` | `boolean` | NULL | - | - |
+| 58 | `is_comp_drug` | `boolean` | NULL | - | - |
+| 59 | `consign_manufacturer` | `text` | NULL | - | - |
+| 60 | `permit_kind_name` | `character varying(50)` | NULL | - | - |
+| 61 | `product_category` | `character varying(50)` | NULL | - | - |
+| 62 | `industry_type` | `character varying(100)` | NULL | - | - |
+| 63 | `new_drug_class` | `character varying(100)` | NULL | - | - |
+| 64 | `narcotic_kind` | `character varying(100)` | NULL | - | - |
+| 65 | `is_narcotic` | `boolean` | NULL | - | - |
+| 66 | `is_new_drug` | `boolean` | NULL | - | - |
+| 67 | `is_imported` | `boolean` | NULL | - | - |
+| 68 | `has_pn_doc` | `boolean` | NULL | - | - |
+| 69 | `dur_rule_count` | `integer` | NULL | - | - |
+| 70 | `dur_type_codes` | `text[]` | NULL | - | - |
+| 71 | `dur_type_names` | `text[]` | NULL | - | - |
+| 72 | `has_dur_pregnancy` | `boolean` | NULL | - | - |
+| 73 | `has_dur_age` | `boolean` | NULL | - | - |
+| 74 | `has_dur_elderly` | `boolean` | NULL | - | - |
+| 75 | `has_dur_dosage` | `boolean` | NULL | - | - |
+| 76 | `has_dur_duration` | `boolean` | NULL | - | - |
+| 77 | `has_dur_efficacy_dup` | `boolean` | NULL | - | - |
+| 78 | `has_dur_split` | `boolean` | NULL | - | - |
+| 79 | `recall_count` | `integer` | NULL | - | - |
+| 80 | `has_active_recall` | `boolean` | NULL | - | - |
+| 81 | `latest_recall_date` | `date` | NULL | - | - |
+| 82 | `has_renal_info` | `boolean` | NULL | - | - |
+| 83 | `has_hepatic_info` | `boolean` | NULL | - | - |
+| 84 | `parsed_main_ingr_count` | `integer` | NULL | - | - |
+| 85 | `additive_count` | `integer` | NULL | - | - |
+| 86 | `dur_combo_count` | `integer` | NULL | - | - |
+| 87 | `disease_link_count` | `integer` | NULL | - | - |
+| 88 | `monograph_count` | `integer` | NULL | - | - |
+| 89 | `has_monograph` | `boolean` | NULL | - | - |
+| 90 | `bundle_count` | `integer` | NULL | - | - |
+| 91 | `patent_count` | `integer` | NULL | - | - |
+| 92 | `reval_count` | `integer` | NULL | - | - |
+| 93 | `safety_letter_count` | `integer` | NULL | - | - |
+| 94 | `supply_shortage_count` | `integer` | NULL | - | - |
+| 95 | `has_recent_supply_shortage` | `boolean` | NULL | - | - |
+| 96 | `latest_supply_shortage_date` | `date` | NULL | - | - |
+| 97 | `is_supply_report_target` | `boolean` | NULL | - | - |
+| 98 | `supply_report_year` | `smallint` | NULL | - | - |
+| 99 | `admin_disposition_count` | `integer` | NULL | - | - |
+| 100 | `has_active_admin_disposition` | `boolean` | NULL | - | - |
+| 101 | `caution_additive_codes` | `text[]` | NULL | - | - |
+| 102 | `rank_score` | `double precision` | NULL | - | - |
 
 ### `gold.v_drug_materials` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_materials
+- **역할:** [서빙 뷰] 식약처 원료약품 및 분량 정형 파생 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2045,7 +2053,7 @@
 
 ### `gold.v_drug_monographs` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_monographs
+- **역할:** [서빙 뷰] 해외 FDA OpenFDA 19섹션 모노그래프 + 국문 요약 결합 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2093,7 +2101,7 @@
 
 ### `gold.v_drug_organ_dosing` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_organ_dosing
+- **역할:** [서빙 뷰] 신장애·간장애 투여 주의 발췌 문단 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2109,7 +2117,7 @@
 
 ### `gold.v_drug_patents` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_patents
+- **역할:** [서빙 뷰] 식약처 등재특허·국내 특허현황 및 존속만료일 통합 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2128,7 +2136,7 @@
 
 ### `gold.v_drug_price_history` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_price_history
+- **역할:** [서빙 뷰] 보험코드별 약가·급여 SCD Type 2 이력 및 구코드 전환 뷰 (인덱스 푸시다운)
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2151,7 +2159,7 @@
 
 ### `gold.v_drug_recalls` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_recalls
+- **역할:** [서빙 뷰] 품목별 위해의약품 회수·판매중지 이력 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2171,7 +2179,7 @@
 
 ### `gold.v_drug_revaluations` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_revaluations
+- **역할:** [서빙 뷰] 식약처 의약품 재평가(문헌·생동·임상) 결과 이력 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2187,7 +2195,7 @@
 
 ### `gold.v_drug_safety_letters` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_safety_letters
+- **역할:** [서빙 뷰] 품목 연관 식약처 의약품 안전성 서한·속보 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2207,7 +2215,7 @@
 
 ### `gold.v_drug_sections` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_drug_sections
+- **역할:** [서빙 뷰] 식약처 허가 원문(EE/UD/NB/PN) 구조화 문단 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2245,7 +2253,7 @@
 
 ### `gold.v_dur_combo_bidirectional` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_dur_combo_bidirectional
+- **역할:** [보조 뷰] DUR 성분 병용금기(정상) 양방향 전개 + 정방향 우선 중복 제거
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2270,7 +2278,7 @@
 
 ### `gold.v_dur_rules_all` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_dur_rules_all
+- **역할:** [보조 뷰] 식약처 품목 DUR 7종 원천 테이블 통합 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2295,7 +2303,7 @@
 
 ### `gold.v_hira_dgamt_latest` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_hira_dgamt_latest
+- **역할:** [보조 뷰] 심평원 보험코드(edi_code)별 최신 약가·급여 스냅샷
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2321,7 +2329,7 @@
 
 ### `gold.v_hira_std_latest_codes` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_hira_std_latest_codes
+- **역할:** [보조 뷰] 심평원 약가마스터 의약품표준코드(kd_barcode) 활성 스냅샷
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |
@@ -2349,7 +2357,7 @@
 
 ### `gold.v_safety_letters` (VIEW · 뷰(가상) · -)
 
-- **역할:** gold.v_safety_letters
+- **역할:** [서빙 뷰] 식약처 의약품 안전성 서한·속보 전체 목록 뷰
 
 | # | 컬럼명 | 타입 | NULL | 기본값 | 설명 |
 | ---: | --- | --- | :---: | --- | --- |

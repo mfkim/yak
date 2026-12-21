@@ -1,6 +1,8 @@
 # yak — 정식 공공 API 기반 의약품 통합 정보 · 임상/시장 분석 플랫폼
 
-> **최종 동기화:** 2026-12-20 21:48:39 KST · 정상 유통 **35,171품목** (전체 허가 42,653품목) · **DB 78개 오브젝트** · **API 46개** · **백엔드 회귀 테스트 85건**
+<!-- SYNC:METRICS:START -->
+> **최종 동기화:** 2026-12-21 12:06:48 KST · 정상 유통 **35,171품목** (전체 허가 42,653품목) · **DB 78개 오브젝트** · **API 46개** · **백엔드 회귀 테스트 89건**
+<!-- SYNC:METRICS:END -->
 
 수동 CSV 업로드·웹 크롤링·제3자 독점 라이선스를 배제하고, 식약처(MFDS) · 심평원(HIRA) · 통계청(KCD-8) 및 미국 NIH NLM RxNorm(비독점) · FDA openFDA 정식 REST API만으로 구축한 의약품 통합 검색 · 조제/DUR 검수 · 제약 시장 인텔리전스 플랫폼입니다.
 
@@ -21,8 +23,8 @@ yak/
 ├── src/yak/etl/        # 식약처·심평원·해외 API 수집, 텍스트 파싱, KCD-8 매핑, sync 오케스트레이터
 ├── src/yak/api/        # FastAPI 라우터(/api/v1/* 44개), 도메인 서비스(dispense/additive/manuf/updates/companies)
 ├── frontend/           # React 19 SPA (schema.d.ts 자동 생성, /dur · /compare · /updates · /companies 등)
-├── tests/              # pytest 회귀 테스트 (실DB 연동 포함 85건)
-├── scripts/            # sync_docs.py (실DB·OpenAPI 기반 문서 자동 동기화)
+├── tests/              # pytest 회귀 테스트 (실DB 연동 포함)
+├── scripts/            # sync_docs.py (실DB·OpenAPI 기반 문서 6종 자동 동기화)
 └── docs/               # 상세 설계 문서 (api_spec, table_structure_guide, schema_spec, refresh_plan)
 ```
 
