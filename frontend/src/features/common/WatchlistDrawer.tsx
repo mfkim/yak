@@ -7,8 +7,10 @@ import {
   Building2,
   Download,
   FlaskConical,
+  GitCompareArrows,
   Pill,
   Plus,
+  ShieldAlert,
   Star,
   Trash2,
   Upload,
@@ -23,6 +25,11 @@ import {
   downloadCsv,
   formatCsvDateStamp,
 } from "@/lib/csv";
+import {
+  MAX_COMPARE_ITEMS,
+  MAX_DUR_ITEMS,
+  useTrayStore,
+} from "@/stores/useTrayStore";
 import {
   MAX_WATCHLIST_COMPANIES,
   MAX_WATCHLIST_DRUGS,
@@ -57,6 +64,14 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
   const clearAll = useWatchlistStore((s) => s.clearAll);
   const exportSnapshot = useWatchlistStore((s) => s.exportSnapshot);
   const importSnapshot = useWatchlistStore((s) => s.importSnapshot);
+
+  const durItems = useTrayStore((s) => s.durItems);
+  const compareItems = useTrayStore((s) => s.compareItems);
+  const toggleDur = useTrayStore((s) => s.toggleDur);
+  const toggleCompare = useTrayStore((s) => s.toggleCompare);
+
+  const durSeqSet = new Set(durItems.map((i) => i.item_seq));
+  const compareSeqSet = new Set(compareItems.map((i) => i.item_seq));
 
   useEffect(() => {
     if (!open) return;
@@ -355,35 +370,109 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
                 </p>
               ) : (
                 <ul className="divide-y divide-slate-100">
-                  {drugs.map((d) => (
-                    <li
-                      key={d.item_seq}
-                      className="flex items-center justify-between gap-2 py-2.5"
-                    >
-                      <Link
-                        to={`/drugs/${d.item_seq}`}
-                        onClick={onClose}
-                        className="min-w-0 flex-1 group"
+                  {drugs.map((d) => {
+                    const inDur = durSeqSet.has(d.item_seq);
+                    const inCompare = compareSeqSet.has(d.item_seq);
+                    return (
+                      <li
+                        key={d.item_seq}
+                        className="flex items-center justify-between gap-1.5 py-2.5"
                       >
-                        <p className="truncate text-xs font-bold text-slate-800 group-hover:text-brand-700">
-                          {d.item_name}
-                        </p>
-                        <p className="mt-0.5 truncate text-[11px] text-slate-400">
-                          {[d.entp_name, d.edi_code ? `EDI ${d.edi_code}` : null]
-                            .filter(Boolean)
-                            .join(" · ") || d.item_seq}
-                        </p>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => removeDrug(d.item_seq)}
-                        aria-label={`${d.item_name} 관심 해제`}
-                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-600"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </li>
-                  ))}
+                        <Link
+                          to={`/drugs/${d.item_seq}`}
+                          onClick={onClose}
+                          className="min-w-0 flex-1 group"
+                        >
+                          <p className="truncate text-xs font-bold text-slate-800 group-hover:text-brand-700">
+                            {d.item_name}
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                            {[
+                              d.entp_name,
+                              d.edi_code ? `EDI ${d.edi_code}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || d.item_seq}
+                          </p>
+                        </Link>
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = toggleDur({
+                                item_seq: d.item_seq,
+                                item_name: d.item_name,
+                                entp_name: d.entp_name,
+                                etc_otc_name: d.etc_otc_name,
+                              });
+                              if (res === "limit") {
+                                showToast(
+                                  `DUR 점검함은 최대 ${MAX_DUR_ITEMS}개까지 담을 수 있습니다.`,
+                                  "warn",
+                                );
+                              }
+                            }}
+                            aria-pressed={inDur}
+                            aria-label={
+                              inDur
+                                ? `${d.item_name} DUR 점검함에서 제거`
+                                : `${d.item_name} DUR 점검함에 담기`
+                            }
+                            title={inDur ? "DUR 점검함에서 빼기" : "DUR 점검함에 담기"}
+                            className={cn(
+                              "flex h-7 w-7 items-center justify-center rounded-lg transition",
+                              inDur
+                                ? "bg-amber-50 text-amber-600"
+                                : "text-slate-400 hover:bg-slate-100 hover:text-amber-600",
+                            )}
+                          >
+                            <ShieldAlert className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const res = toggleCompare({
+                                item_seq: d.item_seq,
+                                item_name: d.item_name,
+                                entp_name: d.entp_name,
+                                etc_otc_name: d.etc_otc_name,
+                              });
+                              if (res === "limit") {
+                                showToast(
+                                  `비교함은 최대 ${MAX_COMPARE_ITEMS}개까지 담을 수 있습니다.`,
+                                  "warn",
+                                );
+                              }
+                            }}
+                            aria-pressed={inCompare}
+                            aria-label={
+                              inCompare
+                                ? `${d.item_name} 비교함에서 제거`
+                                : `${d.item_name} 비교함에 담기`
+                            }
+                            title={inCompare ? "비교함에서 빼기" : "비교함에 담기"}
+                            className={cn(
+                              "flex h-7 w-7 items-center justify-center rounded-lg transition",
+                              inCompare
+                                ? "bg-brand-50 text-brand-600"
+                                : "text-slate-400 hover:bg-slate-100 hover:text-brand-600",
+                            )}
+                          >
+                            <GitCompareArrows className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeDrug(d.item_seq)}
+                            aria-label={`${d.item_name} 관심 해제`}
+                            title="관심 해제"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-slate-100 hover:text-rose-600"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -483,7 +572,64 @@ export function WatchlistDrawer({ open, onClose }: WatchlistDrawerProps) {
         </div>
 
         {/* 하단 액션 바 */}
-        <div className="space-y-2.5 border-t border-line bg-slate-50/70 px-4 py-3">
+        <div className="space-y-2 border-t border-line bg-slate-50/70 px-4 py-3">
+          {(() => {
+            const canDur = durItems.length >= 2 || drugs.length >= 2;
+            const canCompare = compareItems.length >= 2 || drugs.length >= 2;
+            if (!canDur && !canCompare) return null;
+            return (
+              <div
+                className={cn(
+                  "grid gap-2",
+                  canDur && canCompare ? "grid-cols-2" : "grid-cols-1",
+                )}
+              >
+                {canDur && (
+                  <Link
+                    to={
+                      durItems.length >= 2
+                        ? "/dur"
+                        : `/dur?items=${encodeURIComponent(
+                            drugs
+                              .slice(0, MAX_DUR_ITEMS)
+                              .map((d) => d.item_seq)
+                              .join(","),
+                          )}`
+                    }
+                    onClick={onClose}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-card px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-amber-300 hover:text-amber-700"
+                  >
+                    <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                    {durItems.length >= 2
+                      ? `DUR 점검 (${durItems.length})`
+                      : "관심 DUR 점검"}
+                  </Link>
+                )}
+                {canCompare && (
+                  <Link
+                    to={
+                      compareItems.length >= 2
+                        ? "/compare"
+                        : `/compare?items=${encodeURIComponent(
+                            drugs
+                              .slice(0, MAX_COMPARE_ITEMS)
+                              .map((d) => d.item_seq)
+                              .join(","),
+                          )}`
+                    }
+                    onClick={onClose}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-line bg-surface-card px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-brand-300 hover:text-brand-700"
+                  >
+                    <GitCompareArrows className="h-3.5 w-3.5 text-brand-600" />
+                    {compareItems.length >= 2
+                      ? `비교 (${compareItems.length})`
+                      : "관심 비교"}
+                  </Link>
+                )}
+              </div>
+            );
+          })()}
+
           <div className="grid grid-cols-2 gap-2">
             <Link
               to="/updates?watch=1"

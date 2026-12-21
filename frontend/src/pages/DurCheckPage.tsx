@@ -27,6 +27,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { UnifiedDrugSearchBar } from "@/features/common/UnifiedDrugSearchBar";
+import { WatchlistQuickPicker } from "@/features/common/WatchlistQuickPicker";
 import { formatDate } from "@/lib/format";
 import { useDurHistoryStore } from "@/stores/useDurHistoryStore";
 import {
@@ -174,7 +175,10 @@ export function DurCheckPage() {
   function handleAddSingle(drug: TrayDrugItem) {
     setUndoSnapshot(null);
     if (usingUrlSnapshot) {
-      if (!selectedSet.has(drug.item_seq) && activeSeqs.length < MAX_DUR_ITEMS) {
+      if (selectedSet.has(drug.item_seq)) {
+        const remain = activeSeqs.filter((s) => s !== drug.item_seq);
+        setSearchParams(remain.length > 0 ? { items: remain.join(",") } : {});
+      } else if (activeSeqs.length < MAX_DUR_ITEMS) {
         setSearchParams({ items: [...activeSeqs, drug.item_seq].join(",") });
       }
       return;
@@ -406,6 +410,14 @@ export function DurCheckPage() {
           maxItems={MAX_DUR_ITEMS}
           context="dur"
           onAddSingle={handleAddSingle}
+          onAddBatch={handleAddBatch}
+        />
+
+        <WatchlistQuickPicker
+          selectedSeqs={selectedSet}
+          maxItems={MAX_DUR_ITEMS}
+          context="dur"
+          onToggleDrug={handleAddSingle}
           onAddBatch={handleAddBatch}
         />
 

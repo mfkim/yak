@@ -25,6 +25,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { CsvExportButton } from "@/features/common/CsvExportButton";
 import { DispenseSignalBadges } from "@/features/common/DispenseSignalBadges";
 import { UnifiedDrugSearchBar } from "@/features/common/UnifiedDrugSearchBar";
+import { WatchlistQuickPicker } from "@/features/common/WatchlistQuickPicker";
 import { toCompanyPath } from "@/lib/company";
 import { downloadCsv } from "@/lib/csv";
 import { formatDate, formatPrice } from "@/lib/format";
@@ -110,6 +111,51 @@ export function ComparePage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     });
+  }
+
+  function handleToggleCompareDrug(drug: TrayDrugItem) {
+    setUndoSnapshot(null);
+    if (usingUrlSnapshot) {
+      if (selectedSet.has(drug.item_seq)) {
+        const remain = activeSeqs.filter((s) => s !== drug.item_seq);
+        setSearchParams(remain.length > 0 ? { items: remain.join(",") } : {});
+      } else if (activeSeqs.length < MAX_COMPARE_ITEMS) {
+        setSearchParams({
+          items: [...activeSeqs, drug.item_seq].join(","),
+        });
+      }
+      return;
+    }
+    toggleCompare(drug);
+  }
+
+  function handleAddCompareBatch(incoming: TrayDrugItem[]): BatchAddResult {
+    setUndoSnapshot(null);
+    if (usingUrlSnapshot) {
+      const seen = new Set(activeSeqs);
+      const nextSeqs = [...activeSeqs];
+      let added = 0;
+      let skippedDuplicate = 0;
+      let skippedLimit = 0;
+      for (const d of incoming) {
+        if (seen.has(d.item_seq)) {
+          skippedDuplicate += 1;
+          continue;
+        }
+        if (nextSeqs.length >= MAX_COMPARE_ITEMS) {
+          skippedLimit += 1;
+          continue;
+        }
+        seen.add(d.item_seq);
+        nextSeqs.push(d.item_seq);
+        added += 1;
+      }
+      if (added > 0) {
+        setSearchParams({ items: nextSeqs.join(",") });
+      }
+      return { added, skippedDuplicate, skippedLimit };
+    }
+    return addManyCompare(incoming);
   }
 
   const items = compareQuery.data?.items ?? [];
@@ -286,48 +332,16 @@ export function ComparePage() {
           selectedSeqs={selectedSet}
           maxItems={MAX_COMPARE_ITEMS}
           context="compare"
-          onAddSingle={(drug) => {
-            setUndoSnapshot(null);
-            if (usingUrlSnapshot) {
-              if (!selectedSet.has(drug.item_seq)) {
-                const nextSeqs = [...activeSeqs, drug.item_seq].slice(
-                  0,
-                  MAX_COMPARE_ITEMS,
-                );
-                setSearchParams({ items: nextSeqs.join(",") });
-              }
-              return;
-            }
-            toggleCompare(drug);
-          }}
-          onAddBatch={(incoming: TrayDrugItem[]): BatchAddResult => {
-            setUndoSnapshot(null);
-            if (usingUrlSnapshot) {
-              const seen = new Set(activeSeqs);
-              const nextSeqs = [...activeSeqs];
-              let added = 0;
-              let skippedDuplicate = 0;
-              let skippedLimit = 0;
-              for (const d of incoming) {
-                if (seen.has(d.item_seq)) {
-                  skippedDuplicate += 1;
-                  continue;
-                }
-                if (nextSeqs.length >= MAX_COMPARE_ITEMS) {
-                  skippedLimit += 1;
-                  continue;
-                }
-                seen.add(d.item_seq);
-                nextSeqs.push(d.item_seq);
-                added += 1;
-              }
-              if (added > 0) {
-                setSearchParams({ items: nextSeqs.join(",") });
-              }
-              return { added, skippedDuplicate, skippedLimit };
-            }
-            return addManyCompare(incoming);
-          }}
+          onAddSingle={handleToggleCompareDrug}
+          onAddBatch={handleAddCompareBatch}
+        />
+
+        <WatchlistQuickPicker
+          selectedSeqs={selectedSet}
+          maxItems={MAX_COMPARE_ITEMS}
+          context="compare"
+          onToggleDrug={handleToggleCompareDrug}
+          onAddBatch={handleAddCompareBatch}
         />
 
         {activeSeqs.length > 0 && (
