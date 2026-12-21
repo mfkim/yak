@@ -134,7 +134,8 @@ uv run python scripts/sync_docs.py
 
 | 문서 | 역할 | 동기화 방식 |
 | --- | --- | --- |
-| [`README.md`](README.md) | 프로젝트 개요, 아키텍처, Phase 1·2 기능, 디렉터리 구조, 실행·검증 가이드 | 핵심 지표 자동 동기화 |
+| [`AGENTS.md`](AGENTS.md) | AI 에이전트·개발자 진입점 (현황, 아키텍처 불변 규칙, 검증 체크리스트, 향후 로드맵) | 수동 관리 (계획 확정 시 갱신) |
+| [`README.md`](README.md) | 프로젝트 개요, 아키텍처, Phase 1·2·Track A 기능, 디렉터리 구조, 실행·검증 가이드 | 핵심 지표 자동 동기화 |
 | [`docs/api_spec.md`](docs/api_spec.md) | 백엔드 48개 엔드포인트 계약, 응답/에러(RFC 9457)·캐시 TTL·도메인 규약 | FastAPI OpenAPI 자동 동기화 |
 | [`docs/table_structure_guide.md`](docs/table_structure_guide.md) | 4계층 아키텍처, ER 조인 허브, 마트/인덱스 전략, `pg_depend` 의존성 매트릭스 | `pg_depend` 자동 동기화 |
 | [`docs/schema_spec.md`](docs/schema_spec.md) | PostgreSQL 18 실DB 78개 오브젝트 전체 컬럼·PK/FK/CHECK·보조 인덱스 명세서 | `pg_catalog` 전수 자동 추출 |
