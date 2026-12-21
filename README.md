@@ -46,7 +46,7 @@ flowchart LR
 
 ---
 
-## 2. 핵심 구현 기능 (Phase 1 · Phase 2 완료)
+## 2. 핵심 구현 기능 (Phase 1 · Phase 2 · Track A 완료)
 
 ### 조제 · 복약지도 워크플로우 (Phase 1)
 - **단일 통합 검색 & 바코드 입력 (`UnifiedDrugSearchBar`):** 약품명·성분명·코드 자동완성, 청구프로그램(PM+20/EMR) 다중 줄 붙여넣기, USB 핸드 바코드 스캐너, 카메라/사진 실시간 바코드 스캔(브라우저 `BarcodeDetector` + 자체 EAN-13 스캔라인 디코더 폴백)을 `/dur`·`/compare` 단일 입력창으로 통합
@@ -62,7 +62,7 @@ flowchart LR
 - **제약사 · CMO 포트폴리오 및 규제 리포트 (`/companies`, `/companies/:identifier`):** 사업자등록번호(`biz_reg_no`) 기준 복수 업허가(`entp_no`) 통합, 자사 허가 vs 타사 수탁생산(CMO) 분리, 주력 약효군, 최근 4개년 인허가 추세, 활성/종료 분리 규제 현황
 
 ### 실무 워치리스트 · CSV 내보내기 · 대체조제 통보 (Track A)
-- **비로그인 Local-First ★ 관심 목록 (`useWatchlistStore` · `WatchlistDrawer`):** 품목(최대 300건)·성분(50건)·제약사(50건)를 브라우저 `localStorage`(`yak-watchlist-v1`)에 저장하고, 보험코드(EDI)·표준바코드 다중 붙여넣기 일괄 등록 및 JSON 백업/병합 복원(향후 로그인 동기화 확장 가능 스키마)을 제공합니다.
+- **비로그인 Local-First ★ 관심 목록 (`useWatchlistStore` · `WatchlistDrawer` · `WatchlistQuickPicker`):** 품목(최대 300건)·성분(50건)·제약사(50건)를 브라우저 `localStorage`(`yak-watchlist-v1`)에 저장하고, 보험코드(EDI)·표준바코드 다중 붙여넣기 일괄 등록 및 JSON 백업/병합 복원(향후 로그인 동기화 확장 가능 스키마)을 제공합니다. 또한 드로어에서 DUR 점검함/비교함으로 바로 담거나 실행할 수 있고, `/dur`·`/compare` 화면의 `WatchlistQuickPicker`에서 관심 품목을 개별/일괄로 불러오는 양방향 빠른 연동을 지원합니다.
 - **`/updates` · `/recalls` `[★ 내 관심만]` 서버 필터 (`POST /api/v1/watchlist/updates`, `/safety`):** `yak_api` 읽기 전용 구조를 유지한 채 워치리스트 범위 기준 정확한 탭별 카운트와 교차 페이지네이션을 서버에서 필터링합니다.
 - **MS Excel 완벽 호환 원클릭 CSV 내보내기 (`lib/csv.ts` · `CsvExportButton`):** UTF-8 BOM(`\uFEFF`)·코드값 지수/0 소실 방지(`="064890013"`)·수식 인젝션 방어·분당/일일 추출 빈도 제한을 적용하며, 화면 성격별 한도를 분리합니다(탐색 목록 상위 100건 + 안내 토스트 / 내 워치리스트 최대 300건 / `/compare` 비교 품목 전체).
 - **대체조제 사후통보 문구 원클릭 복사 (`lib/substNotice.ts`):** 대체 의약품 카드에서 원 처방약·대체 의약품·보험코드(EDI)·상한가 차액을 포함한 표준 대체조제 사후통보 문구를 클릭 한 번으로 복사합니다.

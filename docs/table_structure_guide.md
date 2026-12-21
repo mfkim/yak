@@ -33,7 +33,7 @@ flowchart TD
 | `ops` | 2 (Table) | ETL 실행 감사(`etl_run_logs`), 증분 워터마크·WAP 기준(`etl_watermarks`) | 파이프라인 컨텍스트(`yak.ops.etl_run`) 자동 기록 |
 | `src` | 32 (Table) | 식약처·심평원·해외(RxNorm/openFDA) 원천 1:1 정형 저장 | SHA-256 `row_hash` 차등 Upsert(무변경 Zero-WAL), 일반 마스터 Soft Delete, `hira_dgamt` SCD Type 2 이력 누적 |
 | `core` | 8 (Table) | 비정형 허가 XML 파싱, KCD-8 최장일치 Trie 상병 매핑, 안전성 서한·행정처분·FDA 모노그래프 브리지 | `pg_temp` 대조 Stale Pruning(변경 품목/전량 정합성 동기화) |
-| `gold` | 36 (MV 5 · View 31) | 보조 정규화 뷰(5) + 5대 Materialized View + `yak_api` 읽기 전용 서빙 뷰(26) | `pg_try_advisory_lock` 하에 2단계 `CONCURRENTLY` 무중단 갱신 + Redis `yak:cache:ver` O(1) 무효화 |
+| `gold` | 36 (MV 5 · View 31) | 보조 정규화 뷰(4) + 5대 Materialized View + `yak_api` 읽기 전용 서빙 뷰(27) | `pg_try_advisory_lock` 하에 2단계 `CONCURRENTLY` 무중단 갱신 + Redis `yak:cache:ver` O(1) 무효화 |
 
 ### 스키마별 도메인 구성 요약
 
