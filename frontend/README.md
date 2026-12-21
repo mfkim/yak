@@ -11,7 +11,7 @@
 </p>
 
 <!-- SYNC:META:START -->
-> **최종 동기화:** 2026-12-21 19:59:47 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
+> **최종 동기화:** 2026-12-21 22:06:43 KST · React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · TanStack Query v5 · Zustand · Oxlint
 <!-- SYNC:META:END -->
 
 백엔드 FastAPI OpenAPI 스키마(`src/api/schema.d.ts`)와 `openapi-fetch`로 1:1 정적 타입 결합된 YAK 웹 클라이언트입니다.
@@ -45,7 +45,7 @@ frontend/src/
 ├── components/   # 공용 레이아웃(AppShell · TopHeader · FloatingTrayBar · RouteErrorBoundary) 및 UI 원자 컴포넌트
 ├── stores/       # Zustand 클라이언트 영속 상태 (useTrayStore: 비교함/DUR함 · useDurHistoryStore: 최근 점검 · useWatchlistStore: 관심 목록 · useRecentStore: 최근 본 약/검색어)
 ├── lib/          # 바코드 디코더(barcodeDecoder.ts), Excel CSV(csv.ts), 대체조제 문구(substNotice.ts), 복약 요약 복사(drugSummaryCopy.ts), 식약처/심평원/업체 유틸(mfds.ts, hira.ts, company.ts)
-└── hooks/        # 공용 훅 (useDebounce 등)
+└── hooks/        # 공용 훅 (useDebounce · usePageMeta 등)
 ```
 
 ### 핵심 공통 모듈 및 UX 정책

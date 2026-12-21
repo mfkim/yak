@@ -29,6 +29,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { CsvExportButton } from "@/features/common/CsvExportButton";
 import { WatchlistButton } from "@/features/common/WatchlistButton";
 import { useDebounce } from "@/hooks/useDebounce";
+import { usePageMeta } from "@/hooks/usePageMeta";
 import { cn } from "@/lib/cn";
 import { formatBizRegNo, toCompanyPath } from "@/lib/company";
 import { CSV_EXPLORE_MAX_ROWS, downloadCsv } from "@/lib/csv";
@@ -77,6 +78,19 @@ function CompanyDetailView({ identifier }: { identifier: string }) {
   });
 
   const resolvedKey = detailQuery.data?.profile.company_key ?? identifier;
+  const companyProfile = detailQuery.data?.profile;
+  const companyPortfolio = detailQuery.data?.portfolio;
+
+  usePageMeta({
+    title: companyProfile
+      ? `${companyProfile.display_name} — 의약품 허가·CMO 수탁·규제 리포트 | YAK`
+      : "제약사 · CMO 포트폴리오 리포트 | YAK",
+    description:
+      companyProfile && companyPortfolio
+        ? `${companyProfile.display_name} 정상 허가 의약품 ${formatNumber(companyPortfolio.active_permit_count)}품목(전체 ${formatNumber(companyPortfolio.active_permit_count + companyPortfolio.inactive_permit_count)}품목), CMO 수탁 현황, 주력 약효군 및 규제 리포트.`
+        : undefined,
+    canonicalPath: `/companies/${encodeURIComponent(resolvedKey)}`,
+  });
 
   const drugsParams: CompanyDrugsQuery = {
     scope,

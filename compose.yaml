@@ -81,6 +81,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       TZ: Asia/Seoul
     depends_on:
       postgres:

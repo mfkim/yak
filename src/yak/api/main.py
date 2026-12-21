@@ -12,6 +12,7 @@ from yak.api.core.config import ApiSettings, get_api_settings
 from yak.api.core.database import create_api_engine
 from yak.api.core.exceptions import register_exception_handlers
 from yak.api.core.middleware import RequestContextMiddleware
+from yak.api.routers.seo import router as seo_router
 from yak.api.routers.system import router as system_router
 from yak.api.routers.v1.router import api_v1_router
 
@@ -79,6 +80,7 @@ def create_app(settings: ApiSettings | None = None) -> FastAPI:
     register_exception_handlers(app, is_dev=cfg.is_dev)
 
     app.include_router(system_router)
+    app.include_router(seo_router)
     app.include_router(api_v1_router, prefix=cfg.api_v1_prefix)
     return app
 

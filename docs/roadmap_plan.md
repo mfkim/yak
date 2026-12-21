@@ -12,8 +12,8 @@
 | --- | --- | :---: |
 | **Track B1** | 의약품 데이터 정확성 · 신뢰 기반 (기준일 · 임상판정 감사 · 파서 정제 · 무인배치/알림) | 완료 |
 | **Track B2** | 화면 다이어트(덜어내기) & 실무 편리함 (헤더/히어로 정리 · `/` 단축키 · 최근 본 약 · `?tab=` URL) | 완료 |
-| **Track B3** | 검색 유입(SEO) · 링크 공유 기반 (동적 타이틀 · 서버 메타/OG/JSON-LD 주입 · `robots.txt` · `sitemap.xml`) | 다음 예정 |
-| **Track B4** | 재방문 · 락인 고도화 (FDA 모노그래프 국문 임상약리 요약 · 선택적 로그인/워치리스트 동기화/변동 알림) | 예정 |
+| **Track B3** | 검색 유입(SEO) · 링크 공유 기반 (동적 타이틀 · 서버 메타/OG/JSON-LD 주입 · `robots.txt` · `sitemap.xml`) | 완료 |
+| **Track B4** | 재방문 · 락인 고도화 (FDA 모노그래프 국문 임상약리 요약 · 선택적 로그인/워치리스트 동기화/변동 알림) | 다음 예정 |
 
 ---
 
@@ -57,10 +57,10 @@
 
 ## Track B3. 검색 유입(SEO) · 링크 공유 기반 구축
 
-- [ ] **클라이언트 동적 메타 (`usePageMeta`)**: 모든 라우트별 고유 `<title>` · `<meta name="description">` 반영
-- [ ] **경량 서버 메타/OG/JSON-LD 주입**: SSR 전면 이관 없이 `/drugs/:itemSeq`, `/companies/:identifier`, `/updates`, `/recalls` HTML 응답에 실DB 기반 `<title>`, `description`, `og:*`, `canonical`, `schema.org/Drug` JSON-LD 주입 (네이버·구글 색인 및 카카오톡·슬랙 링크 미리보기 대응)
-- [ ] **검색엔진 색인 엔드포인트**: `/robots.txt` 및 분할 `/sitemap.xml` (활성 35,171품목 + 주요 제약사 + 도구 페이지, Redis 캐시)
-- [ ] **공유 URL 통일**: `/drugs/:seq?tab=...`, `/dur?items=...`, `/compare?items=...` 링크 복사 UX 통일
+- [x] **클라이언트 동적 메타 (`usePageMeta` · `AppShell` · 상세/검색 페이지)**: 모든 라우트별 고유 `<title>` · `<meta name="description">` · `og:*` · `canonical` 동적 반영
+- [x] **경량 서버 메타/OG/JSON-LD 주입 (`routers/seo.py` · `seo_service.py` · Nginx `/_seo/render`)**: SSR 이관 없이 `/`, `/drugs/:itemSeq`, `/companies/:identifier`, `/updates`, `/recalls` 등 진입 시 실DB 기반 `<title>`, `description`, `og:*`, `canonical`, `schema.org/Drug`·`Organization`·`WebSite` JSON-LD 동적 주입 + 미존재 품목/제약사 HTTP 404(`noindex`) 및 백엔드 장애 시 `/index.html` 자동 폴백
+- [x] **검색엔진 색인 엔드포인트**: `/robots.txt`, `/sitemap.xml` 인덱스, `/sitemap-static.xml`, `/sitemap-companies.xml`, 5,000품목 단위 분할 `/sitemap-drugs-{page}.xml` (Redis 캐싱 · gzip 압축)
+- [x] **공유 URL 통일**: `/drugs/:seq?tab=...`, `/dur?items=...`, `/compare?items=...` 및 메신저(카카오톡·슬랙·네이버·구글) 프록시 이미지(`/mfds-img/...`) 미리보기 대응
 
 ---
 
