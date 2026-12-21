@@ -194,7 +194,7 @@ def register_exception_handlers(app: FastAPI, *, is_dev: bool) -> None:
 class CompanyNotFoundError(NotFoundError):
     def __init__(self, identifier: str) -> None:
         super().__init__(
-            detail=f"식별자 '{identifier}'에 해당하는 제약사(업체)이 존재하지 않습니다.",
+            detail=f"식별자 '{identifier}'에 해당하는 제약사(업체)가 존재하지 않습니다.",
             code="COMPANY_NOT_FOUND",
-            title="제약사(업체)을 찾을 수 없습니다",
+            title="제약사(업체)를 찾을 수 없습니다",
         )

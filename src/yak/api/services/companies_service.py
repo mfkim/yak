@@ -212,7 +212,7 @@ def _load_company_index(
         "norm_to_company_key": norm_to_company_key,
         "outsourced_item_seqs": sorted(outsourced_item_seqs),
     }
-    cache.set_json(cache_key, payload, ttl=settings.ttl_search)
+    cache.set_json(cache_key, payload, ttl=settings.ttl_meta)
     return payload
 
 

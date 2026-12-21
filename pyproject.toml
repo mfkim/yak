@@ -1,7 +1,7 @@
 [project]
 name = "yak"
 version = "0.1.0"
-description = "Add your description here"
+description = "정식 공공 API 기반 의약품 통합 정보 · 임상/시장 분석 플랫폼"
 readme = "README.md"
 authors = [
     { name = "Mingu Kim", email = "mingufkim@gmail.com" }

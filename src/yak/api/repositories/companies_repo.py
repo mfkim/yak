@@ -34,7 +34,7 @@ def fetch_company_directory_agg(conn: Connection) -> list[dict[str, Any]]:
                            COALESCE(d.is_new_drug, FALSE) AS is_new_drug,
                            COALESCE(d.is_comp_drug, FALSE) AS is_comp_drug,
                            COALESCE(d.has_active_recall, FALSE) AS has_active_recall
-                    FROM gold.v_drug_detail d
+                    FROM gold.v_drug_master d
                     WHERE NULLIF(BTRIM(d.entp_name), '') IS NOT NULL
                 ),
                 class_ranked AS (
@@ -121,7 +121,7 @@ def fetch_active_cmo_links_raw(conn: Connection) -> list[dict[str, Any]]:
                            {_GROUP_KEY_SQL} AS owner_raw_key,
                            BTRIM(d.entp_name) AS owner_entp_name,
                            d.consign_manufacturer
-                    FROM gold.v_drug_detail d
+                    FROM gold.v_drug_master d
                     WHERE d.is_active_permit
                       AND NULLIF(BTRIM(d.entp_name), '') IS NOT NULL
                 ),
@@ -209,7 +209,7 @@ def fetch_company_own_drugs(
                        COALESCE(d.admin_disposition_count, 0) AS admin_disposition_count,
                        COALESCE(d.has_active_admin_disposition, FALSE) AS has_active_admin_disposition,
                        COALESCE(d.rank_score, 0) AS rank_score
-                FROM gold.v_drug_detail d
+                FROM gold.v_drug_master d
                 WHERE BTRIM(d.entp_name) = ANY(:entp_names)
                 """
             ),

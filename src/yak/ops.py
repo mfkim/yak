@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import hashlib
+import logging
+import threading
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -9,9 +12,75 @@ from sqlalchemy import text
 from yak.config import get_settings
 from yak.db import UpsertStats, get_engine
 
+logger = logging.getLogger("yak.ops")
+
 
 class WapViolationError(RuntimeError):
     """직전 정상 스냅샷 대비 비정상적 건수 급감 감지(WAP 품질 게이트 차단)."""
+
+
+class PipelineLockError(RuntimeError):
+    """다른 ETL 동기화 또는 마트 갱신 프로세스가 이미 실행 중일 때 발생."""
+
+
+_LOCK_GUARD = threading.RLock()
+_HELD_LOCKS: dict[str, int] = {}
+
+
+def _advisory_lock_key(lock_name: str) -> int:
+    digest = hashlib.sha256(lock_name.encode("utf-8")).digest()[:8]
+    return int.from_bytes(digest, byteorder="big", signed=True)
+
+
+@contextmanager
+def pipeline_lock(lock_name: str = "yak:pipeline") -> Iterator[None]:
+    """PostgreSQL 세션 단위 Advisory Lock(재진입 지원)으로 배치·마트 갱신 동시 실행 차단."""
+    with _LOCK_GUARD:
+        held = _HELD_LOCKS.get(lock_name, 0)
+        if held > 0:
+            _HELD_LOCKS[lock_name] = held + 1
+            reentered = True
+        else:
+            reentered = False
+
+    if reentered:
+        try:
+            yield
+        finally:
+            with _LOCK_GUARD:
+                rem = _HELD_LOCKS.get(lock_name, 1) - 1
+                if rem <= 0:
+                    _HELD_LOCKS.pop(lock_name, None)
+                else:
+                    _HELD_LOCKS[lock_name] = rem
+        return
+
+    key = _advisory_lock_key(lock_name)
+    engine = get_engine()
+    conn = engine.connect().execution_options(isolation_level="AUTOCOMMIT")
+    acquired = False
+    try:
+        acquired = bool(
+            conn.execute(
+                text("SELECT pg_try_advisory_lock(:key)"), {"key": key}
+            ).scalar_one()
+        )
+        if not acquired:
+            raise PipelineLockError(
+                f"다른 yak 배치/갱신 작업이 이미 실행 중입니다 (lock={lock_name})."
+            )
+        with _LOCK_GUARD:
+            _HELD_LOCKS[lock_name] = 1
+        yield
+    finally:
+        if acquired:
+            with _LOCK_GUARD:
+                _HELD_LOCKS.pop(lock_name, None)
+            try:
+                conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": key})
+            except Exception as exc:  # noqa: BLE001
+                logger.debug("Advisory unlock ignored (connection closing): %s", exc)
+        conn.close()
 
 
 @dataclass
