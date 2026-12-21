@@ -22,9 +22,9 @@
 
 | 경로 | 페이지 컴포넌트 | 핵심 기능 |
 | --- | --- | --- |
-| `/` | `HomePage` | 통합 자동완성·연관 검색(`mode=smart`), 실무 주요 품목/질환 예시 칩, 최신 회수·안전성 서한 브리핑 |
+| `/` | `HomePage` | 통합 자동완성·연관 검색(`/`·`Ctrl/Cmd+K` 단축키, 최근 본 약·최근 검색어 드롭다운), 최근 본 약·관심 목록 빠른 스트립, 허가·약가·특허 변동 요약, 최신 회수·안전성 서한 브리핑 |
 | `/drugs`, `/drugs/advanced` | `SearchPage`, `AdvancedDrugSearchPage` | 다중 조건 필터, 유통 중/중지 Facet, DUR 점검함·비교함 즉시 담기 |
-| `/drugs/:itemSeq` | `DrugDetailPage` | 상세 히어로(반알 분할·산제 분쇄 신호등, 업체 리포트 직결, ★ 관심 품목/성분), 7탭 상세 정보, 약가·CMO 스펙트럼, 원클릭 안심 대체조제·주의 첨가제 제외 필터·CSV(최대 100건)·대체조제 통보 문구 복사 |
+| `/drugs/:itemSeq` | `DrugDetailPage` | 상세 히어로(핵심 배지·보조 태그 분리, 반알 분할·산제 분쇄 신호등, 복약·실무 핵심 요약 1클릭 복사, A4 인쇄, 업체 리포트 직결, ★ 관심 품목/성분), `?tab=` URL 동기화 7탭 상세 정보, 약가·CMO 스펙트럼, 원클릭 안심 대체조제·주의 첨가제 제외 필터·CSV(최대 100건)·대체조제 통보 문구 복사 |
 | `/ident` | `PillIdentPage` | 모양·색상·제형·분할선·각인 기반 낱알 식별 역검색 |
 | `/dur` | `DurCheckPage` | 단일 통합 입력창(약품명/코드/EMR 다중 줄 붙여넣기/핸드 스캐너/카메라 바코드 스캔), 관심 품목 빠른 담기(`WatchlistQuickPicker`), 병용금기·효능군/동일성분 중복·산제/분할 적합성 일괄 판정, 최근 점검 내역(`useDurHistoryStore`) |
 | `/compare` | `ComparePage` | 최대 5개 의약품 스펙·상한가·동일제조·산제/분할선·주의 첨가제·특허·DUR 매트릭스 비교, 관심 품목 빠른 담기(`WatchlistQuickPicker`), 전체 CSV 내보내기 |
@@ -43,13 +43,13 @@ frontend/src/
 ├── pages/        # 라우트별 Lazy-loaded 페이지 컴포넌트 13종
 ├── features/     # 도메인 기능 모듈 (common · search · drug-detail)
 ├── components/   # 공용 레이아웃(AppShell · TopHeader · FloatingTrayBar · RouteErrorBoundary) 및 UI 원자 컴포넌트
-├── stores/       # Zustand 클라이언트 영속 상태 (useTrayStore: 비교함/DUR함 · useDurHistoryStore: 최근 점검 · useWatchlistStore: 관심 목록)
-├── lib/          # 바코드 디코더(barcodeDecoder.ts), Excel CSV(csv.ts), 대체조제 문구(substNotice.ts), 식약처/심평원/업체 유틸(mfds.ts, hira.ts, company.ts)
+├── stores/       # Zustand 클라이언트 영속 상태 (useTrayStore: 비교함/DUR함 · useDurHistoryStore: 최근 점검 · useWatchlistStore: 관심 목록 · useRecentStore: 최근 본 약/검색어)
+├── lib/          # 바코드 디코더(barcodeDecoder.ts), Excel CSV(csv.ts), 대체조제 문구(substNotice.ts), 복약 요약 복사(drugSummaryCopy.ts), 식약처/심평원/업체 유틸(mfds.ts, hira.ts, company.ts)
 └── hooks/        # 공용 훅 (useDebounce 등)
 ```
 
 ### 핵심 공통 모듈 및 UX 정책
-- **서버 상태 vs 클라이언트 상태 분리:** 모든 API 응답은 TanStack Query v5(`queryKeys.ts`)로 캐싱하고, 브라우저 영속 상태(비교함 최대 5품목 · DUR 점검함 최대 20품목 · 워치리스트 품목 300/성분 50/제약사 50 · 최근 점검 이력 · 라이트/다크 테마)만 Zustand/localStorage로 관리합니다.
+- **서버 상태 vs 클라이언트 상태 분리:** 모든 API 응답은 TanStack Query v5(`queryKeys.ts`)로 캐싱하고, 브라우저 영속 상태(비교함 최대 5품목 · DUR 점검함 최대 20품목 · 워치리스트 품목 300/성분 50/제약사 50 · 최근 점검 이력 · 최근 본 약/검색어 · 라이트/다크 테마)만 Zustand/localStorage로 관리합니다.
 - **실무 워치리스트 & Excel CSV (`WatchlistDrawer.tsx`, `WatchlistQuickPicker.tsx`, `CsvExportButton.tsx`, `lib/csv.ts`, `lib/substNotice.ts`):** 헤더 `★` 드로어에서 관심 품목·성분·제약사 관리, EDI 일괄 등록, JSON 백업/병합 복원, 전체 워치리스트 CSV(최대 300건) 및 DUR 점검함·비교함 바로 담기/실행을 지원하며, `/dur`·`/compare`에서는 `WatchlistQuickPicker`로 관심 품목을 개별/일괄 불러올 수 있습니다. CSV 내보내기에는 UTF-8 BOM, 코드값 텍스트 포맷(`="..."`), 분당/일일 추출 제한을 기본 적용합니다.
 - **통합 바코드/코드 입력 (`UnifiedDrugSearchBar.tsx`, `CameraBarcodeDialog.tsx`, `barcodeDecoder.ts`):** 브라우저 `BarcodeDetector` API를 우선 사용하고, 미지원 브라우저(Safari 등)에서는 자체 EAN-13 스캔라인 디코더로 자동 폴백합니다.
 - **이미지 · PDF 프록시 (`DrugThumb.tsx`, `MfdsPdfDialog.tsx`, `lib/mfds.ts`):** 모든 식약처 이미지(`/mfds-img/`)와 공식 PDF(`/mfds-pdf/view/`, `/mfds-pdf/download/`)는 Nginx(개발 시 Vite 프록시)를 경유해 교차 사이트 쿠키 경고·429·CORS를 차단합니다.

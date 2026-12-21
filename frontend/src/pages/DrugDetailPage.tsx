@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useRef, useState, type KeyboardEvent } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useRef, type KeyboardEvent } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ApiError, apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Button } from "@/components/ui/Button";
@@ -19,12 +19,46 @@ import { IngredientsFdaTab } from "@/features/drug-detail/IngredientsFdaTab";
 import { PermitTab } from "@/features/drug-detail/PermitTab";
 import { ReimbursementDiseaseTab } from "@/features/drug-detail/ReimbursementDiseaseTab";
 import { SpecialRecallTab } from "@/features/drug-detail/SpecialRecallTab";
+import { useRecentStore } from "@/stores/useRecentStore";
+
+const VALID_DETAIL_TABS: ReadonlySet<DetailSectionKey> = new Set([
+  "permit",
+  "guide",
+  "ingredients",
+  "dur",
+  "reimbursement",
+  "diseases",
+  "special",
+]);
+
+function parseTabParam(raw: string | null): DetailSectionKey {
+  if (raw && VALID_DETAIL_TABS.has(raw as DetailSectionKey)) {
+    return raw as DetailSectionKey;
+  }
+  return "permit";
+}
 
 export function DrugDetailPage() {
   const { itemSeq = "" } = useParams();
-  const [activeSection, setActiveSection] =
-    useState<DetailSectionKey>("permit");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSection = parseTabParam(searchParams.get("tab"));
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const recordRecentDrug = useRecentStore((s) => s.recordDrug);
+
+  function setActiveSection(next: DetailSectionKey) {
+    setSearchParams(
+      (prev) => {
+        const updated = new URLSearchParams(prev);
+        if (next === "permit") {
+          updated.delete("tab");
+        } else {
+          updated.set("tab", next);
+        }
+        return updated;
+      },
+      { replace: false },
+    );
+  }
 
   const detailQuery = useQuery({
     queryKey: queryKeys.drugs.detail(itemSeq),
@@ -36,6 +70,19 @@ export function DrugDetailPage() {
         }),
       ).data,
   });
+
+  useEffect(() => {
+    const d = detailQuery.data;
+    if (!d) return;
+    recordRecentDrug({
+      item_seq: d.item_seq,
+      item_name: d.item_name,
+      entp_name: d.entp_name,
+      etc_otc_name: d.etc_otc_name,
+      pay_type_label: d.pay_type_label,
+      edi_code: d.edi_code,
+    });
+  }, [detailQuery.data, recordRecentDrug]);
 
   if (detailQuery.isPending) {
     return (

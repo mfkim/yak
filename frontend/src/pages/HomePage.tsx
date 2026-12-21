@@ -2,12 +2,16 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
+  Activity,
   AlertOctagon,
   ArrowRight,
+  Building2,
+  Clock,
   Megaphone,
   Pill,
   Search,
   ShieldAlert,
+  Star,
 } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
@@ -17,6 +21,8 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SearchAutocompleteBox } from "@/features/search/SearchAutocompleteBox";
 import { formatDate, formatNumber } from "@/lib/format";
+import { useRecentStore } from "@/stores/useRecentStore";
+import { useWatchlistStore } from "@/stores/useWatchlistStore";
 
 const QUICK_ACTIONS = [
   {
@@ -47,6 +53,11 @@ const SMART_SUGGESTED_QUERIES = [
 
 export function HomePage() {
   const [heroSmartMode, setHeroSmartMode] = useState(false);
+  const recentDrugs = useRecentStore((s) => s.recentDrugs);
+  const watchDrugCount = useWatchlistStore((s) => s.drugs.length);
+  const watchIngrCount = useWatchlistStore((s) => s.ingredients.length);
+  const watchCompanyCount = useWatchlistStore((s) => s.companies.length);
+  const watchlistTotal = watchDrugCount + watchIngrCount + watchCompanyCount;
 
   useEffect(() => {
     function handleSmartMode(event: Event) {
@@ -61,6 +72,13 @@ export function HomePage() {
     staleTime: 5 * 60_000,
     queryFn: async () =>
       unwrapApi(await apiClient.GET("/api/v1/meta/filters")).data,
+  });
+
+  const updatesSummaryQuery = useQuery({
+    queryKey: queryKeys.updates.summary(),
+    staleTime: 5 * 60_000,
+    queryFn: async () =>
+      unwrapApi(await apiClient.GET("/api/v1/updates/summary")).data,
   });
 
   const recallsQuery = useQuery({
@@ -97,6 +115,7 @@ export function HomePage() {
 
   const recallList = recallsQuery.data?.data ?? [];
   const safetyLetterList = safetyLettersQuery.data?.data ?? [];
+  const updatesSummary = updatesSummaryQuery.data;
 
   return (
     <div className="hero-radial-bg pb-16">
@@ -158,7 +177,146 @@ export function HomePage() {
             />
           </div>
         )}
+
+        {(recentDrugs.length > 0 || watchlistTotal > 0) && (
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-white/85 px-4 py-3 text-left shadow-xs">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+                <Clock className="h-3.5 w-3.5 text-slate-400" />
+                최근 본 약
+              </span>
+              {recentDrugs.length > 0 ? (
+                recentDrugs.slice(0, 4).map((drug) => (
+                  <Link
+                    key={drug.item_seq}
+                    to={`/drugs/${drug.item_seq}`}
+                    className="max-w-[14rem] truncate rounded-full border border-line bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-brand-200 hover:bg-brand-50/70 hover:text-brand-700"
+                  >
+                    {drug.item_name}
+                  </Link>
+                ))
+              ) : (
+                <span className="text-xs text-slate-400">
+                  아직 조회한 품목이 없습니다
+                </span>
+              )}
+            </div>
+
+            {watchlistTotal > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(new Event("yak:open-watchlist-drawer"))
+                }
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/80 px-3 py-1 text-xs font-semibold text-amber-800 transition hover:bg-amber-100/80"
+              >
+                <Star className="h-3.5 w-3.5 fill-amber-500 text-amber-500" />
+                <span>내 관심 {formatNumber(watchlistTotal)}</span>
+              </button>
+            )}
+          </div>
+        )}
       </section>
+
+      {updatesSummary && (
+        <section className="mx-auto max-w-5xl px-4 pb-5 sm:px-6">
+          <div className="rounded-2xl border border-line bg-white p-4 shadow-[var(--shadow-card)] sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
+                  <Activity className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    허가 · 약가 · 특허 변동 현황
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    실무 변동 모니터링 및 제약사·CMO 포트폴리오
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <Link
+                  to="/companies"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 transition hover:text-brand-700"
+                >
+                  <Building2 className="h-3.5 w-3.5" />
+                  제약사·CMO
+                </Link>
+                <Link
+                  to="/updates"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 transition hover:text-brand-600"
+                >
+                  변동 보드
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <Link
+                to="/updates?tab=permits"
+                className="rounded-xl bg-slate-50/90 px-3 py-2.5 transition hover:bg-brand-50/60"
+              >
+                <p className="text-[11px] font-medium text-slate-500">
+                  최근 30일 신규 허가
+                </p>
+                <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                  {formatNumber(updatesSummary.recent_permits_30d)}
+                  <span className="ml-0.5 font-sans text-xs font-semibold text-slate-500">
+                    건
+                  </span>
+                </p>
+              </Link>
+              <Link
+                to="/updates?tab=changes"
+                className="rounded-xl bg-slate-50/90 px-3 py-2.5 transition hover:bg-brand-50/60"
+              >
+                <p className="text-[11px] font-medium text-slate-500">
+                  최근 30일 허가 변경
+                </p>
+                <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                  {formatNumber(updatesSummary.recent_changes_30d)}
+                  <span className="ml-0.5 font-sans text-xs font-semibold text-slate-500">
+                    건
+                  </span>
+                </p>
+              </Link>
+              <Link
+                to="/updates?tab=pricing"
+                className="rounded-xl bg-slate-50/90 px-3 py-2.5 transition hover:bg-brand-50/60"
+              >
+                <p className="text-[11px] font-medium text-slate-500">
+                  최신 고시 약가
+                  {updatesSummary.latest_price_apply_date
+                    ? ` (${formatDate(updatesSummary.latest_price_apply_date)})`
+                    : ""}
+                </p>
+                <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                  {formatNumber(updatesSummary.latest_price_notice_count)}
+                  <span className="ml-0.5 font-sans text-xs font-semibold text-slate-500">
+                    건
+                  </span>
+                </p>
+              </Link>
+              <Link
+                to="/updates?tab=exclusivity"
+                className="rounded-xl bg-slate-50/90 px-3 py-2.5 transition hover:bg-brand-50/60"
+              >
+                <p className="text-[11px] font-medium text-slate-500">
+                  3년 내 독점권 만료
+                </p>
+                <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                  {formatNumber(updatesSummary.expiring_exclusivity_36m)}
+                  <span className="ml-0.5 font-sans text-xs font-semibold text-slate-500">
+                    건
+                  </span>
+                </p>
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 pb-12 sm:px-6 lg:grid-cols-2">
         {/* 1) 회수·판매중지 알림 */}

@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { ArrowUpRight, Network, Search, X } from "lucide-react";
+import { ArrowUpRight, Clock, Network, Pill, Search, X } from "lucide-react";
 import { apiClient, unwrapApi } from "@/api/client";
 import { queryKeys } from "@/api/queryKeys";
 import { Badge } from "@/components/ui/Badge";
@@ -10,6 +16,7 @@ import { ImeInput } from "@/components/ui/ImeInput";
 import { useDebounce } from "@/hooks/useDebounce";
 import { cn } from "@/lib/cn";
 import { isCodeQuery } from "@/lib/format";
+import { useRecentStore } from "@/stores/useRecentStore";
 
 interface SearchAutocompleteBoxProps {
   variant: "hero" | "header";
@@ -24,11 +31,20 @@ export function SearchAutocompleteBox({
 }: SearchAutocompleteBoxProps) {
   const navigate = useNavigate();
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const [query, setQuery] = useState(initialQuery);
   const [smartMode, setSmartMode] = useState(initialSmart);
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
+
+  const recentDrugs = useRecentStore((s) => s.recentDrugs);
+  const recentQueries = useRecentStore((s) => s.recentQueries);
+  const recordQuery = useRecentStore((s) => s.recordQuery);
+  const removeRecentDrug = useRecentStore((s) => s.removeDrug);
+  const removeRecentQuery = useRecentStore((s) => s.removeQuery);
+  const clearRecentDrugs = useRecentStore((s) => s.clearDrugs);
+  const clearRecentQueries = useRecentStore((s) => s.clearQueries);
 
   const trimmed = query.trim();
   const debounced = useDebounce(trimmed, 200);
@@ -67,11 +83,43 @@ export function SearchAutocompleteBox({
     return () => document.removeEventListener("mousedown", onOutsideClick);
   }, []);
 
+  // 전역 검색 단축키: '/' 또는 'Ctrl/Cmd + K'
+  useEffect(() => {
+    function onGlobalKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.isComposing) return;
+      const isCmdK =
+        (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target !== null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      const isSlash =
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !isEditable;
+
+      if (!isCmdK && !isSlash) return;
+      if (!inputRef.current) return;
+      event.preventDefault();
+      inputRef.current.focus();
+      inputRef.current.select();
+      setOpen(true);
+    }
+    window.addEventListener("keydown", onGlobalKeyDown);
+    return () => window.removeEventListener("keydown", onGlobalKeyDown);
+  }, []);
+
   function goSearch(rawQuery: string, useSmart: boolean) {
     const clean = rawQuery.trim();
     const next = new URLSearchParams();
     if (clean) {
       next.set("q", clean);
+      recordQuery(clean, useSmart ? "smart" : "standard");
     }
     if (useSmart) {
       next.set("mode", "smart");
@@ -109,11 +157,14 @@ export function SearchAutocompleteBox({
   }
 
   const isHero = variant === "hero";
+  const hasRecentHistory = recentDrugs.length > 0 || recentQueries.length > 0;
+  const showRecentDropdown = open && trimmed.length === 0 && hasRecentHistory;
   const showDropdown =
-    open &&
-    (suggestions.length > 0 ||
-      (canAutocomplete && acQuery.isFetching) ||
-      isCodeQuery(trimmed));
+    showRecentDropdown ||
+    (open &&
+      (suggestions.length > 0 ||
+        (canAutocomplete && acQuery.isFetching) ||
+        isCodeQuery(trimmed)));
 
   return (
     <div
@@ -131,9 +182,8 @@ export function SearchAutocompleteBox({
       >
         <button
           type="button"
-          role="switch"
-          aria-checked={smartMode}
-          aria-label="연관 검색"
+          aria-pressed={smartMode}
+          aria-label="연관 검색 전환"
           onClick={() => {
             const next = !smartMode;
             setSmartMode(next);
@@ -143,63 +193,41 @@ export function SearchAutocompleteBox({
               );
             }
           }}
-          title="질환명과 효능군까지 검색 범위를 넓힙니다"
-          className={cn(
-            "flex shrink-0 items-center gap-1.5 rounded-full transition",
-            isHero ? "px-3 py-1.5" : "px-2 py-1",
+          title={
             smartMode
-              ? "bg-brand-50 text-brand-700"
-              : "text-slate-600 hover:bg-slate-100/80",
+              ? "연관 검색 켜짐 (질환명·효능군 포함)"
+              : "질환명·효능군까지 함께 찾으려면 켜세요"
+          }
+          className={cn(
+            "flex shrink-0 items-center gap-1 rounded-full font-semibold whitespace-nowrap transition",
+            isHero ? "px-2.5 py-1.5 text-xs" : "px-2 py-1 text-[11px]",
+            smartMode
+              ? "bg-brand-600 text-white shadow-xs"
+              : "text-slate-500 hover:bg-slate-100 hover:text-slate-800",
           )}
         >
           <Network
             className={cn(
-              "shrink-0 transition-colors",
-              isHero ? "h-4 w-4" : "h-3.5 w-3.5",
-              smartMode ? "text-brand-600" : "text-slate-400",
+              "shrink-0",
+              isHero ? "h-3.5 w-3.5" : "h-3.5 w-3.5",
+              smartMode ? "text-white" : "text-slate-400",
             )}
           />
-          <span
-            className={cn(
-              "font-semibold whitespace-nowrap",
-              isHero
-                ? "hidden text-xs sm:inline sm:text-sm"
-                : "hidden text-xs sm:inline",
-            )}
-          >
-            연관 검색
-          </span>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "relative inline-flex shrink-0 items-center rounded-full transition-colors",
-              isHero ? "h-5 w-9" : "hidden h-4 w-7 md:inline-flex",
-              smartMode ? "bg-brand-600" : "bg-slate-300",
-            )}
-          >
-            <span
-              className={cn(
-                "inline-block rounded-full bg-white shadow-xs transition-transform",
-                isHero ? "h-3.5 w-3.5" : "h-3 w-3",
-                smartMode
-                  ? isHero
-                    ? "translate-x-4.5"
-                    : "translate-x-3.5"
-                  : "translate-x-0.5",
-              )}
-            />
+          <span className={cn(isHero ? "inline" : "hidden sm:inline")}>
+            연관
           </span>
         </button>
 
         <span
           aria-hidden="true"
           className={cn(
-            "mx-2 h-5 w-px shrink-0 bg-slate-200",
+            "mx-1.5 h-4 w-px shrink-0 bg-slate-200",
             !isHero && "hidden sm:block",
           )}
         />
 
         <ImeInput
+          inputRef={inputRef}
           type="text"
           value={query}
           onFocus={() => setOpen(true)}
@@ -213,7 +241,7 @@ export function SearchAutocompleteBox({
           placeholder={
             smartMode
               ? "질환명·효능군·약품명을 입력하세요."
-              : "약품명, 성분명, 보험코드(9자리), 표준바코드(13자리)를 입력하세요."
+              : "약품명, 성분명, 보험코드(9자리), 표준바코드(13자리)"
           }
           className={cn(
             "min-w-0 flex-1 appearance-none bg-transparent text-slate-900 placeholder:text-slate-400 focus:outline-none dark:bg-transparent dark:text-slate-900 dark:placeholder:text-slate-400",
@@ -221,12 +249,23 @@ export function SearchAutocompleteBox({
           )}
         />
 
+        {!query && !open && (
+          <kbd
+            aria-hidden="true"
+            title="단축키: / 또는 Ctrl+K"
+            className="mr-1.5 hidden shrink-0 items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-400 sm:inline-flex"
+          >
+            /
+          </kbd>
+        )}
+
         {query && (
           <button
             type="button"
             onClick={() => {
               setQuery("");
               setActiveIdx(-1);
+              inputRef.current?.focus();
             }}
             aria-label="검색어 지우기"
             className="mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
@@ -254,7 +293,109 @@ export function SearchAutocompleteBox({
           role="listbox"
           className="absolute inset-x-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-line bg-white shadow-xl"
         >
-          {isCodeQuery(trimmed) ? (
+          {showRecentDropdown ? (
+            <div className="divide-y divide-slate-100">
+              {recentDrugs.length > 0 && (
+                <div className="p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
+                      <Pill className="h-3.5 w-3.5 text-brand-600" />
+                      최근 본 의약품
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => clearRecentDrugs()}
+                      className="text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                    >
+                      지우기
+                    </button>
+                  </div>
+                  <div className="space-y-0.5">
+                    {recentDrugs.slice(0, 5).map((drug) => (
+                      <div
+                        key={drug.item_seq}
+                        className="group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-50"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpen(false);
+                            navigate(`/drugs/${drug.item_seq}`);
+                          }}
+                          className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                        >
+                          <span className="truncate text-xs font-semibold text-slate-800 group-hover:text-brand-700">
+                            {drug.item_name}
+                          </span>
+                          <span className="shrink-0 truncate text-[11px] text-slate-400">
+                            {drug.entp_name ?? ""}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeRecentDrug(drug.item_seq)}
+                          aria-label={`${drug.item_name} 최근 기록에서 제거`}
+                          className="shrink-0 rounded p-0.5 text-slate-300 transition hover:bg-slate-200/70 hover:text-slate-600"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {recentQueries.length > 0 && (
+                <div className="p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-500">
+                      <Clock className="h-3.5 w-3.5 text-slate-400" />
+                      최근 검색어
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => clearRecentQueries()}
+                      className="text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                    >
+                      지우기
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {recentQueries.map((entry) => (
+                      <span
+                        key={entry.query}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-slate-50 pl-2.5 pr-1 py-1 text-xs text-slate-700"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuery(entry.query);
+                            goSearch(entry.query, entry.mode === "smart");
+                          }}
+                          className="font-medium hover:text-brand-700"
+                        >
+                          {entry.query}
+                          {entry.mode === "smart" && (
+                            <span className="ml-1 text-[10px] text-brand-600">
+                              연관
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeRecentQuery(entry.query)}
+                          aria-label={`${entry.query} 최근 검색어 삭제`}
+                          className="rounded-full p-0.5 text-slate-400 hover:bg-slate-200/80 hover:text-slate-700"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : isCodeQuery(trimmed) ? (
             <button
               type="button"
               onClick={() => goSearch(trimmed, false)}
