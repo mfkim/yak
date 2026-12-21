@@ -1,4 +1,10 @@
-import { useEffect, useRef, type InputHTMLAttributes } from "react";
+import {
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  type InputHTMLAttributes,
+  type Ref,
+} from "react";
 
 type ImeInputProps = Omit<
   InputHTMLAttributes<HTMLInputElement>,
@@ -10,14 +16,26 @@ type ImeInputProps = Omit<
 > & {
   value: string;
   onValueChange: (value: string) => void;
+  inputRef?: Ref<HTMLInputElement | null>;
 };
 
-export function ImeInput({ value, onValueChange, ...props }: ImeInputProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+export function ImeInput({
+  value,
+  onValueChange,
+  inputRef: externalRef,
+  ...props
+}: ImeInputProps) {
+  const internalRef = useRef<HTMLInputElement>(null);
   const isComposing = useRef(false);
 
+  useImperativeHandle(
+    externalRef,
+    () => internalRef.current as HTMLInputElement,
+    [],
+  );
+
   useEffect(() => {
-    const input = inputRef.current;
+    const input = internalRef.current;
     if (input && !isComposing.current && input.value !== value) {
       input.value = value;
     }
@@ -25,7 +43,7 @@ export function ImeInput({ value, onValueChange, ...props }: ImeInputProps) {
 
   return (
     <input
-      ref={inputRef}
+      ref={internalRef}
       {...props}
       defaultValue={value}
       onChange={(event) => {

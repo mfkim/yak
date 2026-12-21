@@ -31,6 +31,7 @@
 | **Hardening** | 완료 | `sync_docs.py` 마커 기반 무손실 동기화, PostgreSQL Advisory Lock(`pipeline_lock`), Phase 2 쿼리용 `mv_drug_master` 컬럼 승격(`entp_no`, `biz_reg_no`, `data_protect_*`) 및 인덱스 5종, Nginx CSP & 이미지/PDF 프록시 Rate Limit |
 | **Track A (실무 워치리스트 · CSV · 통보)** | 완료 | 비로그인 Local-First 관심 목록(`useWatchlistStore` · `yak-watchlist-v1`, 품목 300/성분 50/제약사 50, JSON 백업/복원), `/updates`·`/recalls` `[★ 내 관심만]` 서버 필터(`POST /api/v1/watchlist/updates`, `/safety`), Excel BOM CSV 내보내기(`lib/csv.ts`), 대체조제 사후통보 문구 복사(`lib/substNotice.ts`), 관심 목록 ↔ DUR/비교 양방향 빠른 연동(`WatchlistDrawer` · `WatchlistQuickPicker`) |
 | **Track B1 (정확성 · 신뢰 기반)** | 완료 | 실DB 35,171품목 전수 감사 기반 `dispense_logic`(경구/비경구·현탁액/산제 오분류 174건 → 0건) 및 `additive_radar`/`06_gold_serving.sql` 1:1 보완(`솔비톨`·`파라하이드록시벤조에이트`·`타르섹소`), `/api/v1/meta/filters` 6종 기준일·푸터/상세 노출, 비급여 `ingr_code` 미등재 빈 상태 정확화, `scripts/run_batch.sh`·`deploy/systemd/`·`cron.example`·`ALERT_WEBHOOK_URL` 실패/WAP 알림 훅 |
+| **Track B2 (화면 다이어트 · 편리함)** | 완료 | `TopHeader` 데스크톱 중복 그리드 제거(`lg:hidden`), `DrugDetailHero` 핵심/보조 태그 분리 + 복약·실무 핵심 요약 1클릭 복사(`lib/drugSummaryCopy.ts`), 검색창 `연관` 칩 경량화 + `/`·`Ctrl/Cmd+K` 전역 단축키 + 최근 본 약/검색어(`useRecentStore`), 상세 `?tab=` URL 동기화, 홈 허가·약가·특허 변동 요약 & 최근/관심 스트립, A4 `@media print` 개선 |
 
 ---
 
@@ -43,9 +44,9 @@
 
 1. **Track B1 — 의약품 데이터 정확성 · 신뢰 기반 (완료)**
    - 원천별 6종 데이터 기준일 노출, 비급여/일반약 `ingr_code` 미등재 빈 상태 정확화, `dispense_logic`/`additive_radar` 실DB 전수 감사 & 회귀 테스트 보강, `core.drug_sections` 무태그 회귀 검증, 무인 정기 배치 + 실패/WAP 알림 훅 완료.
-2. **Track B2 — 화면 다이어트(덜어내기) & 실무 편리함 극대화 (다음 예정)**
-   - `TopHeader` 중복 메뉴 제거, `DrugDetailHero` 배지/액션 다이어트, 검색창 `mode=smart` 마찰 완화, 최근 본 약/검색어, `/`·`Ctrl/Cmd+K` 단축키, 상세 `?tab=` URL 동기화, 홈 실무 진입점 정비, 복약요약 복사·A4 인쇄 개선.
-3. **Track B3 — 검색 유입(SEO) · 링크 공유 기반 구축 (예정)**
+2. **Track B2 — 화면 다이어트(덜어내기) & 실무 편리함 극대화 (완료)**
+   - `TopHeader` 중복 메뉴 제거, `DrugDetailHero` 배지/액션 다이어트, 검색창 `mode=smart` 마찰 완화, 최근 본 약/검색어(`useRecentStore`), `/`·`Ctrl/Cmd+K` 단축키, 상세 `?tab=` URL 동기화, 홈 실무 진입점 정비, 복약요약 복사·A4 인쇄 개선 완료.
+3. **Track B3 — 검색 유입(SEO) · 링크 공유 기반 구축 (다음 예정)**
    - 라우트별 동적 `<title>`/`description`, 크롤러·메신저(카카오톡·슬랙·네이버·구글)용 경량 서버 HTML 메타/OG/JSON-LD(`Drug`) 주입, `/robots.txt` · 분할 `/sitemap.xml`.
 4. **Track B4 — 재방문 · 락인(Retention) 고도화 (예정)**
    - `core.ingr_monograph_summaries` 다빈도 성분 FDA 국문 임상약리 요약 파이프라인.

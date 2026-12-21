@@ -324,7 +324,12 @@
   display: none;
 }
 
-/* 약품 상세 인쇄 전용 깔끔 레이아웃 */
+/* 약품 상세 인쇄 전용 깔끔 A4 레이아웃 */
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
 @media print {
   header,
   footer,
@@ -334,9 +339,32 @@
   }
 
   html,
-  body {
+  body,
+  .dark,
+  .dark body {
     background-color: #ffffff !important;
     color: #0f172a !important;
+    color-scheme: light !important;
+    font-size: 11pt;
+  }
+
+  .dark [class~="bg-white"],
+  .dark [class*="bg-white/"],
+  [class*="shadow-"] {
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  article,
+  section,
+  tr,
+  dl {
+    break-inside: avoid;
+  }
+
+  a {
+    color: inherit !important;
+    text-decoration: none !important;
   }
 }
 

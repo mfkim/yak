@@ -7,6 +7,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  ClipboardCopy,
   ExternalLink,
   GitCompareArrows,
   Link2,
@@ -24,6 +25,7 @@ import { WatchlistButton } from "@/features/common/WatchlistButton";
 import { DrugImageDialog } from "@/features/drug-detail/DrugImageDialog";
 import { cn } from "@/lib/cn";
 import { toCompanyPath } from "@/lib/company";
+import { buildDrugSummaryText } from "@/lib/drugSummaryCopy";
 import { formatDate, formatPrice } from "@/lib/format";
 import { getMfdsItemDetailUrl } from "@/lib/mfds";
 import {
@@ -106,6 +108,7 @@ export function DrugDetailHero({
   const navigate = useNavigate();
   const [notice, setNotice] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [summaryCopied, setSummaryCopied] = useState(false);
   const [consignOpen, setConsignOpen] = useState(false);
   const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
@@ -150,6 +153,54 @@ export function DrugDetailHero({
     void navigator.clipboard.writeText(window.location.href).then(() => {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
+    });
+  }
+
+  function handleCopySummary() {
+    const summaryText = buildDrugSummaryText(detail, window.location.href);
+    void navigator.clipboard.writeText(summaryText).then(() => {
+      setSummaryCopied(true);
+      setNotice("복약·실무 핵심 요약을 클립보드에 복사했습니다.");
+      window.setTimeout(() => {
+        setSummaryCopied(false);
+        setNotice((cur) =>
+          cur === "복약·실무 핵심 요약을 클립보드에 복사했습니다." ? null : cur,
+        );
+      }, 2200);
+    });
+  }
+
+  const secondaryTags: Array<{
+    key: string;
+    label: string;
+    title?: string;
+    onClick?: () => void;
+  }> = [];
+  if (detail.special_flags.is_comp_drug) {
+    secondaryTags.push({
+      key: "comp",
+      label: "대조약",
+      title: "생물학적동등성 시험 기준 대조약",
+    });
+  }
+  if (detail.special_flags.is_bioeq) {
+    secondaryTags.push({
+      key: "bioeq",
+      label: "생동인정",
+      title: "생물학적동등성 인정 품목",
+    });
+  }
+  if (detail.special_flags.is_safety_otc) {
+    secondaryTags.push({ key: "safety_otc", label: "안전상비약" });
+  }
+  if (detail.special_flags.is_rare_drug) {
+    secondaryTags.push({ key: "rare", label: "희귀의약품" });
+  }
+  if (detail.tab_counts.safety_letter_count > 0) {
+    secondaryTags.push({
+      key: "safety_letter",
+      label: `안전성서한 ${detail.tab_counts.safety_letter_count}건`,
+      onClick: () => onNavigateToSection("special"),
     });
   }
 
@@ -326,34 +377,6 @@ export function DrugDetailHero({
                     {detail.special_flags.narcotic_kind ?? "마약류"}
                   </Badge>
                 )}
-
-                {detail.special_flags.is_comp_drug && (
-                  <span title="생물학적동등성 시험 기준 대조약">
-                    <Badge variant="violet">대조약</Badge>
-                  </span>
-                )}
-                {detail.special_flags.is_bioeq && (
-                  <span title="생물학적동등성 인정 품목">
-                    <Badge variant="emerald">생동</Badge>
-                  </span>
-                )}
-                {detail.special_flags.is_safety_otc && (
-                  <Badge variant="emerald">안전상비</Badge>
-                )}
-                {detail.special_flags.is_rare_drug && (
-                  <Badge variant="amber">희귀</Badge>
-                )}
-                {detail.tab_counts.safety_letter_count > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigateToSection("special")}
-                    className="inline-flex"
-                  >
-                    <Badge variant="amber">
-                      서한 {detail.tab_counts.safety_letter_count}
-                    </Badge>
-                  </button>
-                )}
               </div>
 
               <h1 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
@@ -364,6 +387,30 @@ export function DrugDetailHero({
                 <p className="mt-0.5 truncate text-xs font-medium text-slate-400 sm:text-sm">
                   {detail.item_eng_name}
                 </p>
+              )}
+
+              {secondaryTags.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium text-slate-500">
+                  {secondaryTags.map((tag, idx) => (
+                    <span
+                      key={tag.key}
+                      className="inline-flex items-center gap-2"
+                    >
+                      {idx > 0 && <span className="text-slate-300">·</span>}
+                      {tag.onClick ? (
+                        <button
+                          type="button"
+                          onClick={tag.onClick}
+                          className="font-semibold text-amber-700 hover:underline"
+                        >
+                          {tag.label}
+                        </button>
+                      ) : (
+                        <span title={tag.title}>{tag.label}</span>
+                      )}
+                    </span>
+                  ))}
+                </div>
               )}
 
               {/* 제조·판매사 + 정규화된 한 줄 위탁제조 요약 */}
@@ -532,6 +579,20 @@ export function DrugDetailHero({
             </button>
 
             <div className="inline-flex h-8 items-center rounded-lg border border-line bg-slate-50/70 p-0.5">
+              <button
+                type="button"
+                onClick={handleCopySummary}
+                title={summaryCopied ? "복약 요약 복사됨" : "복약·실무 핵심 요약 복사"}
+                aria-label="복약·실무 핵심 요약 복사"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-md text-slate-600 transition hover:bg-white hover:text-brand-700"
+              >
+                {summaryCopied ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                  <ClipboardCopy className="h-3.5 w-3.5" />
+                )}
+              </button>
+
               <button
                 type="button"
                 onClick={handleCopyLink}
